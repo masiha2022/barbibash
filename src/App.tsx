@@ -852,7 +852,7 @@ export default function App() {
             </section>
 
             {/* Section 2: Featured Catalog */}
-            <section id="products" id="catalog" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7">
+            <section id="products" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
@@ -1338,7 +1338,7 @@ export default function App() {
               </section>
             )}
 
-            <section id="magazine" id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-10">
+            <section id="magazine" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-10">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">

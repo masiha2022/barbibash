@@ -595,7 +595,6 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
             'Content-Type': stored.mime || 'image/jpeg',
             'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
             'CDN-Cache-Control': 'public, max-age=604800',
-            'Cache-Control': 'public, max-age=31536000, immutable',
           },
         });
       }

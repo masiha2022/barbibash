@@ -479,19 +479,16 @@ export function CartDrawer({
                 </button>
                 <a
                   href={whatsappUrl}
-                  onClick={() => {
-                    api.trackEvent('whatsapp', 'checkout');
-                  }}
-                  onClick={() => {
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => {
                     api.trackEvent('whatsapp', 'checkout');
                     try {
                       const gtag = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
                       gtag?.('event', 'generate_lead', { method: 'whatsapp', value: total });
                     } catch { /* ignore */ }
+                    handleWhatsappClick();
                   }}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={handleWhatsappClick}
                   className="w-full py-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#C62872] text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] inline-flex items-center justify-center transition-colors"
                 >
                   ارسال سریع فقط لیست اقلام در واتساپ
@@ -501,12 +498,12 @@ export function CartDrawer({
               <div className="space-y-2">
                 <a
                   href={whatsappUrl}
-                  onClick={() => {
-                    api.trackEvent('whatsapp', 'checkout');
-                  }}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={handleWhatsappClick}
+                  onClick={(e) => {
+                    api.trackEvent('whatsapp', 'checkout');
+                    handleWhatsappClick();
+                  }}
                   className="w-full py-3 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                 >
                   <MessageCircle className="w-4 h-4" />

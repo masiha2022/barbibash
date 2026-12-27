@@ -846,6 +846,33 @@ export function AdminPanel({
         </div>
 
         {tab === 'products' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void downloadAuthedFile('/api/admin/export/products.csv', 'barbibash-products.csv').catch(
+                  (err) => onNotify(err instanceof Error ? err.message : 'دانلود فایل ناموفق بود.')
+                )
+              }
+              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={openNewProductModal}
+              className="px-4 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>محصول جدید</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+
+        {tab === 'products' && (
         <div className="space-y-4">
           
         <div className="mb-4 p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#1E111A] space-y-3 no-print">
