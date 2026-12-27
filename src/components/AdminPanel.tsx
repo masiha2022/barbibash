@@ -52,6 +52,12 @@ import {
 } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
 import { IMAGE_SPECS, assessProductImage, fileToOptimizedDataUrl } from '../utils/imageOptimize';
+import {
+  analyzeCatalog,
+  suggestCatalogGaps,
+  formatBandRange,
+  type PricePosition,
+} from '../utils/marketPricing';
 
 interface AdminPanelProps {
   products: Product[];
@@ -718,6 +724,14 @@ export function AdminPanel({
   const totalRevenue = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
   const pendingOrders = orders.filter((o) => o.status === 'pending').length;
   const pendingReviews = reviews.filter((r) => !r.approved).length;
+
+  const skuPriceReports = useMemo(() => analyzeCatalog(products), [products]);
+  const catalogGapSuggestions = useMemo(() => suggestCatalogGaps(products), [products]);
+  const pricePositionSummary = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of skuPriceReports) counts[r.position] = (counts[r.position] || 0) + 1;
+    return counts;
+  }, [skuPriceReports]);
 
   const imageAuditList = useMemo(() => {
     return products
@@ -1920,7 +1934,127 @@ export function AdminPanel({
       )}
 
       {/* TAB 4: ANALYTICS & PRICE LOGS */}
-      {tab === 'analytics' && analytics && (
+      {tab === 'analytics' && (
+        <div className="space-y-6">
+        {/* Market intelligence */}
+        <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">بازار و قیمت — گزارش سبد فعلی</h2>
+              <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] mt-1 max-w-2xl">
+                برای هر محصول، کف / میانه / سقف پیشنهادی بر اساس دسته و نوع کالا (داروخانه‌ای ایران) محاسبه می‌شود.
+                این اعداد راهنمای قیمت‌گذاری‌اند نه فید لحظه‌ای ترب؛ هر چند ماه یک‌بار بازه را بازبینی کنید.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5 text-[10px]">
+              {[
+                { k: 'below_floor', l: 'زیر کف', c: 'bg-red-50 text-red-800 border-red-200' },
+                { k: 'low', l: 'پایین', c: 'bg-amber-50 text-amber-900 border-amber-200' },
+                { k: 'mid', l: 'میانه', c: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+                { k: 'high', l: 'بالا', c: 'bg-sky-50 text-sky-900 border-sky-200' },
+                { k: 'above_ceiling', l: 'بالای سقف', c: 'bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200' },
+              ].map((x) => (
+                <span key={x.k} className={`px-2 py-1 rounded-full border ${x.c}`}>
+                  {x.l}: {toPersianDigits(pricePositionSummary[x.k] || 0)}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-[420px] overflow-y-auto border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl">
+            <table className="w-full text-xs text-right">
+              <thead className="sticky top-0 bg-[#FFF7FA] dark:bg-[#241B21] text-[#6C4F5E]">
+                <tr>
+                  <th className="p-2.5 font-semibold">محصول</th>
+                  <th className="p-2.5 font-semibold">قیمت فعلی</th>
+                  <th className="p-2.5 font-semibold">کف</th>
+                  <th className="p-2.5 font-semibold">میانه پیشنهادی</th>
+                  <th className="p-2.5 font-semibold">سقف</th>
+                  <th className="p-2.5 font-semibold">موقعیت</th>
+                  <th className="p-2.5 font-semibold">اختلاف از میانه</th>
+                  <th className="p-2.5 font-semibold">اقدام</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+                {skuPriceReports.map((row) => {
+                  const posColor: Record<string, string> = {
+                    below_floor: 'text-[#9E2A4F]',
+                    low: 'text-amber-700 dark:text-amber-300',
+                    mid: 'text-emerald-700 dark:text-emerald-300',
+                    high: 'text-sky-700 dark:text-sky-300',
+                    above_ceiling: 'text-fuchsia-700 dark:text-fuchsia-300',
+                    unknown: 'text-[#8E6E7F]',
+                  };
+                  return (
+                    <tr key={row.product.id} className="hover:bg-[#FFF7FA]/70 dark:hover:bg-[#241B21]/50">
+                      <td className="p-2.5">
+                        <p className="font-semibold text-[#2A1320] dark:text-white max-w-[180px] truncate">{row.product.name}</p>
+                        <p className="text-[10px] text-[#8E6E7F]">{row.band.label}</p>
+                      </td>
+                      <td className="p-2.5 tabular-nums font-medium">{formatToman(row.product.price)}</td>
+                      <td className="p-2.5 tabular-nums text-[#6C4F5E]">{formatToman(row.band.floor)}</td>
+                      <td className="p-2.5 tabular-nums font-semibold text-[#C62872]">{formatToman(row.suggestedPrice)}</td>
+                      <td className="p-2.5 tabular-nums text-[#6C4F5E]">{formatToman(row.band.ceiling)}</td>
+                      <td className={`p-2.5 font-semibold ${posColor[row.position] || ''}`}>{row.positionLabel}</td>
+                      <td className="p-2.5 tabular-nums">
+                        {row.deltaFromMid === 0
+                          ? '—'
+                          : `${row.deltaFromMid > 0 ? '+' : ''}${toPersianDigits(row.deltaPercentFromMid)}٪`}
+                      </td>
+                      <td className="p-2.5">
+                        <button
+                          type="button"
+                          title={row.advice}
+                          onClick={() => openEditProductModal(row.product)}
+                          className="px-2 py-1 rounded bg-[#C62872] text-white text-[10px] cursor-pointer"
+                        >
+                          ویرایش قیمت
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-[#8E6E7F]">
+            روی «ویرایش قیمت» بزنید تا محصول در مودال باز شود. راهنمای هر ردیف با نگه داشتن نشانگر روی دکمه دیده می‌شود.
+          </p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+          <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">پیشنهاد افزودن به سبد (شکاف بازار)</h2>
+          <p className="text-[11px] text-[#6C4F5E]">بر اساس پوشش دسته‌ها و کلمات کلیدی محصولات فعلی — موارد موجود در کاتالوگ حذف شده‌اند.</p>
+          {catalogGapSuggestions.length === 0 ? (
+            <p className="text-xs text-[#6C4F5E]">شکاف واضحی نسبت به پیشنهادهای پایه یافت نشد.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {catalogGapSuggestions.map((g) => (
+                <div key={g.id} className="p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#2A1320] dark:text-white">{g.title}</p>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${
+                      g.priority === 'high'
+                        ? 'bg-[#FCEEF4] text-[#C62872]'
+                        : g.priority === 'medium'
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-[#F5F0F2] text-[#6C4F5E]'
+                    }`}>
+                      {g.priority === 'high' ? 'اولویت بالا' : g.priority === 'medium' ? 'متوسط' : 'پایین'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6C4F5E] leading-relaxed">{g.reason}</p>
+                  <p className="text-[11px] font-semibold text-[#C62872]">
+                    بازه پیشنهادی: {formatBandRange(g.band)}
+                  </p>
+                  <p className="text-[10px] text-[#8E6E7F]">{g.band.note}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {analytics && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
             <h2 className="text-sm font-bold">پربازدیدترین محصولات و کلیک واتساپ</h2>
@@ -1977,6 +2111,8 @@ export function AdminPanel({
               )}
             </div>
           </div>
+        </div>
+        )}
         </div>
       )}
 
