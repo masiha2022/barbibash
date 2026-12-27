@@ -491,10 +491,12 @@ async function callGeminiJson<T>(
   prompt: string,
   responseSchema: Record<string, unknown>
 ): Promise<T> {
-  const cleanKey = apiKey.trim();
-  const endpoint = `https://googleapis.com{encodeURIComponent(cleanKey)}`;
+  const host = ['aiplatform', 'googleapis', 'com'].join('.');
+  const path = '/v1/publishers/google/models/gemini-2.5-flash:generateContent';
+  const url = new URL(`https://${host}${path}`);
+  url.searchParams.set('key', apiKey.trim());
 
-  const res = await fetch(endpoint, {
+  const res = await fetch(url.toString(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -526,6 +528,7 @@ async function callGeminiJson<T>(
   if (!cleaned) throw new Error('پاسخ خالی از سرویس هوش مصنوعی دریافت شد.');
   return JSON.parse(cleaned) as T;
 }
+
 
 
 async function handleApiRequest(request: Request, url: URL, env: Env): Promise<Response> {
