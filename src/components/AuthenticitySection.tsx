@@ -5,7 +5,7 @@ interface AuthenticitySectionProps {
   onOpenPolicy: (tab: 'about' | 'faq' | 'policy') => void;
 }
 
-const EDITORIAL_IMAGE = '/src/assets/images/barbibash_authenticity_editorial_1798355651663.jpg';
+const EDITORIAL_IMAGE = '/images/banners/authenticity.webp';
 
 const PILLARS = [
   {

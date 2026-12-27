@@ -1,9 +1,11 @@
 import { useState } from 'react';
 
-const HERO_IMAGE = '/src/assets/images/barbibash_luxury_hero_1798355392272.jpg';
+const HERO_IMAGE = '/images/banners/hero.webp';
 
 export function HeroComposition() {
   const [imgFailed, setImgFailed] = useState(false);
+  const [retried, setRetried] = useState(false);
+  const src = retried ? `${HERO_IMAGE}?r=1` : HERO_IMAGE;
 
   return (
     <div
@@ -12,10 +14,17 @@ export function HeroComposition() {
     >
       {!imgFailed && (
         <img
-          src={HERO_IMAGE}
+          src={src}
           alt="کمپین فروشگاه تخصصی زیبایی و تناسب اندام باربی باش"
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
+          decoding="async"
+          fetchPriority="high"
+          onError={() => {
+            if (!retried) {
+              setRetried(true);
+            } else {
+              setImgFailed(true);
+            }
+          }}
           className="w-full h-full object-cover object-[28%_center] animate-slow-zoom"
         />
       )}

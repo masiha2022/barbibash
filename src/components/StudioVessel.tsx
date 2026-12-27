@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { VesselTheme } from '../types';
 
 interface StudioVesselProps {
@@ -20,18 +20,37 @@ const BACKDROP_MAP: Record<VesselTheme, string> = {
 
 export function StudioVessel({ theme, imageUrl, alt, sku, className = '' }: StudioVesselProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [retried, setRetried] = useState(false);
 
-  if (imageUrl && !imgFailed) {
+  useEffect(() => {
+    setImgFailed(false);
+    setRetried(false);
+  }, [imageUrl]);
+
+  const isExternal = Boolean(imageUrl && /^https?:\/\//i.test(imageUrl));
+  const resolvedSrc =
+    imageUrl && retried
+      ? `${imageUrl}${imageUrl.includes('?') ? '&' : '?'}r=1`
+      : imageUrl;
+
+  if (resolvedSrc && !imgFailed) {
     return (
       <div
         className={`relative w-full h-full overflow-hidden bg-white flex items-center justify-center p-3 sm:p-4 ${className}`}
       >
         <img
-          src={imageUrl}
+          src={resolvedSrc}
           alt={alt}
           loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
+          decoding="async"
+          referrerPolicy={isExternal ? 'no-referrer' : undefined}
+          onError={() => {
+            if (!retried) {
+              setRetried(true);
+            } else {
+              setImgFailed(true);
+            }
+          }}
           className="w-full h-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.04]"
         />
       </div>

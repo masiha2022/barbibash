@@ -172,10 +172,10 @@ export function WellnessAdvisorSection({
           </div>
           <div className="lg:col-span-5 relative min-h-[210px] lg:min-h-[250px] bg-[#EFE7E5] dark:bg-[#241B21]">
             <img
-              src="/src/assets/images/barbibash_consultation_mood_1798355652768.jpg"
+              src="/images/banners/consultation.webp"
               alt="فضای آرام مشاوره تخصصی زیبایی و سلامت باربی باش"
               loading="lazy"
-              referrerPolicy="no-referrer"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           </div>

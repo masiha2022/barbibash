@@ -10,7 +10,7 @@ interface RitualBuilderSectionProps {
   onAddMultiple: (items: Product[]) => void;
 }
 
-const RITUAL_IMAGE = '/src/assets/images/barbibash_ritual_banner_1798355651057.jpg';
+const RITUAL_IMAGE = '/images/banners/ritual.webp';
 
 const RITUALS = [
   {

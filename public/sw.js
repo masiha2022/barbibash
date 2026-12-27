@@ -1,4 +1,4 @@
-const CACHE_NAME = 'barbibash-shell-v1';
+const CACHE_NAME = 'barbibash-shell-v2';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/images/logo/favicon.png'];
 
 self.addEventListener('install', (event) => {

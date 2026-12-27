@@ -42,7 +42,7 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/diamond-slim.jpg",
+      "imageUrl": "/images/products/diamond-slim.webp",
       "origin": "اسپانیا",
       "packCount": "۳۲ عددی",
       "benefits": [
@@ -63,9 +63,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/diamond-slim.jpg",
-        "/images/products/diamond-slim/2.jpg",
-        "/images/products/diamond-slim/3.jpg"
+        "/images/products/diamond-slim.webp",
+        "/images/products/diamond-slim/2.webp",
+        "/images/products/diamond-slim/3.webp"
       ],
       "faqs": [
         {
@@ -106,7 +106,7 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/slim-boost.jpg",
+      "imageUrl": "/images/products/slim-boost.webp",
       "origin": "کانادا",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -127,9 +127,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/slim-boost.jpg",
-        "/images/products/slim-boost/2.jpg",
-        "/images/products/slim-boost/3.jpg"
+        "/images/products/slim-boost.webp",
+        "/images/products/slim-boost/2.webp",
+        "/images/products/slim-boost/3.webp"
       ],
       "faqs": [
         {
@@ -170,7 +170,7 @@
       "inStock": true,
       "featured": true,
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/five-s.jpg",
+      "imageUrl": "/images/products/five-s.webp",
       "origin": "آلمان",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -191,9 +191,9 @@
       "updatedAt": "2026-12-27T07:34:38.763Z",
       "published": true,
       "gallery": [
-        "/images/products/five-s.jpg",
-        "/images/products/five-s/2.jpg",
-        "/images/products/five-s/3.jpg"
+        "/images/products/five-s.webp",
+        "/images/products/five-s/2.webp",
+        "/images/products/five-s/3.webp"
       ],
       "faqs": [
         {
@@ -235,7 +235,7 @@
       "featured": true,
       "tag": "تخفیف ویژه",
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/black-slim.jpg",
+      "imageUrl": "/images/products/black-slim.webp",
       "origin": "فرانسه",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -256,9 +256,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/black-slim.jpg",
-        "/images/products/black-slim/2.jpg",
-        "/images/products/black-slim/3.jpg"
+        "/images/products/black-slim.webp",
+        "/images/products/black-slim/2.webp",
+        "/images/products/black-slim/3.webp"
       ],
       "faqs": [
         {
@@ -298,7 +298,7 @@
       "inStock": true,
       "featured": false,
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/easy-slim.jpg",
+      "imageUrl": "/images/products/easy-slim.webp",
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -319,9 +319,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/easy-slim.jpg",
-        "/images/products/easy-slim/2.jpg",
-        "/images/products/easy-slim/3.jpg"
+        "/images/products/easy-slim.webp",
+        "/images/products/easy-slim/2.webp",
+        "/images/products/easy-slim/3.webp"
       ],
       "faqs": [
         {
@@ -363,7 +363,7 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/alpha-slim.jpg",
+      "imageUrl": "/images/products/alpha-slim.webp",
       "origin": "آمریکا",
       "packCount": "۵۰ عددی",
       "benefits": [
@@ -384,9 +384,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/alpha-slim.jpg",
-        "/images/products/alpha-slim/2.jpg",
-        "/images/products/alpha-slim/3.jpg"
+        "/images/products/alpha-slim.webp",
+        "/images/products/alpha-slim/2.webp",
+        "/images/products/alpha-slim/3.webp"
       ],
       "faqs": [
         {
@@ -427,7 +427,7 @@
       "featured": true,
       "tag": "محبوب",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/gloria.jpg",
+      "imageUrl": "/images/products/gloria.webp",
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -448,9 +448,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/gloria.jpg",
-        "/images/products/gloria/2.jpg",
-        "/images/products/gloria/3.jpg"
+        "/images/products/gloria.webp",
+        "/images/products/gloria/2.webp",
+        "/images/products/gloria/3.webp"
       ],
       "faqs": [
         {
@@ -490,7 +490,7 @@
       "inStock": true,
       "featured": false,
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/papaya-slim.jpg",
+      "imageUrl": "/images/products/papaya-slim.webp",
       "origin": "فیلیپین",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -511,9 +511,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/papaya-slim.jpg",
-        "/images/products/papaya-slim/2.jpg",
-        "/images/products/papaya-slim/3.jpg"
+        "/images/products/papaya-slim.webp",
+        "/images/products/papaya-slim/2.webp",
+        "/images/products/papaya-slim/3.webp"
       ],
       "faqs": [
         {
@@ -555,7 +555,7 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/lipo-black.jpg",
+      "imageUrl": "/images/products/lipo-black.webp",
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -576,9 +576,9 @@
       "updatedAt": "2026-12-27T07:43:17.845Z",
       "published": true,
       "gallery": [
-        "/images/products/lipo-black.jpg",
-        "/images/products/lipo-black/2.jpg",
-        "/images/products/lipo-black/3.jpg"
+        "/images/products/lipo-black.webp",
+        "/images/products/lipo-black/2.webp",
+        "/images/products/lipo-black/3.webp"
       ],
       "faqs": [
         {
@@ -620,9 +620,9 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/colon-detox.jpg",
+      "imageUrl": "/images/products/colon-detox.webp",
       "gallery": [
-        "/images/products/colon-detox.jpg",
+        "/images/products/colon-detox.webp",
         "/images/products/colon-detox/2.webp",
         "/images/products/colon-detox/3.webp"
       ],
@@ -682,9 +682,9 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/gloria-purple.jpg",
+      "imageUrl": "/images/products/gloria-purple.webp",
       "gallery": [
-        "/images/products/gloria-purple.jpg"
+        "/images/products/gloria-purple.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -743,11 +743,11 @@
       "published": true,
       "featured": false,
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/guava-slim.jpg",
+      "imageUrl": "/images/products/guava-slim.webp",
       "gallery": [
-        "/images/products/guava-slim.jpg",
-        "/images/products/guava-slim/2.jpg",
-        "/images/products/guava-slim/3.jpg"
+        "/images/products/guava-slim.webp",
+        "/images/products/guava-slim/2.webp",
+        "/images/products/guava-slim/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -803,9 +803,9 @@
       "published": true,
       "featured": false,
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/chia-seed.jpg",
+      "imageUrl": "/images/products/chia-seed.webp",
       "gallery": [
-        "/images/products/chia-seed.jpg"
+        "/images/products/chia-seed.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -863,11 +863,11 @@
       "featured": false,
       "tag": "جدید",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/mannequin-slim.jpg",
+      "imageUrl": "/images/products/mannequin-slim.webp",
       "gallery": [
-        "/images/products/mannequin-slim.jpg",
-        "/images/products/mannequin-slim/2.jpg",
-        "/images/products/mannequin-slim/3.jpg"
+        "/images/products/mannequin-slim.webp",
+        "/images/products/mannequin-slim/2.webp",
+        "/images/products/mannequin-slim/3.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -927,9 +927,9 @@
       "published": true,
       "featured": false,
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/raspberry-ketone.jpg",
+      "imageUrl": "/images/products/raspberry-ketone.webp",
       "gallery": [
-        "/images/products/raspberry-ketone.jpg"
+        "/images/products/raspberry-ketone.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -985,10 +985,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/goji-berry.jpg",
+      "imageUrl": "/images/products/goji-berry.webp",
       "gallery": [
-        "/images/products/goji-berry.jpg",
-        "/images/products/goji-berry/2.jpg",
+        "/images/products/goji-berry.webp",
+        "/images/products/goji-berry/2.webp",
         "/images/products/goji-berry/3.webp"
       ],
       "packCount": "۳۰ عددی",
@@ -1046,11 +1046,11 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/passion-fruit.jpg",
+      "imageUrl": "/images/products/passion-fruit.webp",
       "gallery": [
-        "/images/products/passion-fruit.jpg",
-        "/images/products/passion-fruit/2.jpg",
-        "/images/products/passion-fruit/3.jpg"
+        "/images/products/passion-fruit.webp",
+        "/images/products/passion-fruit/2.webp",
+        "/images/products/passion-fruit/3.webp"
       ],
       "origin": "برزیل",
       "packCount": "۴۰ عددی",
@@ -1110,11 +1110,11 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/alpha-plus-black.jpg",
+      "imageUrl": "/images/products/alpha-plus-black.webp",
       "gallery": [
-        "/images/products/alpha-plus-black.jpg",
-        "/images/products/alpha-plus-black/2.jpg",
-        "/images/products/alpha-plus-black/3.jpg"
+        "/images/products/alpha-plus-black.webp",
+        "/images/products/alpha-plus-black/2.webp",
+        "/images/products/alpha-plus-black/3.webp"
       ],
       "packCount": "۵۰ عددی",
       "benefits": [
@@ -1173,9 +1173,9 @@
       "published": true,
       "featured": false,
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/platin-classic.jpg",
+      "imageUrl": "/images/products/platin-classic.webp",
       "gallery": [
-        "/images/products/platin-classic.jpg"
+        "/images/products/platin-classic.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -1232,10 +1232,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/platin-gold.jpg",
+      "imageUrl": "/images/products/platin-gold.webp",
       "gallery": [
-        "/images/products/platin-gold.jpg",
-        "/images/products/platin-gold/2.jpg"
+        "/images/products/platin-gold.webp",
+        "/images/products/platin-gold/2.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -1293,11 +1293,11 @@
       "featured": false,
       "tag": "جدید",
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/platin-gold-new.jpg",
+      "imageUrl": "/images/products/platin-gold-new.webp",
       "gallery": [
-        "/images/products/platin-gold-new.jpg",
-        "/images/products/platin-gold-new/2.jpg",
-        "/images/products/platin-gold-new/3.jpg"
+        "/images/products/platin-gold-new.webp",
+        "/images/products/platin-gold-new/2.webp",
+        "/images/products/platin-gold-new/3.webp"
       ],
       "packCount": "۳۵ عددی",
       "benefits": [
@@ -1356,11 +1356,11 @@
       "featured": true,
       "tag": "جدید",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/diamond-pouch.jpg",
+      "imageUrl": "/images/products/diamond-pouch.webp",
       "gallery": [
-        "/images/products/diamond-pouch.jpg",
-        "/images/products/diamond-pouch/2.jpg",
-        "/images/products/diamond-pouch/3.jpg"
+        "/images/products/diamond-pouch.webp",
+        "/images/products/diamond-pouch/2.webp",
+        "/images/products/diamond-pouch/3.webp"
       ],
       "packCount": "۳۲ عددی",
       "benefits": [
@@ -1418,10 +1418,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/choline-fit.jpg",
+      "imageUrl": "/images/products/choline-fit.webp",
       "gallery": [
-        "/images/products/choline-fit.jpg",
-        "/images/products/choline-fit/2.jpg"
+        "/images/products/choline-fit.webp",
+        "/images/products/choline-fit/2.webp"
       ],
       "origin": "آمریکا",
       "packCount": "۳۰ عددی",
@@ -1478,11 +1478,11 @@
       "published": true,
       "featured": false,
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/rio-slim.jpg",
+      "imageUrl": "/images/products/rio-slim.webp",
       "gallery": [
-        "/images/products/rio-slim.jpg",
-        "/images/products/rio-slim/2.jpg",
-        "/images/products/rio-slim/3.jpg"
+        "/images/products/rio-slim.webp",
+        "/images/products/rio-slim/2.webp",
+        "/images/products/rio-slim/3.webp"
       ],
       "origin": "برزیل",
       "packCount": "۳۲ عددی",
@@ -1539,10 +1539,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/feijoa-fruit.jpg",
+      "imageUrl": "/images/products/feijoa-fruit.webp",
       "gallery": [
-        "/images/products/feijoa-fruit.jpg",
-        "/images/products/feijoa-fruit/2.jpg"
+        "/images/products/feijoa-fruit.webp",
+        "/images/products/feijoa-fruit/2.webp"
       ],
       "packCount": "۴۰ عددی",
       "benefits": [
@@ -1599,10 +1599,10 @@
       "featured": false,
       "tag": "تخفیف ویژه",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/black-slim-plus.jpg",
+      "imageUrl": "/images/products/black-slim-plus.webp",
       "gallery": [
-        "/images/products/black-slim-plus.jpg",
-        "/images/products/black-slim-plus/2.jpg"
+        "/images/products/black-slim-plus.webp",
+        "/images/products/black-slim-plus/2.webp"
       ],
       "origin": "فرانسه",
       "packCount": "۳۰ عددی",
@@ -1662,11 +1662,11 @@
       "featured": false,
       "tag": "پرفروش",
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/black-angel.jpg",
+      "imageUrl": "/images/products/black-angel.webp",
       "gallery": [
-        "/images/products/black-angel.jpg",
-        "/images/products/black-angel/2.jpg",
-        "/images/products/black-angel/3.jpg"
+        "/images/products/black-angel.webp",
+        "/images/products/black-angel/2.webp",
+        "/images/products/black-angel/3.webp"
       ],
       "origin": "آمریکا",
       "packCount": "۳۰ عددی",
@@ -1725,9 +1725,9 @@
       "featured": true,
       "tag": "محبوب",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/gold-angel.jpg",
+      "imageUrl": "/images/products/gold-angel.webp",
       "gallery": [
-        "/images/products/gold-angel.jpg"
+        "/images/products/gold-angel.webp"
       ],
       "origin": "آمریکا",
       "packCount": "۳۰ عددی",
@@ -1787,11 +1787,11 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/black-slim-power.jpg",
+      "imageUrl": "/images/products/black-slim-power.webp",
       "gallery": [
-        "/images/products/black-slim-power.jpg",
-        "/images/products/black-slim-power/2.jpg",
-        "/images/products/black-slim-power/3.jpg"
+        "/images/products/black-slim-power.webp",
+        "/images/products/black-slim-power/2.webp",
+        "/images/products/black-slim-power/3.webp"
       ],
       "origin": "انگلیس",
       "packCount": "۳۰ عددی",
@@ -1850,11 +1850,11 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/victoria-50.jpg",
+      "imageUrl": "/images/products/victoria-50.webp",
       "gallery": [
-        "/images/products/victoria-50.jpg",
-        "/images/products/victoria-50/2.jpg",
-        "/images/products/victoria-50/3.jpg"
+        "/images/products/victoria-50.webp",
+        "/images/products/victoria-50/2.webp",
+        "/images/products/victoria-50/3.webp"
       ],
       "packCount": "۵۰ عددی",
       "benefits": [
@@ -1913,10 +1913,10 @@
       "featured": false,
       "tag": "جدید",
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/cobitek.jpg",
+      "imageUrl": "/images/products/cobitek.webp",
       "gallery": [
-        "/images/products/cobitek.jpg",
-        "/images/products/cobitek/2.jpg"
+        "/images/products/cobitek.webp",
+        "/images/products/cobitek/2.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -1976,9 +1976,9 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/gc-red-30.jpg",
+      "imageUrl": "/images/products/gc-red-30.webp",
       "gallery": [
-        "/images/products/gc-red-30.jpg"
+        "/images/products/gc-red-30.webp"
       ],
       "origin": "آلمان",
       "packCount": "۳۰ عددی",
@@ -2037,10 +2037,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/green-gold.jpg",
+      "imageUrl": "/images/products/green-gold.webp",
       "gallery": [
-        "/images/products/green-gold.jpg",
-        "/images/products/green-gold/2.jpg"
+        "/images/products/green-gold.webp",
+        "/images/products/green-gold/2.webp"
       ],
       "packCount": "۳۵ عددی",
       "benefits": [
@@ -2100,10 +2100,10 @@
       "featured": false,
       "tag": "پرفروش",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/gc-black.jpg",
+      "imageUrl": "/images/products/gc-black.webp",
       "gallery": [
-        "/images/products/gc-black.jpg",
-        "/images/products/gc-black/2.jpg"
+        "/images/products/gc-black.webp",
+        "/images/products/gc-black/2.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -2165,9 +2165,9 @@
       "featured": false,
       "tag": "تخفیف ویژه",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/black-slim-blister.jpg",
+      "imageUrl": "/images/products/black-slim-blister.webp",
       "gallery": [
-        "/images/products/black-slim-blister.jpg"
+        "/images/products/black-slim-blister.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -2226,10 +2226,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/passion-fruit-blister.jpg",
+      "imageUrl": "/images/products/passion-fruit-blister.webp",
       "gallery": [
-        "/images/products/passion-fruit-blister.jpg",
-        "/images/products/passion-fruit-blister/2.jpg"
+        "/images/products/passion-fruit-blister.webp",
+        "/images/products/passion-fruit-blister/2.webp"
       ],
       "origin": "انگلیس",
       "packCount": "۳۰ عددی",
@@ -2287,10 +2287,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/gc-blister.jpg",
+      "imageUrl": "/images/products/gc-blister.webp",
       "gallery": [
-        "/images/products/gc-blister.jpg",
-        "/images/products/gc-blister/2.jpg"
+        "/images/products/gc-blister.webp",
+        "/images/products/gc-blister/2.webp"
       ],
       "origin": "انگلیس",
       "packCount": "۳۰ عددی",
@@ -2348,10 +2348,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/feijoa-blister.jpg",
+      "imageUrl": "/images/products/feijoa-blister.webp",
       "gallery": [
-        "/images/products/feijoa-blister.jpg",
-        "/images/products/feijoa-blister/2.jpg",
+        "/images/products/feijoa-blister.webp",
+        "/images/products/feijoa-blister/2.webp",
         "/images/products/feijoa-blister/3.webp"
       ],
       "packCount": "۳۰ عددی",
@@ -2409,11 +2409,11 @@
       "published": true,
       "featured": false,
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/slender-slim.jpg",
+      "imageUrl": "/images/products/slender-slim.webp",
       "gallery": [
-        "/images/products/slender-slim.jpg",
-        "/images/products/slender-slim/2.jpg",
-        "/images/products/slender-slim/3.jpg"
+        "/images/products/slender-slim.webp",
+        "/images/products/slender-slim/2.webp",
+        "/images/products/slender-slim/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -2469,9 +2469,9 @@
       "published": true,
       "featured": false,
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/victoria-30.jpg",
+      "imageUrl": "/images/products/victoria-30.webp",
       "gallery": [
-        "/images/products/victoria-30.jpg"
+        "/images/products/victoria-30.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -2529,10 +2529,10 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/blueberry-60.jpg",
+      "imageUrl": "/images/products/blueberry-60.webp",
       "gallery": [
-        "/images/products/blueberry-60.jpg",
-        "/images/products/blueberry-60/2.jpg"
+        "/images/products/blueberry-60.webp",
+        "/images/products/blueberry-60/2.webp"
       ],
       "packCount": "۶۰ عددی",
       "benefits": [
@@ -2591,11 +2591,11 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/golden-limb.jpg",
+      "imageUrl": "/images/products/golden-limb.webp",
       "gallery": [
-        "/images/products/golden-limb.jpg",
-        "/images/products/golden-limb/2.jpg",
-        "/images/products/golden-limb/3.jpg"
+        "/images/products/golden-limb.webp",
+        "/images/products/golden-limb/2.webp",
+        "/images/products/golden-limb/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -2657,11 +2657,11 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/night-bullets.jpg",
+      "imageUrl": "/images/products/night-bullets.webp",
       "gallery": [
-        "/images/products/night-bullets.jpg",
-        "/images/products/night-bullets/2.jpg",
-        "/images/products/night-bullets/3.jpg"
+        "/images/products/night-bullets.webp",
+        "/images/products/night-bullets/2.webp",
+        "/images/products/night-bullets/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -2720,9 +2720,9 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/gc-red-60.jpg",
+      "imageUrl": "/images/products/gc-red-60.webp",
       "gallery": [
-        "/images/products/gc-red-60.jpg"
+        "/images/products/gc-red-60.webp"
       ],
       "origin": "آلمان",
       "packCount": "۶۰ عددی",
@@ -2781,11 +2781,11 @@
       "featured": false,
       "tag": "جدید",
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/victoria-collagen.jpg",
+      "imageUrl": "/images/products/victoria-collagen.webp",
       "gallery": [
-        "/images/products/victoria-collagen.jpg",
-        "/images/products/victoria-collagen/2.jpg",
-        "/images/products/victoria-collagen/3.jpg"
+        "/images/products/victoria-collagen.webp",
+        "/images/products/victoria-collagen/2.webp",
+        "/images/products/victoria-collagen/3.webp"
       ],
       "origin": "اسپانیا",
       "packCount": "۳۰ عددی",
@@ -2848,10 +2848,10 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/triple-burn.jpg",
+      "imageUrl": "/images/products/triple-burn.webp",
       "gallery": [
-        "/images/products/triple-burn.jpg",
-        "/images/products/triple-burn/2.jpg"
+        "/images/products/triple-burn.webp",
+        "/images/products/triple-burn/2.webp"
       ],
       "origin": "آمریکا",
       "packCount": "۳۰ عددی",
@@ -2914,11 +2914,11 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/black-slim-power-black.jpg",
+      "imageUrl": "/images/products/black-slim-power-black.webp",
       "gallery": [
-        "/images/products/black-slim-power-black.jpg",
-        "/images/products/black-slim-power-black/2.jpg",
-        "/images/products/black-slim-power-black/3.jpg"
+        "/images/products/black-slim-power-black.webp",
+        "/images/products/black-slim-power-black/2.webp",
+        "/images/products/black-slim-power-black/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -2976,9 +2976,9 @@
       "featured": false,
       "tag": "جدید",
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/black-cumin.jpg",
+      "imageUrl": "/images/products/black-cumin.webp",
       "gallery": [
-        "/images/products/black-cumin.jpg"
+        "/images/products/black-cumin.webp"
       ],
       "packCount": "۳۵ عددی",
       "benefits": [
@@ -3036,10 +3036,10 @@
       "published": true,
       "featured": false,
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/floria.jpg",
+      "imageUrl": "/images/products/floria.webp",
       "gallery": [
-        "/images/products/floria.jpg",
-        "/images/products/floria/2.jpg"
+        "/images/products/floria.webp",
+        "/images/products/floria/2.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -3095,9 +3095,9 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/lotus-slim.jpg",
+      "imageUrl": "/images/products/lotus-slim.webp",
       "gallery": [
-        "/images/products/lotus-slim.jpg"
+        "/images/products/lotus-slim.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -3156,10 +3156,10 @@
       "featured": false,
       "tag": "تخفیف ویژه",
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/alpha-slim-pouch.jpg",
+      "imageUrl": "/images/products/alpha-slim-pouch.webp",
       "gallery": [
-        "/images/products/alpha-slim-pouch.jpg",
-        "/images/products/alpha-slim-pouch/2.jpg"
+        "/images/products/alpha-slim-pouch.webp",
+        "/images/products/alpha-slim-pouch/2.webp"
       ],
       "packCount": "۵۰ عددی",
       "benefits": [
@@ -3218,11 +3218,11 @@
       "featured": false,
       "tag": "جدید",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/gac-fruit.jpg",
+      "imageUrl": "/images/products/gac-fruit.webp",
       "gallery": [
-        "/images/products/gac-fruit.jpg",
-        "/images/products/gac-fruit/2.jpg",
-        "/images/products/gac-fruit/3.jpg"
+        "/images/products/gac-fruit.webp",
+        "/images/products/gac-fruit/2.webp",
+        "/images/products/gac-fruit/3.webp"
       ],
       "origin": "برزیل",
       "packCount": "۳۰ عددی",
@@ -3281,9 +3281,9 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/slim-coffee.png",
+      "imageUrl": "/images/products/slim-coffee.webp",
       "gallery": [
-        "/images/products/slim-coffee.png"
+        "/images/products/slim-coffee.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -3341,11 +3341,11 @@
       "published": true,
       "featured": false,
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/vita-strong.jpg",
+      "imageUrl": "/images/products/vita-strong.webp",
       "gallery": [
-        "/images/products/vita-strong.jpg",
-        "/images/products/vita-strong/2.jpg",
-        "/images/products/vita-strong/3.jpg"
+        "/images/products/vita-strong.webp",
+        "/images/products/vita-strong/2.webp",
+        "/images/products/vita-strong/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -3402,10 +3402,10 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/burn-factory.jpg",
+      "imageUrl": "/images/products/burn-factory.webp",
       "gallery": [
-        "/images/products/burn-factory.jpg",
-        "/images/products/burn-factory/2.jpg"
+        "/images/products/burn-factory.webp",
+        "/images/products/burn-factory/2.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -3463,11 +3463,11 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "amber-dropper",
-      "imageUrl": "/images/products/burn-my-fat.jpg",
+      "imageUrl": "/images/products/burn-my-fat.webp",
       "gallery": [
-        "/images/products/burn-my-fat.jpg",
-        "/images/products/burn-my-fat/2.jpg",
-        "/images/products/burn-my-fat/3.jpg"
+        "/images/products/burn-my-fat.webp",
+        "/images/products/burn-my-fat/2.webp",
+        "/images/products/burn-my-fat/3.webp"
       ],
       "packCount": "۳۰ عددی",
       "benefits": [
@@ -3525,11 +3525,11 @@
       "published": true,
       "featured": false,
       "vesselTheme": "charcoal-bottle",
-      "imageUrl": "/images/products/hermus.jpg",
+      "imageUrl": "/images/products/hermus.webp",
       "gallery": [
-        "/images/products/hermus.jpg",
-        "/images/products/hermus/2.jpg",
-        "/images/products/hermus/3.jpg"
+        "/images/products/hermus.webp",
+        "/images/products/hermus/2.webp",
+        "/images/products/hermus/3.webp"
       ],
       "packCount": "۴۰ عددی",
       "benefits": [
@@ -3586,9 +3586,9 @@
       "featured": false,
       "tag": "چربی‌سوز",
       "vesselTheme": "emerald-bottle",
-      "imageUrl": "/images/products/black-panther.jpg",
+      "imageUrl": "/images/products/black-panther.webp",
       "gallery": [
-        "/images/products/black-panther.jpg"
+        "/images/products/black-panther.webp"
       ],
       "origin": "آمریکا",
       "packCount": "۳۰ عددی",
@@ -3647,11 +3647,11 @@
       "featured": true,
       "tag": "پرفروش",
       "vesselTheme": "sage-tin",
-      "imageUrl": "/images/products/phenq.jpg",
+      "imageUrl": "/images/products/phenq.webp",
       "gallery": [
-        "/images/products/phenq.jpg",
-        "/images/products/phenq/2.jpg",
-        "/images/products/phenq/3.jpg"
+        "/images/products/phenq.webp",
+        "/images/products/phenq/2.webp",
+        "/images/products/phenq/3.webp"
       ],
       "packCount": "۶۰ عددی",
       "benefits": [
@@ -3710,11 +3710,11 @@
       "featured": false,
       "tag": "پرفروش",
       "vesselTheme": "ivory-jar",
-      "imageUrl": "/images/products/reductil.jpg",
+      "imageUrl": "/images/products/reductil.webp",
       "gallery": [
-        "/images/products/reductil.jpg",
-        "/images/products/reductil/2.jpg",
-        "/images/products/reductil/3.jpg"
+        "/images/products/reductil.webp",
+        "/images/products/reductil/2.webp",
+        "/images/products/reductil/3.webp"
       ],
       "origin": "آلمان",
       "packCount": "۲۸ عددی",
@@ -3774,11 +3774,11 @@
       "featured": false,
       "tag": "محبوب",
       "vesselTheme": "blush-jar",
-      "imageUrl": "/images/products/tenuate-retard.jpg",
+      "imageUrl": "/images/products/tenuate-retard.webp",
       "gallery": [
-        "/images/products/tenuate-retard.jpg",
-        "/images/products/tenuate-retard/2.jpg",
-        "/images/products/tenuate-retard/3.jpg"
+        "/images/products/tenuate-retard.webp",
+        "/images/products/tenuate-retard/2.webp",
+        "/images/products/tenuate-retard/3.webp"
       ],
       "origin": "آلمان",
       "packCount": "۳۰ عددی",
@@ -3874,7 +3874,7 @@
         "دایموند معمولاً برای کسانی که به دنبال کاهش اشتهای قوی‌تر هستند مناسب‌تر است، در حالی که اسلیم‌بوست تمرکز بیشتری روی حفظ انرژی روزانه دارد. فایو-اس نیز با رویکرد علمی آلمانی شناخته می‌شود.",
         "انتخاب بهترین قرص لاغری گیاهی به شرایط فردی شما بستگی دارد. مهم‌ترین عامل، اصالت محصول و همراهی آن با سبک زندگی سالم است. برای مشاوره رایگان و انتخاب محصول مناسب، می‌توانید از طریق واتساپ یا تلگرام با مشاوران باربی باش در ارتباط باشید."
       ],
-      "imageUrl": "/images/blog-best-herbal-slim-pills-2026.jpg",
+      "imageUrl": "/images/blog-best-herbal-slim-pills-2026.webp",
       "seoMeta": "بهترین قرص‌های لاغری گیاهی در سال ۱۴۰۵ کدام‌اند؟ مقایسه علمی محصولات محبوب، معیارهای انتخاب و نکات خرید مکمل لاغری اصل.",
       "accentTheme": "emerald"
     },
@@ -3892,7 +3892,7 @@
         "اسلیم‌بوست کانادایی طوری طراحی شده که همزمان با چربی‌سوزی، سطح انرژی روزانه را حفظ کند. این ویژگی آن را برای افرادی که نمی‌خواهند در دوران لاغری دچار افت انرژی شوند، گزینه مناسبی می‌کند.",
         "هیچ محصولی برای همه افراد بهترین نیست. شرایط بدنی، سبک زندگی و اهداف شخصی تعیین‌کننده هستند. توصیه می‌کنیم قبل از خرید با مشاوران ما صحبت کنید تا محصول مناسب‌تری پیشنهاد شود."
       ],
-      "imageUrl": "/images/blog-diamond-vs-slimboost.jpg",
+      "imageUrl": "/images/blog-diamond-vs-slimboost.webp",
       "seoMeta": "مقایسه کامل قرص لاغری دایموند اسپانیا و اسلیم‌بوست کانادا. تفاوت ترکیبات، سرعت اثر، مناسب‌بودن برای تیپ بدنی و انتخاب بهتر.",
       "accentTheme": "stone"
     },
@@ -3911,7 +3911,7 @@
         "فرمولاسیون‌های گیاهی معمولاً عوارض کمتری نسبت به داروهای شیمیایی قوی دارند و برای استفاده دوره‌ای مناسب‌تر هستند. با این حال، «گیاهی بودن» به معنای بی‌خطر بودن مطلق نیست و مشورت با پزشک همچنان ضروری است.",
         "مکمل‌های گیاهی لاغری از طریق کاهش اشتها، افزایش متابولیسم و حمایت از چربی‌سوزی عمل می‌کنند. انتخاب محصول با ترکیبات شفاف و مصرف طبق دستور، کلید موفقیت است."
       ],
-      "imageUrl": "/images/blog-how-herbal-slim-works.jpg",
+      "imageUrl": "/images/blog-how-herbal-slim-works.webp",
       "seoMeta": "توضیح علمی و ساده نحوه عملکرد مکمل‌های گیاهی لاغری روی اشتها، متابولیسم و چربی‌سوزی بدن. مکانیسم عصاره‌های گیاهی را بدانید.",
       "accentTheme": "rosewood"
     },
@@ -3927,7 +3927,7 @@
         "این علائم معمولاً با نوشیدن آب کافی و مصرف صبحگاهی کمتر می‌شوند.",
         "شفافیت در مورد عوارض و محدودیت‌ها نشانه فروشنده معتبر است. همیشه سلامت خود را در اولویت قرار دهید و قبل از شروع هر مکمل با متخصص مشورت کنید."
       ],
-      "imageUrl": "/images/blog-side-effects-and-safety.jpg",
+      "imageUrl": "/images/blog-side-effects-and-safety.webp",
       "seoMeta": "عوارض احتمالی قرص‌های لاغری گیاهی چیست؟ چه کسانی نباید مصرف کنند؟ نکات ایمنی و راهکارهای کاهش عوارض موقت را بخوانید.",
       "accentTheme": "emerald"
     },
@@ -3944,7 +3944,7 @@
         "حتی ۳۰ دقیقه پیاده‌روی روزانه تأثیر قابل توجهی دارد. نیازی به باشگاه سنگین نیست؛ حرکت منظم کافی است.",
         "مکمل + رژیم متعادل + حرکت = نتیجه پایدارتر. عجله نکنید و روی عادت‌های قابل ادامه تمرکز کنید."
       ],
-      "imageUrl": "/images/blog-diet-with-supplements.jpg",
+      "imageUrl": "/images/blog-diet-with-supplements.webp",
       "seoMeta": "چگونه رژیم غذایی ساده را با مکمل گیاهی لاغری ترکیب کنیم تا نتیجه بهتری بگیریم بدون احساس محرومیت شدید.",
       "accentTheme": "stone"
     },
@@ -3959,7 +3959,7 @@
         "بازار مکمل‌های لاغری متأسفانه پر از محصولات تقلبی است. تشخیص اصل از غیراصل می‌تواند سلامت شما را حفظ کند.",
         "خرید از منبع معتبر، مهم‌ترین قدم برای دریافت محصول اصل است. در باربی باش تلاش می‌کنیم شفافیت کامل در مورد منبع و اصالت محصولات داشته باشیم و مشاوره رایگان ارائه دهیم."
       ],
-      "imageUrl": "/images/blog-how-to-spot-fake-products.jpg",
+      "imageUrl": "/images/blog-how-to-spot-fake-products.webp",
       "seoMeta": "نکات عملی تشخیص مکمل لاغری اصل از تقلبی: بسته‌بندی، لیبل، قیمت غیرواقعی، فروشنده معتبر و نشانه‌های هشدار.",
       "accentTheme": "rosewood"
     }
