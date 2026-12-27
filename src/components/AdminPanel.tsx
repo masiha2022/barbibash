@@ -673,6 +673,28 @@ export function AdminPanel({
     }
   };
 
+
+  const totalRevenue = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
+  const pendingOrders = orders.filter((o) => o.status === 'pending').length;
+  const pendingReviews = reviews.filter((r) => !r.approved).length;
+
+  const skuPriceReports = useMemo(() => analyzeCatalog(products), [products]);
+  const catalogGapSuggestions = useMemo(() => suggestCatalogGaps(products), [products]);
+  const pricePositionSummary = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of skuPriceReports) counts[r.position] = (counts[r.position] || 0) + 1;
+    return counts;
+  }, [skuPriceReports]);
+
+  const imageAuditList = useMemo(() => {
+    return products
+      .map((p) => ({ product: p, assessment: assessProductImage(p) }))
+      .filter((x) => x.assessment.level !== 'ok')
+      .sort((a, b) => (a.assessment.level === 'bad' ? 0 : 1) - (b.assessment.level === 'bad' ? 0 : 1));
+  }, [products]);
+
+  const activeAlerts = alerts.filter((a) => !a.notified).length;
+
   if (!authChecked) {
     return (
       <div className="max-w-7xl mx-auto px-6 py-24 flex justify-center">
@@ -720,27 +742,6 @@ export function AdminPanel({
       </div>
     );
   }
-
-  const totalRevenue = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
-  const pendingOrders = orders.filter((o) => o.status === 'pending').length;
-  const pendingReviews = reviews.filter((r) => !r.approved).length;
-
-  const skuPriceReports = useMemo(() => analyzeCatalog(products), [products]);
-  const catalogGapSuggestions = useMemo(() => suggestCatalogGaps(products), [products]);
-  const pricePositionSummary = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const r of skuPriceReports) counts[r.position] = (counts[r.position] || 0) + 1;
-    return counts;
-  }, [skuPriceReports]);
-
-  const imageAuditList = useMemo(() => {
-    return products
-      .map((p) => ({ product: p, assessment: assessProductImage(p) }))
-      .filter((x) => x.assessment.level !== 'ok')
-      .sort((a, b) => (a.assessment.level === 'bad' ? 0 : 1) - (b.assessment.level === 'bad' ? 0 : 1));
-  }, [products]);
-
-  const activeAlerts = alerts.filter((a) => !a.notified).length;
 
   return (
     <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-10 space-y-7">
