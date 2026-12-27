@@ -491,15 +491,13 @@ async function callGeminiJson<T>(
   prompt: string,
   responseSchema: Record<string, unknown>
 ): Promise<T> {
-  const host = ['aiplatform', 'googleapis', 'com'].join('.');
-  const path = '/v1/publishers/google/models/gemini-2.5-flash:generateContent';
-  const url = new URL(`https://${host}${path}`);
-  url.searchParams.set('key', apiKey.trim());
-
-  const res = await fetch(url.toString(), {
+  const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+  const path = '/v1beta/models/gemini-2.5-flash:generateContent';
+  const res = await fetch(`https://${host}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey.trim(),
     },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -528,6 +526,7 @@ async function callGeminiJson<T>(
   if (!cleaned) throw new Error('پاسخ خالی از سرویس هوش مصنوعی دریافت شد.');
   return JSON.parse(cleaned) as T;
 }
+
 
 
 
