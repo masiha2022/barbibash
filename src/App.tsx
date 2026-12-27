@@ -936,7 +936,8 @@ export default function App() {
                         </option>
                       ))}
                     </select>
-                    <div className="flex flex-wrap gap-1.5 items-center">
+                  )}
+                  <div className="flex flex-wrap gap-1.5 items-center">
                       <span className="text-[10px] text-[#8E6E7F]">سقف قیمت:</span>
                       {[
                         { label: 'همه', value: null },
@@ -958,7 +959,6 @@ export default function App() {
                         </button>
                       ))}
                     </div>
-                  )}
 
                   <select
                     value={sortBy}
@@ -1523,9 +1523,7 @@ export default function App() {
         }}
       />
 
-      {/* Subtle Toast */}
-      {toast && (
-        {settings?.whatsappNumber ? (
+      {settings?.whatsappNumber ? (
         <a
           href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent('سلام، از سایت باربی باش پیام می‌دهم.')}`}
           target="_blank"
@@ -1539,7 +1537,9 @@ export default function App() {
         </a>
       ) : null}
 
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
+      {/* Subtle Toast */}
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
           {toast}
         </div>
       )}
