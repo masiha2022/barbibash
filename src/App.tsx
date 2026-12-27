@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Heart,
@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { AboutFaqModal } from './components/AboutFaqModal';
-import { AdminPanel } from './components/AdminPanel';
+const AdminPanel = lazy(() =>
+  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel }))
+);
 import { ArticleModal } from './components/ArticleModal';
 import { AuthenticitySection } from './components/AuthenticitySection';
 import { CartDrawer } from './components/CartDrawer';
@@ -744,15 +746,23 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1">
         {view === 'admin' ? (
-          <AdminPanel
-            products={products}
-            categories={categories}
-            articles={articles}
-            settings={settings}
-            onDataChange={loadStore}
-            onExit={() => setView('store')}
-            onNotify={showToast}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-7xl mx-auto px-5 py-20 text-center text-sm text-[#6C4F5E]">
+                در حال بارگذاری پنل مدیریت…
+              </div>
+            }
+          >
+            <AdminPanel
+              products={products}
+              categories={categories}
+              articles={articles}
+              settings={settings!}
+              onDataChange={loadStore}
+              onExit={() => setView('store')}
+              onNotify={showToast}
+            />
+          </Suspense>
         ) : (
           <>
             {/* Section 1: Cinematic Full-Bleed Storefront Campaign Banner */}

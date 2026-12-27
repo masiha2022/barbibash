@@ -284,6 +284,13 @@ export const api = {
       true
     ),
 
+  generateBulkProductCopy: (mode: 'missing' | 'all' = 'missing') =>
+    request<{ ok: boolean; updatedCount: number }>(
+      '/api/ai/bulk-product-copy',
+      { method: 'POST', body: JSON.stringify({ mode }) },
+      true
+    ),
+
   generateBulkKeywords: (mode: 'missing' | 'all' = 'missing') =>
     request<{ ok: boolean; updatedCount: number }>(
       '/api/ai/generate-keywords',

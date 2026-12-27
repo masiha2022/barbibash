@@ -7,6 +7,9 @@ interface StudioVesselProps {
   alt: string;
   sku?: string;
   className?: string;
+  /** Prefer 'lazy' on storefront grids; 'eager' for LCP hero items */
+  loading?: 'lazy' | 'eager';
+  sizes?: string;
 }
 
 const BACKDROP_MAP: Record<VesselTheme, string> = {
@@ -18,55 +21,53 @@ const BACKDROP_MAP: Record<VesselTheme, string> = {
   'charcoal-bottle': 'from-[#F3EFF0] via-[#FFFFFF] to-[#E6DFE2]',
 };
 
-export function StudioVessel({ theme, imageUrl, alt, sku, className = '' }: StudioVesselProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const [retried, setRetried] = useState(false);
+function buildSrcSet(url: string): string | undefined {
+  // Only meaningful for same-origin static paths we can query with width params later;
+  // for now provide density descriptors when URL is absolute path without query.
+  if (!url || url.startsWith('data:') || url.includes('?')) return undefined;
+  // Single source — browsers still benefit from sizes + lazy
+  return undefined;
+}
 
+export function StudioVessel({
+  theme,
+  imageUrl,
+  alt,
+  sku,
+  className = '',
+  loading = 'lazy',
+  sizes = '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 220px',
+}: StudioVesselProps) {
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    setImgFailed(false);
-    setRetried(false);
+    setFailed(false);
   }, [imageUrl]);
 
-  const isExternal = Boolean(imageUrl && /^https?:\/\//i.test(imageUrl));
-  const resolvedSrc =
-    imageUrl && retried
-      ? `${imageUrl}${imageUrl.includes('?') ? '&' : '?'}r=1`
-      : imageUrl;
-
-  if (resolvedSrc && !imgFailed) {
-    return (
-      <div
-        className={`relative w-full h-full overflow-hidden bg-white flex items-center justify-center p-3 sm:p-4 ${className}`}
-      >
-        <img
-          src={resolvedSrc}
-          alt={alt}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy={isExternal ? 'no-referrer' : undefined}
-          onError={() => {
-            if (!retried) {
-              setRetried(true);
-            } else {
-              setImgFailed(true);
-            }
-          }}
-          className="w-full h-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.04]"
-        />
-      </div>
-    );
-  }
+  const showImage = Boolean(imageUrl) && !failed;
+  const srcSet = imageUrl ? buildSrcSet(imageUrl) : undefined;
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden bg-gradient-to-br ${BACKDROP_MAP[theme]} select-none ${className}`}
-      role="img"
-      aria-label={alt}
+      className={`relative w-full h-full min-h-[4rem] overflow-hidden bg-gradient-to-br ${BACKDROP_MAP[theme] || BACKDROP_MAP['emerald-bottle']} ${className}`}
     >
-      <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center">
-        <span className="font-serif text-3xl tracking-widest text-[#C62872]">BB</span>
-        <span className="text-[11px] font-mono text-[#6C4F5E]">{sku || 'BARBIBASH'}</span>
-      </div>
+      {showImage ? (
+        <img
+          src={imageUrl}
+          alt={alt}
+          loading={loading}
+          decoding="async"
+          sizes={sizes}
+          srcSet={srcSet}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 w-full h-full object-contain p-1.5 sm:p-2"
+        />
+      ) : (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2">
+          <span className="text-[10px] font-semibold text-[#8E6E7F] text-center line-clamp-2">{alt}</span>
+          <span className="text-[11px] font-mono text-[#6C4F5E]">{sku || 'BARBIBASH'}</span>
+        </div>
+      )}
     </div>
   );
 }

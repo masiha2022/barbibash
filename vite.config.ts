@@ -33,6 +33,21 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('react-dom') || id.includes('/react/')) return 'react-vendor';
+              if (id.includes('lucide-react')) return 'icons';
+              return 'vendor';
+            }
+            if (id.includes('/src/components/AdminPanel')) return 'admin';
+          },
+        },
+      },
+      chunkSizeWarningLimit: 900,
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

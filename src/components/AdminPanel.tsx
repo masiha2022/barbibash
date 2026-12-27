@@ -195,6 +195,15 @@ export function AdminPanel({
   const [artTopicsLoading, setArtTopicsLoading] = useState(false);
   const [artImageAiLoading, setArtImageAiLoading] = useState(false);
   const [showImageAudit, setShowImageAudit] = useState(false);
+  const [uploadWatermark, setUploadWatermark] = useState(false);
+  const [lastOptimizePreview, setLastOptimizePreview] = useState<{
+    before?: string;
+    after: string;
+    meta: string;
+  } | null>(null);
+  const [bulkCopyLoading, setBulkCopyLoading] = useState(false);
+  const [cardPreviewProduct, setCardPreviewProduct] = useState<Product | null>(null);
+  const [cardPreviewMode, setCardPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
 
   // Settings & backup
   const [setDraft, setSetDraft] = useState<StoreSettings>(settings);
@@ -506,11 +515,21 @@ export function AdminPanel({
       const uploaded: string[] = [];
       const notes: string[] = [];
       for (const file of Array.from(files).slice(0, 5)) {
-        const optimized = await fileToOptimizedDataUrl(file, 'productGallery');
+        const optimized = await fileToOptimizedDataUrl(file, 'productGallery', {
+          watermark: uploadWatermark,
+          watermarkText: settings.brandName || 'باربی باش',
+          keepPreviewBefore: true,
+        });
         const res = await api.uploadImage(optimized.dataUrl);
         uploaded.push(res.url);
         const savedKb = Math.max(0, Math.round((optimized.bytesBefore - optimized.bytesAfter) / 1024));
         notes.push(`${optimized.width}×${optimized.height}` + (savedKb > 0 ? `، −${toPersianDigits(savedKb)}KB` : ''));
+        setLastOptimizePreview({
+          before: optimized.previewBefore,
+          after: optimized.dataUrl,
+          meta: `${optimized.width}×${optimized.height} · ${toPersianDigits(Math.round(optimized.bytesAfter / 1024))}KB` +
+            (savedKb > 0 ? ` · ذخیره ${toPersianDigits(savedKb)}KB` : ''),
+        });
       }
       setFormGallery((prev) => [...prev, ...uploaded]);
       onNotify(`${toPersianDigits(uploaded.length)} تصویر بهینه شد و آپلود شد (${notes.join(' | ')}).`);
@@ -526,9 +545,18 @@ export function AdminPanel({
     setArtUploadingImage(true);
     try {
       const file = files[0];
-      const optimized = await fileToOptimizedDataUrl(file, 'articleCover');
+      const optimized = await fileToOptimizedDataUrl(file, 'articleCover', {
+        watermark: uploadWatermark,
+        watermarkText: settings.brandName || 'باربی باش',
+        keepPreviewBefore: true,
+      });
       const res = await api.uploadImage(optimized.dataUrl);
       setArtImageUrl(res.url);
+      setLastOptimizePreview({
+        before: optimized.previewBefore,
+        after: optimized.dataUrl,
+        meta: `کاور ${optimized.width}×${optimized.height}`,
+      });
       onNotify(
         `کاور مقاله آپلود شد (${toPersianDigits(optimized.width)}×${toPersianDigits(optimized.height)}، WebP بهینه).`
       );
@@ -768,10 +796,24 @@ export function AdminPanel({
             { label: 'نظرات در انتظار', value: health.pendingReviewsCount },
             { label: 'اعلان موجودی', value: health.restockAlertsCount },
             { label: 'آپلودها', value: health.uploadsCount },
+            {
+              label: 'تصاویر ضعیف',
+              value: imageAuditList.length,
+              alert: imageAuditList.length >= 5,
+            },
           ].map((item) => (
-            <div key={item.label} className="p-3 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
+            <div
+              key={item.label}
+              className={`p-3 rounded-xl border ${
+                'alert' in item && item.alert
+                  ? 'bg-[#FFF0F3] dark:bg-[#2A1218] border-[#F5C2D0]'
+                  : 'bg-white dark:bg-[#1E111A] border-[#F1DBE4] dark:border-[#3A2233]'
+              }`}
+            >
               <p className="text-[10px] text-[#8E6E7F]">{item.label}</p>
-              <p className="text-lg font-bold text-[#2A1320] dark:text-white tabular-nums">{toPersianDigits(item.value)}</p>
+              <p className={`text-lg font-bold tabular-nums ${
+                'alert' in item && item.alert ? 'text-[#9E2A4F]' : 'text-[#2A1320] dark:text-white'
+              }`}>{toPersianDigits(item.value)}</p>
             </div>
           ))}
         </div>
@@ -815,14 +857,61 @@ export function AdminPanel({
                 ، کاور مقاله {toPersianDigits(IMAGE_SPECS.articleCover.maxWidth)}×{toPersianDigits(IMAGE_SPECS.articleCover.maxHeight)} (۱۶:۹).
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowImageAudit((v) => !v)}
-              className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#F1DBE4] dark:border-[#3A2233] cursor-pointer hover:border-[#C62872]"
-            >
-              {showImageAudit ? 'بستن گزارش تصاویر' : `گزارش تصاویر ناقص (${toPersianDigits(imageAuditList.length)})`}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={uploadWatermark}
+                  onChange={(e) => setUploadWatermark(e.target.checked)}
+                  className="accent-[#C62872]"
+                />
+                واترمارک سبک هنگام آپلود
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowImageAudit((v) => !v)}
+                className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#F1DBE4] dark:border-[#3A2233] cursor-pointer hover:border-[#C62872]"
+              >
+                {showImageAudit ? 'بستن گزارش تصاویر' : `گزارش تصاویر ناقص (${toPersianDigits(imageAuditList.length)})`}
+              </button>
+              <button
+                type="button"
+                disabled={bulkCopyLoading}
+                onClick={async () => {
+                  setBulkCopyLoading(true);
+                  try {
+                    const res = await api.generateBulkProductCopy('missing');
+                    await onDataChange();
+                    onNotify(`${toPersianDigits(res.updatedCount)} محصول با متن/سئوی AI به‌روز شد.`);
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در تولید گروهی متن');
+                  } finally {
+                    setBulkCopyLoading(false);
+                  }
+                }}
+                className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#C62872] text-white disabled:opacity-60 cursor-pointer inline-flex items-center gap-1"
+              >
+                {bulkCopyLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                تکمیل متن محصولات ناقص (AI)
+              </button>
+            </div>
           </div>
+          {lastOptimizePreview && (
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1">
+                <p className="text-[10px] text-[#8E6E7F]">قبل از بهینه‌سازی</p>
+                {lastOptimizePreview.before ? (
+                  <img src={lastOptimizePreview.before} alt="قبل" className="w-full h-28 object-contain rounded-lg border border-[#F1DBE4] bg-white" />
+                ) : (
+                  <div className="h-28 rounded-lg border border-dashed border-[#F1DBE4] flex items-center justify-center text-[10px] text-[#8E6E7F]">—</div>
+                )}
+              </div>
+              <div className="space-y-1">
+                <p className="text-[10px] text-[#8E6E7F]">بعد (WebP) · {lastOptimizePreview.meta}</p>
+                <img src={lastOptimizePreview.after} alt="بعد" className="w-full h-28 object-contain rounded-lg border border-[#F1DBE4] bg-white" />
+              </div>
+            </div>
+          )}
           {showImageAudit && (
             <div className="max-h-56 overflow-y-auto space-y-1.5 text-xs">
               {imageAuditList.length === 0 ? (
@@ -1234,6 +1323,7 @@ export function AdminPanel({
                             </p>
                             <p className="text-[11px] text-[#8E6E7F]">
                               {prod.sku} {prod.origin ? `· ${prod.origin}` : ''} {prod.gallery ? `· ${toPersianDigits(prod.gallery.length)} تصویر` : ''}
+                              <button type="button" onClick={() => setCardPreviewProduct(prod)} className="text-[10px] text-[#C62872] hover:underline cursor-pointer mt-0.5">پیش‌نمایش کارت</button>
                               {Array.isArray(prod.keywords) && prod.keywords.length > 0
                                 ? ` · ${toPersianDigits(prod.keywords.length)} کلیدواژه`
                                 : ''}
@@ -2295,6 +2385,32 @@ export function AdminPanel({
       )}
 
       {/* PRODUCT ADD / EDIT MODAL */}
+      
+      {cardPreviewProduct && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4" onClick={() => setCardPreviewProduct(null)}>
+          <div className="bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] p-4 space-y-3 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-bold">پیش‌نمایش کارت محصول</p>
+              <div className="flex gap-1">
+                <button type="button" onClick={() => setCardPreviewMode('mobile')} className={`px-2 py-1 text-[11px] rounded cursor-pointer ${cardPreviewMode === 'mobile' ? 'bg-[#C62872] text-white' : 'border border-[#F1DBE4]'}`}>موبایل</button>
+                <button type="button" onClick={() => setCardPreviewMode('desktop')} className={`px-2 py-1 text-[11px] rounded cursor-pointer ${cardPreviewMode === 'desktop' ? 'bg-[#C62872] text-white' : 'border border-[#F1DBE4]'}`}>دسکتاپ</button>
+                <button type="button" onClick={() => setCardPreviewProduct(null)} className="p-1 cursor-pointer"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+            <div className={`mx-auto border border-[#F1DBE4] rounded-xl overflow-hidden bg-[#FFF7FA] ${cardPreviewMode === 'mobile' ? 'w-[280px]' : 'w-full max-w-md'}`}>
+              <div className={cardPreviewMode === 'mobile' ? 'h-40' : 'h-52'}>
+                <StudioVessel theme={cardPreviewProduct.vesselTheme} imageUrl={cardPreviewProduct.imageUrl} alt={cardPreviewProduct.name} sku={cardPreviewProduct.sku} loading="eager" />
+              </div>
+              <div className="p-3 space-y-1">
+                <p className="text-sm font-bold text-[#2A1320] dark:text-white">{cardPreviewProduct.name}</p>
+                <p className="text-xs text-[#6C4F5E] line-clamp-2">{cardPreviewProduct.shortDescription}</p>
+                <p className="text-sm font-bold text-[#C62872]">{formatToman(cardPreviewProduct.price)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {productModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-6 animate-fade-in"

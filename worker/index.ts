@@ -593,6 +593,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         return new Response(bytes, {
           headers: {
             'Content-Type': stored.mime || 'image/jpeg',
+            'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
+            'CDN-Cache-Control': 'public, max-age=604800',
             'Cache-Control': 'public, max-age=31536000, immutable',
           },
         });
@@ -962,9 +964,10 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (env.BARBIBASH_KV) {
       const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
       const ext = mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1];
-      const filename = `img-${Date.now()}-${randomHex(3)}.${ext}`;
+      const hash = randomHex(8);
+      const filename = `img-${hash}-${Date.now().toString(36)}.${ext}`;
       await env.BARBIBASH_KV.put(`upload:${filename}`, JSON.stringify({ mime, base64: match[2] }));
-      return json({ url: `/uploads/${filename}` }, 201);
+      return json({ url: `/uploads/${filename}?v=${hash}` }, 201);
     }
     return json({ url: dataUrl }, 201);
   }
@@ -1731,7 +1734,15 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const body = await readJsonBody<{ seed?: string }>(request);
     const seed = String(body.seed || '').trim();
+    const store = await readStore(env);
     try {
+      const searches = Object.entries(store.analytics?.searchQueries || {})
+        .sort((a, b) => Number(b[1]) - Number(a[1]))
+        .slice(0, 8)
+        .map(([q]) => q);
+      const searchHint = searches.length
+        ? `جستجوهای پرتکرار کاربران: ${searches.join('، ')}.`
+        : '';
       const parsed = await callGeminiJson<{
         topics: Array<{ title: string; angle: string; category: string }>;
       }>(
@@ -1739,6 +1750,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         'تو استراتژیست محتوای سئو فروشگاه مکمل لاغری ایرانی «باربی باش» هستی. فقط JSON معتبر برگردان.',
         `۶ ایده موضوع مقاله فارسی برای جذب ترافیک گوگل و اعتماد خریدار پیشنهاد بده.
 ${seed ? `تمرکز یا کلمه کلیدی: ${seed}` : 'موضوعات متنوع: مقایسه محصول، راهنمای خرید، مکانیسم مکمل، اشتباهات رایج رژیم، دمنوش و چربی‌سوز.'}
+${searchHint}
 هر مورد: title (عنوان جذاب)، angle (زاویه محتوا در یک جمله)، category (مثل راهنمای خرید / مقایسه تخصصی / دانشنامه سلامت).`,
         {
           type: 'object',
@@ -1846,6 +1858,73 @@ ${seed ? `تمرکز یا کلمه کلیدی: ${seed}` : 'موضوعات متن
         note: err instanceof Error ? err.message : 'خطا در ساخت تصویر',
       });
     }
+  }
+
+
+  if (pathname === '/api/ai/bulk-product-copy' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const body = await readJsonBody<{ mode?: string }>(request);
+    const mode = body.mode === 'all' ? 'all' : 'missing';
+    const store = await readStore(env);
+    const targets = store.products.filter((p) => {
+      if (mode === 'all') return true;
+      const seo = (p.seoMeta || '').trim();
+      const short = (p.shortDescription || '').trim();
+      return seo.length < 20 || short.length < 20;
+    }).slice(0, 12);
+    let updatedCount = 0;
+    for (const p of targets) {
+      try {
+        const parsed = await callGeminiJson<{
+          shortDescription: string;
+          description: string;
+          benefits: string[];
+          usage: string;
+          seoMeta: string;
+          keywords?: string[];
+        }>(
+          env.GEMINI_API_KEY,
+          'تو کپی‌رایتر فروشگاه مکمل ایرانی باربی باش هستی. لحن شفاف، بدون اغراق پزشکی. فقط JSON.',
+          `برای محصول «${p.name}» دسته ${p.category} مبدأ ${p.origin || 'نامشخص'} متن فروشگاهی بنویس.`,
+          {
+            type: 'object',
+            properties: {
+              shortDescription: { type: 'string' },
+              description: { type: 'string' },
+              benefits: { type: 'array', items: { type: 'string' } },
+              usage: { type: 'string' },
+              seoMeta: { type: 'string' },
+              keywords: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['shortDescription', 'description', 'benefits', 'usage', 'seoMeta'],
+          }
+        );
+        const idx = store.products.findIndex((x) => x.id === p.id);
+        if (idx >= 0) {
+          store.products[idx] = {
+            ...store.products[idx],
+            shortDescription: parsed.shortDescription || store.products[idx].shortDescription,
+            description: parsed.description || store.products[idx].description,
+            benefits: Array.isArray(parsed.benefits) && parsed.benefits.length
+              ? parsed.benefits
+              : store.products[idx].benefits,
+            usage: parsed.usage || store.products[idx].usage,
+            seoMeta: parsed.seoMeta || store.products[idx].seoMeta,
+            keywords:
+              Array.isArray(parsed.keywords) && parsed.keywords.length
+                ? parsed.keywords
+                : store.products[idx].keywords,
+            updatedAt: new Date().toISOString(),
+          };
+          updatedCount += 1;
+        }
+      } catch {
+        // continue next product
+      }
+    }
+    if (updatedCount > 0) await writeStore(env, store);
+    return json({ ok: true, updatedCount });
   }
 
   if (pathname === '/api/ai/generate-keywords' && method === 'POST') {
