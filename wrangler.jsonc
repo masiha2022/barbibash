@@ -11,10 +11,8 @@
   },
   "observability": {
     "enabled": true
+  },
+ "vars": {
+    "GEMINI_API_KEY": "AQ.Ab8RN6IzMSvnQD2zfOKcO0mc3CNiA8O0SQyvCK-ounEnmDNX0A"
   }
-  // Optional: برای ذخیره دائمی تغییرات پنل مدیریت در Cloudflare KV:
-  // 1) یک KV Namespace با نام BARBIBASH_KV بسازید (در داشبورد یا با دستور: npx wrangler kv namespace create BARBIBASH_KV)
-  // 2) در تنظیمات Worker > Bindings یک KV binding با نام BARBIBASH_KV متصل کنید،
-  //    یا بخش زیر را از حالت کامنت خارج کرده و id واقعی را قرار دهید:
-  // , "kv_namespaces": [{ "binding": "BARBIBASH_KV", "id": "YOUR_KV_NAMESPACE_ID" }]
 }
