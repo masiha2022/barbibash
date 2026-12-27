@@ -423,4 +423,18 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ topic }) },
       true
     ),
+
+  suggestArticleTopics: (seed?: string) =>
+    request<{ topics: Array<{ title: string; angle: string; category: string }> }>(
+      '/api/ai/article-topics',
+      { method: 'POST', body: JSON.stringify({ seed: seed || '' }) },
+      true
+    ),
+
+  generateArticleImage: (payload: { title: string; excerpt?: string }) =>
+    request<{ dataUrl?: string; url?: string; prompt: string; note?: string }>(
+      '/api/ai/article-image',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true
+    ),
 };

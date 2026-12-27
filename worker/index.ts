@@ -1725,6 +1725,129 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
   }
 
+
+  if (pathname === '/api/ai/article-topics' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const body = await readJsonBody<{ seed?: string }>(request);
+    const seed = String(body.seed || '').trim();
+    try {
+      const parsed = await callGeminiJson<{
+        topics: Array<{ title: string; angle: string; category: string }>;
+      }>(
+        env.GEMINI_API_KEY,
+        'تو استراتژیست محتوای سئو فروشگاه مکمل لاغری ایرانی «باربی باش» هستی. فقط JSON معتبر برگردان.',
+        `۶ ایده موضوع مقاله فارسی برای جذب ترافیک گوگل و اعتماد خریدار پیشنهاد بده.
+${seed ? `تمرکز یا کلمه کلیدی: ${seed}` : 'موضوعات متنوع: مقایسه محصول، راهنمای خرید، مکانیسم مکمل، اشتباهات رایج رژیم، دمنوش و چربی‌سوز.'}
+هر مورد: title (عنوان جذاب)، angle (زاویه محتوا در یک جمله)، category (مثل راهنمای خرید / مقایسه تخصصی / دانشنامه سلامت).`,
+        {
+          type: 'object',
+          properties: {
+            topics: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  angle: { type: 'string' },
+                  category: { type: 'string' },
+                },
+                required: ['title', 'angle', 'category'],
+              },
+            },
+          },
+          required: ['topics'],
+        }
+      );
+      return json(parsed);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : 'خطا در پیشنهاد موضوع' }, 500);
+    }
+  }
+
+  if (pathname === '/api/ai/article-image' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const body = await readJsonBody<{ title?: string; excerpt?: string }>(request);
+    const title = String(body.title || '').trim();
+    if (title.length < 3) return json({ error: 'عنوان مقاله برای ساخت تصویر لازم است.' }, 400);
+    const excerpt = String(body.excerpt || '').trim();
+    const prompt =
+      `Create a clean, premium editorial cover image for a Persian wellness/supplement magazine article. ` +
+      `Theme: healthy lifestyle, soft pink and ivory palette, no text, no logos, no watermark. ` +
+      `Subject inspired by: ${title}. ${excerpt ? `Context: ${excerpt.slice(0, 180)}` : ''} ` +
+      `Style: soft studio light, minimal, high-end ecommerce aesthetic, 16:9 composition.`;
+
+    try {
+      // Try Gemini image-capable model; if unavailable, return prompt only
+      const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+      const models = [
+        'gemini-2.5-flash-image',
+        'gemini-2.0-flash-preview-image-generation',
+        'gemini-2.0-flash-exp',
+      ];
+      let dataUrl: string | undefined;
+      let lastErr = '';
+      for (const model of models) {
+        const res = await fetch(`https://${host}/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': env.GEMINI_API_KEY.trim(),
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ['TEXT', 'IMAGE'],
+            },
+          }),
+        });
+        if (!res.ok) {
+          lastErr = `${model}: ${res.status}`;
+          continue;
+        }
+        const data = (await res.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string; inlineData?: { mimeType?: string; data?: string } }> };
+          }>;
+        };
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p.inlineData?.data) {
+            const mime = p.inlineData.mimeType || 'image/png';
+            dataUrl = `data:${mime};base64,${p.inlineData.data}`;
+            break;
+          }
+        }
+        if (dataUrl) break;
+        lastErr = `${model}: no image part`;
+      }
+
+      if (dataUrl && env.BARBIBASH_KV) {
+        const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i.exec(dataUrl);
+        if (match) {
+          const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+          const ext = mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1];
+          const filename = `ai-${Date.now()}-${randomHex(3)}.${ext}`;
+          await env.BARBIBASH_KV.put(`upload:${filename}`, JSON.stringify({ mime, base64: match[2] }));
+          return json({ url: `/uploads/${filename}`, prompt, note: 'تصویر توسط AI ساخته و ذخیره شد.' });
+        }
+      }
+      if (dataUrl) {
+        return json({ dataUrl, prompt, note: 'تصویر ساخته شد (بدون KV به‌صورت data URL).' });
+      }
+      return json({
+        prompt,
+        note: `ساخت خودکار تصویر در این مدل در دسترس نبود (${lastErr}). از پرامپت برای ابزار تصویرسازی استفاده کنید یا تصویر را دستی آپلود کنید.`,
+      });
+    } catch (err) {
+      return json({
+        prompt,
+        note: err instanceof Error ? err.message : 'خطا در ساخت تصویر',
+      });
+    }
+  }
+
   if (pathname === '/api/ai/generate-keywords' && method === 'POST') {
     if (!env.GEMINI_API_KEY)
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);

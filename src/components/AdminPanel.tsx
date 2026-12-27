@@ -51,6 +51,7 @@ import {
   toPersianDigits,
 } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
+import { IMAGE_SPECS, assessProductImage, fileToOptimizedDataUrl } from '../utils/imageOptimize';
 
 interface AdminPanelProps {
   products: Product[];
@@ -188,6 +189,12 @@ export function AdminPanel({
   const [artImageUrl, setArtImageUrl] = useState('');
   const [artUploadingImage, setArtUploadingImage] = useState(false);
   const [editingArticle, setEditingArticle] = useState<Article | null>(null);
+  const [artTopicSuggestions, setArtTopicSuggestions] = useState<
+    Array<{ title: string; angle: string; category: string }>
+  >([]);
+  const [artTopicsLoading, setArtTopicsLoading] = useState(false);
+  const [artImageAiLoading, setArtImageAiLoading] = useState(false);
+  const [showImageAudit, setShowImageAudit] = useState(false);
 
   // Settings & backup
   const [setDraft, setSetDraft] = useState<StoreSettings>(settings);
@@ -497,18 +504,16 @@ export function AdminPanel({
     setFormError(null);
     try {
       const uploaded: string[] = [];
+      const notes: string[] = [];
       for (const file of Array.from(files).slice(0, 5)) {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(new Error('خواندن فایل ناموفق بود.'));
-          reader.readAsDataURL(file);
-        });
-        const res = await api.uploadImage(dataUrl);
+        const optimized = await fileToOptimizedDataUrl(file, 'productGallery');
+        const res = await api.uploadImage(optimized.dataUrl);
         uploaded.push(res.url);
+        const savedKb = Math.max(0, Math.round((optimized.bytesBefore - optimized.bytesAfter) / 1024));
+        notes.push(`${optimized.width}×${optimized.height}` + (savedKb > 0 ? `، −${toPersianDigits(savedKb)}KB` : ''));
       }
       setFormGallery((prev) => [...prev, ...uploaded]);
-      onNotify(`${toPersianDigits(uploaded.length)} تصویر با موفقیت آپلود شد.`);
+      onNotify(`${toPersianDigits(uploaded.length)} تصویر بهینه شد و آپلود شد (${notes.join(' | ')}).`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'خطا در آپلود تصویر.');
     } finally {
@@ -521,15 +526,12 @@ export function AdminPanel({
     setArtUploadingImage(true);
     try {
       const file = files[0];
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('خواندن فایل ناموفق بود.'));
-        reader.readAsDataURL(file);
-      });
-      const res = await api.uploadImage(dataUrl);
+      const optimized = await fileToOptimizedDataUrl(file, 'articleCover');
+      const res = await api.uploadImage(optimized.dataUrl);
       setArtImageUrl(res.url);
-      onNotify('تصویر مقاله با موفقیت آپلود شد.');
+      onNotify(
+        `کاور مقاله آپلود شد (${toPersianDigits(optimized.width)}×${toPersianDigits(optimized.height)}، WebP بهینه).`
+      );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'خطا در آپلود تصویر مقاله.');
     } finally {
@@ -688,6 +690,14 @@ export function AdminPanel({
   const totalRevenue = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
   const pendingOrders = orders.filter((o) => o.status === 'pending').length;
   const pendingReviews = reviews.filter((r) => !r.approved).length;
+
+  const imageAuditList = useMemo(() => {
+    return products
+      .map((p) => ({ product: p, assessment: assessProductImage(p) }))
+      .filter((x) => x.assessment.level !== 'ok')
+      .sort((a, b) => (a.assessment.level === 'bad' ? 0 : 1) - (b.assessment.level === 'bad' ? 0 : 1));
+  }, [products]);
+
   const activeAlerts = alerts.filter((a) => !a.notified).length;
 
   return (
@@ -794,35 +804,52 @@ export function AdminPanel({
         </div>
 
         {tab === 'products' && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-4">
+          
+        <div className="mb-4 p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#1E111A] space-y-3 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-[#2A1320] dark:text-white">استاندارد تصویر و بهینه‌سازی</p>
+              <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] mt-0.5">
+                آپلودها به‌صورت خودکار WebP و کوچک می‌شوند. ابعاد توصیه‌شده: محصول {toPersianDigits(IMAGE_SPECS.productMain.maxWidth)}×{toPersianDigits(IMAGE_SPECS.productMain.maxHeight)}
+                ، کاور مقاله {toPersianDigits(IMAGE_SPECS.articleCover.maxWidth)}×{toPersianDigits(IMAGE_SPECS.articleCover.maxHeight)} (۱۶:۹).
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() =>
-                void downloadAuthedFile('/api/admin/export/products.csv', 'barbibash-products.csv').catch(
-                  (err) => onNotify(err instanceof Error ? err.message : 'دانلود فایل ناموفق بود.')
-                )
-              }
-              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setShowImageAudit((v) => !v)}
+              className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#F1DBE4] dark:border-[#3A2233] cursor-pointer hover:border-[#C62872]"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={openNewProductModal}
-              className="px-4 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>محصول جدید</span>
+              {showImageAudit ? 'بستن گزارش تصاویر' : `گزارش تصاویر ناقص (${toPersianDigits(imageAuditList.length)})`}
             </button>
           </div>
-        )}
-      </div>
-
-      {/* TAB 1: PRODUCTS */}
-      {tab === 'products' && (
-        <div className="space-y-4">
-          {/* Quick Global & Bulk Pricing Toolbar */}
+          {showImageAudit && (
+            <div className="max-h-56 overflow-y-auto space-y-1.5 text-xs">
+              {imageAuditList.length === 0 ? (
+                <p className="text-[#6C4F5E]">همه محصولات تصویر قابل قبول دارند.</p>
+              ) : (
+                imageAuditList.map(({ product: p, assessment }) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#150B13] border border-[#F1DBE4] dark:border-[#3A2233]">
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{p.name}</p>
+                      <p className={assessment.level === 'bad' ? 'text-[#9E2A4F]' : 'text-amber-700 dark:text-amber-300'}>
+                        {assessment.reasons.join(' · ')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openEditProductModal(p)}
+                      className="shrink-0 px-2 py-1 rounded bg-[#C62872] text-white text-[11px] cursor-pointer"
+                    >
+                      اصلاح
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+{/* Quick Global & Bulk Pricing Toolbar */}
           <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-2">
               <span className="text-[#6C4F5E]">تخفیف سراسری (٪):</span>
@@ -1193,7 +1220,7 @@ export function AdminPanel({
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-10 rounded-lg overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white">
+                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white dark:bg-[#241B21]">
                             <StudioVessel theme={prod.vesselTheme} imageUrl={prod.imageUrl} alt={prod.name} sku={prod.sku} />
                           </div>
                           <div className="min-w-0">
@@ -1918,7 +1945,47 @@ export function AdminPanel({
                 {artAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 <span>{artAiLoading ? 'در حال تولید...' : 'تولید هوشمند'}</span>
               </button>
+              <button
+                type="button"
+                disabled={artTopicsLoading}
+                onClick={async () => {
+                  setArtTopicsLoading(true);
+                  try {
+                    const res = await api.suggestArticleTopics(artTopic.trim());
+                    setArtTopicSuggestions(res.topics || []);
+                    onNotify('موضوع‌های پیشنهادی آماده شد.');
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در پیشنهاد موضوع');
+                  } finally {
+                    setArtTopicsLoading(false);
+                  }
+                }}
+                className="px-3 py-2 rounded border border-[#C62872] text-[#C62872] disabled:opacity-60 text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                {artTopicsLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                <span>پیشنهاد موضوع</span>
+              </button>
             </div>
+            {artTopicSuggestions.length > 0 && (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {artTopicSuggestions.map((tp, i) => (
+                  <button
+                    key={`${tp.title}-${i}`}
+                    type="button"
+                    onClick={() => {
+                      setArtTopic(tp.title);
+                      setArtTitle(tp.title);
+                      setArtCategory(tp.category || artCategory);
+                      onNotify(`موضوع انتخاب شد: ${tp.angle}`);
+                    }}
+                    className="w-full text-right p-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#C62872] text-xs cursor-pointer"
+                  >
+                    <p className="font-semibold">{tp.title}</p>
+                    <p className="text-[#8E6E7F]">{tp.category} · {tp.angle}</p>
+                  </button>
+                ))}
+              </div>
+            )}
             <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="عنوان" className="w-full px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input value={artCategory} onChange={(e) => setArtCategory(e.target.value)} placeholder="دسته‌بندی (مثلاً راهنمای خرید)" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
@@ -1929,7 +1996,8 @@ export function AdminPanel({
             <textarea rows={2} value={artSeo} onChange={(e) => setArtSeo(e.target.value)} placeholder="متای سئو (توضیح کوتاه برای گوگل)" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
             <div className="space-y-2">
               <label className="text-xs font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">تصویر شاخص مقاله</label>
-              <div className="flex items-center gap-3">
+              <p className="text-[10px] text-[#8E6E7F]">ابعاد توصیه‌شده: {toPersianDigits(IMAGE_SPECS.articleCover.maxWidth)}×{toPersianDigits(IMAGE_SPECS.articleCover.maxHeight)} (۱۶:۹) — آپلود خودکار WebP می‌شود</p>
+              <div className="flex items-center gap-3 flex-wrap">
                 <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded border border-dashed border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-xs cursor-pointer hover:border-[#C62872] transition-colors">
                   {artUploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   <span>{artUploadingImage ? 'در حال آپلود...' : 'انتخاب تصویر'}</span>
@@ -1944,6 +2012,38 @@ export function AdminPanel({
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  disabled={artImageAiLoading || artTitle.trim().length < 3}
+                  onClick={async () => {
+                    setArtImageAiLoading(true);
+                    try {
+                      const res = await api.generateArticleImage({
+                        title: artTitle.trim(),
+                        excerpt: artExcerpt.trim(),
+                      });
+                      if (res.url) {
+                        setArtImageUrl(res.url);
+                        onNotify(res.note || 'تصویر AI ذخیره شد.');
+                      } else if (res.dataUrl) {
+                        const up = await api.uploadImage(res.dataUrl);
+                        setArtImageUrl(up.url);
+                        onNotify(res.note || 'تصویر AI آپلود شد.');
+                      } else {
+                        onNotify(res.note || 'تصویر ساخته نشد؛ پرامپت در کنسول موجود است.');
+                        console.info('AI image prompt:', res.prompt);
+                      }
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'خطا در ساخت تصویر AI');
+                    } finally {
+                      setArtImageAiLoading(false);
+                    }
+                  }}
+                  className="px-3 py-2.5 rounded border border-[#C62872] text-[#C62872] text-xs font-semibold disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+                >
+                  {artImageAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  ساخت تصویر با AI
+                </button>
                 {artImageUrl ? (
                   <button type="button" onClick={() => setArtImageUrl('')} className="p-2 text-[#9E2A4F] hover:bg-[#FBEBF2] dark:hover:bg-[#2A1A24] rounded cursor-pointer" title="حذف تصویر">
                     <X className="w-4 h-4" />
@@ -1966,7 +2066,7 @@ export function AdminPanel({
               <div key={art.id} className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
                   {art.imageUrl ? (
-                    <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white">
                       <img src={art.imageUrl} alt={art.title} className="w-full h-full object-cover" />
                     </div>
                   ) : (
