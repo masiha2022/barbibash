@@ -607,6 +607,7 @@ async function startServer() {
       articles: store.articles,
       reviews: store.reviews.filter((r) => r.approved),
       settings: publicSettings(store),
+      storageMode: 'file',
     });
   });
 
@@ -1697,6 +1698,7 @@ async function startServer() {
       storeSizeBytes: size,
       uploadsCount,
       uptimeSeconds: Math.floor((Date.now() - BOOT_TIME) / 1000),
+      storageMode: 'file',
     });
   });
 

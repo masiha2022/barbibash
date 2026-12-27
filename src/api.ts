@@ -15,6 +15,7 @@ import type {
   Review,
   StoreSettings,
 } from './types';
+import publicSeed from './data/seed.json';
 
 const TOKEN_STORAGE_KEY = 'barbibash_admin_token';
 export const ADMIN_UNAUTHORIZED_EVENT = 'barbibash:admin-unauthorized';
@@ -60,11 +61,21 @@ async function request<T>(url: string, options: RequestInit = {}, auth = false):
   }
 
   const res = await fetch(url, { cache: 'no-store', ...options, headers });
+  const contentType = res.headers.get('content-type') || '';
   const text = await res.text();
   let data: unknown = {};
-  if (text) {
+  let parsedOk = false;
+  if (text && contentType.includes('application/json')) {
     try {
       data = JSON.parse(text);
+      parsedOk = true;
+    } catch {
+      data = {};
+    }
+  } else if (text && !text.trimStart().startsWith('<')) {
+    try {
+      data = JSON.parse(text);
+      parsedOk = true;
     } catch {
       data = {};
     }
@@ -82,6 +93,10 @@ async function request<T>(url: string, options: RequestInit = {}, auth = false):
         ? (data as { error: string }).error
         : 'خطایی در ارتباط با سرور رخ داد.';
     throw new Error(errMsg);
+  }
+
+  if (!parsedOk) {
+    throw new Error('پاسخ سرور در قالب JSON دریافت نشد.');
   }
 
   return data as T;
@@ -110,7 +125,21 @@ export async function downloadAuthedFile(url: string, filename: string) {
 }
 
 export const api = {
-  bootstrap: () => request<BootstrapPayload>('/api/bootstrap', {}, true),
+  bootstrap: async (): Promise<BootstrapPayload> => {
+    try {
+      const payload = await request<BootstrapPayload>('/api/bootstrap', {}, true);
+      if (payload && Array.isArray(payload.products) && payload.settings) {
+        return payload;
+      }
+      throw new Error('ساختار پاسخ سرور ناقص است.');
+    } catch {
+      // Safe fallback when deployed static-only without the Worker/Express API attached
+      return {
+        ...(publicSeed as unknown as BootstrapPayload),
+        storageMode: 'static',
+      };
+    }
+  },
 
   trackEvent: (type: 'view' | 'whatsapp' | 'telegram' | 'cart' | 'search', key: string) => {
     void fetch('/api/analytics/event', {

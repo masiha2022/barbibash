@@ -1,0 +1,1757 @@
+import seedData from './seed.json';
+
+interface KVNamespace {
+  get(key: string, type?: 'text'): Promise<string | null>;
+  get(key: string, type: 'json'): Promise<unknown>;
+  get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>;
+  put(
+    key: string,
+    value: string | ArrayBuffer | ArrayBufferView,
+    options?: { expirationTtl?: number; metadata?: unknown }
+  ): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+interface Fetcher {
+  fetch(input: Request | string, init?: RequestInit): Promise<Response>;
+}
+
+export interface Env {
+  ASSETS?: Fetcher;
+  BARBIBASH_KV?: KVNamespace;
+  ADMIN_PASSWORD?: string;
+  GEMINI_API_KEY?: string;
+}
+
+type CategoryId = 'slim' | 'fatburn' | 'detox' | 'beauty' | 'body' | 'metabolism';
+type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+
+interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  compareAtPrice?: number;
+}
+
+interface ProductFaq {
+  question: string;
+  answer: string;
+}
+
+interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  category: CategoryId;
+  shortDescription: string;
+  description: string;
+  price: number;
+  compareAtPrice?: number;
+  stock: number;
+  inStock: boolean;
+  published?: boolean;
+  featured: boolean;
+  tag?: string;
+  tags?: string[];
+  keywords?: string[];
+  vesselTheme: string;
+  imageUrl?: string;
+  gallery?: string[];
+  origin?: string;
+  packCount?: string;
+  benefits: string[];
+  ingredients: string[];
+  usage: string;
+  safetyNote: string;
+  seoMeta?: string;
+  faqs?: ProductFaq[];
+  variants?: ProductVariant[];
+  updatedAt: string;
+}
+
+interface OrderItem {
+  productId: string;
+  name: string;
+  variantLabel?: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+interface Order {
+  id: string;
+  trackingCode: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  postalCode?: string;
+  postalTrackingNumber?: string;
+  referralSource?: string;
+  paymentMethod: 'cod' | 'card' | 'consult';
+  notes?: string;
+  internalNote?: string;
+  couponCode?: string;
+  discountAmount?: number;
+  items: OrderItem[];
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  status: OrderStatus;
+  createdAt: string;
+}
+
+interface Review {
+  id: string;
+  productId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  approved: boolean;
+  createdAt: string;
+}
+
+interface Coupon {
+  id: string;
+  code: string;
+  percent: number;
+  maxUses: number;
+  usedCount: number;
+  active: boolean;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+interface RestockAlert {
+  id: string;
+  productId: string;
+  productName: string;
+  phone: string;
+  notified: boolean;
+  createdAt: string;
+}
+
+interface PriceLogEntry {
+  id: string;
+  productId: string;
+  productName: string;
+  oldPrice: number;
+  newPrice: number;
+  reason: string;
+  createdAt: string;
+}
+
+interface AnalyticsData {
+  productViews: Record<string, number>;
+  whatsappClicks: Record<string, number>;
+  telegramClicks: Record<string, number>;
+  addToCartCount: Record<string, number>;
+  searchQueries: Record<string, number>;
+}
+
+interface Article {
+  id: string;
+  title: string;
+  category: string;
+  readTime: string;
+  publishedAt: string;
+  excerpt: string;
+  content: string[];
+  imageUrl?: string;
+  seoMeta?: string;
+  accentTheme: 'emerald' | 'stone' | 'rosewood';
+}
+
+interface StoreSettings {
+  brandName: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  heroKicker: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  globalDiscount?: number;
+  freeShippingThreshold: number;
+  shippingFee: number;
+  supportPhone: string;
+  whatsappNumber?: string;
+  instagramHandle: string;
+  telegramHandle: string;
+  workingHours: string;
+  gaMeasurementId?: string;
+  gscVerification?: string;
+}
+
+interface AdminAuthRecord {
+  salt: string;
+  hash: string;
+}
+
+interface WorkerStore {
+  adminAuth?: AdminAuthRecord;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  nextOrderNum: number;
+  categories: Array<{ id: CategoryId; label: string; shortLabel: string; description: string }>;
+  products: Product[];
+  orders: Order[];
+  articles: Article[];
+  reviews: Review[];
+  coupons: Coupon[];
+  restockAlerts: RestockAlert[];
+  priceLogs: PriceLogEntry[];
+  analytics: AnalyticsData;
+  settings: StoreSettings;
+}
+
+const STORE_KEY = 'barbibash:store:v1';
+const SESSIONS_KEY = 'barbibash:sessions:v1';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
+const BOOT_TIME = Date.now();
+const INITIAL_FALLBACK_PASSWORD = 'barbibash1404';
+
+// Isolate-level fallback when BARBIBASH_KV is not yet bound
+let memoryStore: WorkerStore | null = null;
+const memorySessions = new Map<string, number>();
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+};
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function toHex(buf: ArrayBuffer | Uint8Array): string {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function randomHex(byteLength = 16): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function hashPasswordPbkdf2(password: string, salt?: string): Promise<AdminAuthRecord> {
+  const actualSalt = salt || randomHex(16);
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, [
+    'deriveBits',
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: enc.encode(actualSalt),
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return { salt: actualSalt, hash: toHex(bits) };
+}
+
+async function verifyAdminPassword(password: string, store: WorkerStore, env: Env): Promise<boolean> {
+  if (store.adminAuth?.salt && store.adminAuth?.hash) {
+    const derived = await hashPasswordPbkdf2(password, store.adminAuth.salt);
+    return timingSafeEqualStr(derived.hash, store.adminAuth.hash);
+  }
+  const expected = env.ADMIN_PASSWORD || INITIAL_FALLBACK_PASSWORD;
+  return timingSafeEqualStr(password, expected);
+}
+
+function cloneSeedStore(): WorkerStore {
+  const cloned = JSON.parse(JSON.stringify(seedData)) as WorkerStore;
+  return ensureArrays(cloned);
+}
+
+function ensureArrays(store: WorkerStore): WorkerStore {
+  if (!Array.isArray(store.products)) store.products = [];
+  if (!Array.isArray(store.categories)) store.categories = [];
+  if (!Array.isArray(store.orders)) store.orders = [];
+  if (!Array.isArray(store.articles)) store.articles = [];
+  if (!Array.isArray(store.reviews)) store.reviews = [];
+  if (!Array.isArray(store.coupons)) store.coupons = [];
+  if (!Array.isArray(store.restockAlerts)) store.restockAlerts = [];
+  if (!Array.isArray(store.priceLogs)) store.priceLogs = [];
+  if (!store.analytics) {
+    store.analytics = {
+      productViews: {},
+      whatsappClicks: {},
+      telegramClicks: {},
+      addToCartCount: {},
+      searchQueries: {},
+    };
+  }
+  return store;
+}
+
+async function readStore(env: Env): Promise<WorkerStore> {
+  if (env.BARBIBASH_KV) {
+    const existing = (await env.BARBIBASH_KV.get(STORE_KEY, 'json')) as WorkerStore | null;
+    if (existing && Array.isArray(existing.products)) {
+      return ensureArrays(existing);
+    }
+    const seeded = cloneSeedStore();
+    await env.BARBIBASH_KV.put(STORE_KEY, JSON.stringify(seeded));
+    return seeded;
+  }
+  if (!memoryStore) {
+    memoryStore = cloneSeedStore();
+  }
+  return ensureArrays(memoryStore);
+}
+
+async function writeStore(env: Env, store: WorkerStore): Promise<void> {
+  if (env.BARBIBASH_KV) {
+    await env.BARBIBASH_KV.put(STORE_KEY, JSON.stringify(store));
+    return;
+  }
+  memoryStore = store;
+}
+
+function getStorageMode(env: Env): 'kv' | 'memory' {
+  return env.BARBIBASH_KV ? 'kv' : 'memory';
+}
+
+async function readSessions(env: Env): Promise<Record<string, number>> {
+  const now = Date.now();
+  if (env.BARBIBASH_KV) {
+    const raw = ((await env.BARBIBASH_KV.get(SESSIONS_KEY, 'json')) || {}) as Record<string, number>;
+    const clean: Record<string, number> = {};
+    for (const [t, exp] of Object.entries(raw)) {
+      if (typeof exp === 'number' && exp > now) clean[t] = exp;
+    }
+    return clean;
+  }
+  const clean: Record<string, number> = {};
+  for (const [t, exp] of memorySessions.entries()) {
+    if (exp > now) clean[t] = exp;
+    else memorySessions.delete(t);
+  }
+  return clean;
+}
+
+async function writeSessions(env: Env, sessions: Record<string, number>): Promise<void> {
+  if (env.BARBIBASH_KV) {
+    await env.BARBIBASH_KV.put(SESSIONS_KEY, JSON.stringify(sessions));
+    return;
+  }
+  memorySessions.clear();
+  for (const [t, exp] of Object.entries(sessions)) {
+    memorySessions.set(t, exp);
+  }
+}
+
+function extractToken(request: Request): string | null {
+  const auth = request.headers.get('Authorization');
+  if (auth && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return null;
+}
+
+async function isAdminAuthenticated(request: Request, env: Env): Promise<boolean> {
+  const token = extractToken(request);
+  if (!token) return false;
+  const sessions = await readSessions(env);
+  const expiresAt = sessions[token];
+  if (!expiresAt || Date.now() > expiresAt) {
+    if (expiresAt) {
+      delete sessions[token];
+      await writeSessions(env, sessions);
+    }
+    return false;
+  }
+  return true;
+}
+
+function publicSettings(store: WorkerStore) {
+  return {
+    ...store.settings,
+    globalDiscount: store.settings?.globalDiscount ?? 0,
+    whatsappNumber: store.settings?.whatsappNumber || '989307167748',
+    telegramNotifyConfigured: Boolean(store.telegramBotToken && store.telegramChatId),
+  };
+}
+
+function toPersianDigits(input: string | number): string {
+  const map = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+  return String(input).replace(/\d/g, (d) => map[Number(d)]);
+}
+
+function formatToman(value: number): string {
+  return `${toPersianDigits(Math.round(value).toLocaleString('en-US'))} تومان`;
+}
+
+function buildAnnouncementText(discountPercent: number, freeShippingThreshold: number): string {
+  const parts: string[] = [];
+  if (discountPercent > 0) {
+    parts.push(`تخفیف سراسری ${toPersianDigits(discountPercent)}٪ روی تمامی محصولات`);
+  }
+  if (freeShippingThreshold > 0) {
+    parts.push(`ارسال رایگان سفارش‌های بالای ${formatToman(freeShippingThreshold)}`);
+  } else {
+    parts.push('ارسال رایگان به سراسر کشور');
+  }
+  return parts.join(' · ');
+}
+
+function recordPriceLog(
+  store: WorkerStore,
+  product: Product,
+  oldPrice: number,
+  newPrice: number,
+  reason: string
+) {
+  if (oldPrice === newPrice) return;
+  store.priceLogs.unshift({
+    id: `plog-${Date.now()}-${randomHex(2)}`,
+    productId: product.id,
+    productName: product.name,
+    oldPrice,
+    newPrice,
+    reason,
+    createdAt: new Date().toISOString(),
+  });
+  if (store.priceLogs.length > 200) {
+    store.priceLogs = store.priceLogs.slice(0, 200);
+  }
+}
+
+function applyGlobalDiscountToStore(store: WorkerStore, percent: number, now: string) {
+  for (const product of store.products) {
+    const oldPrice = product.price;
+    const basePrice =
+      product.compareAtPrice && product.compareAtPrice > product.price
+        ? product.compareAtPrice
+        : product.price;
+    if (percent === 0) {
+      product.price = basePrice;
+      product.compareAtPrice = undefined;
+    } else {
+      product.compareAtPrice = basePrice;
+      product.price = Math.round((basePrice * (1 - percent / 100)) / 1000) * 1000;
+    }
+    product.updatedAt = now;
+    if (oldPrice !== product.price) {
+      recordPriceLog(store, product, oldPrice, product.price, `تخفیف سراسری ${percent}%`);
+    }
+  }
+  store.settings.globalDiscount = percent;
+}
+
+function sanitizeImageUrl(raw?: string): string | undefined {
+  const s = String(raw || '').trim();
+  if (!s) return undefined;
+  if (s.startsWith('/') || s.startsWith('https://') || s.startsWith('http://') || s.startsWith('data:image/')) {
+    return s;
+  }
+  return undefined;
+}
+
+function normalizeDuplicateKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, '')
+    .replace(/لیمپ/g, 'لیمب')
+    .replace(/[\s‌\-_]+/g, '')
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .trim();
+}
+
+function csvEscape(val: unknown): string {
+  const s = String(val ?? '').replace(/\r?\n/g, ' ');
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+async function readJsonBody<T = Record<string, unknown>>(request: Request): Promise<T> {
+  try {
+    return (await request.json()) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+async function callGeminiJson<T>(
+  apiKey: string,
+  systemInstruction: string,
+  prompt: string,
+  responseSchema: Record<string, unknown>
+): Promise<T> {
+  const res = await fetch(
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema,
+          temperature: 0.4,
+        },
+      }),
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 180)}`);
+  }
+  const data = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  if (!cleaned) throw new Error('پاسخ خالی از سرویس هوش مصنوعی دریافت شد.');
+  return JSON.parse(cleaned) as T;
+}
+
+async function handleApiRequest(request: Request, url: URL, env: Env): Promise<Response> {
+  const { pathname } = url;
+  const method = request.method.toUpperCase();
+
+  // Dynamic SEO endpoints
+  if (pathname === '/robots.txt' && method === 'GET') {
+    return new Response(
+      `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\n`,
+      { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+    );
+  }
+
+  if (pathname === '/sitemap.xml' && method === 'GET') {
+    const store = await readStore(env);
+    const today = new Date().toISOString().split('T')[0];
+    const urls = [
+      { loc: `${url.origin}/`, priority: '1.0' },
+      ...store.products
+        .filter((p) => p.published !== false)
+        .map((p) => ({ loc: `${url.origin}/?product=${encodeURIComponent(p.id)}`, priority: '0.9' })),
+      ...store.articles.map((a) => ({
+        loc: `${url.origin}/?article=${encodeURIComponent(a.id)}`,
+        priority: '0.8',
+      })),
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+      .map(
+        (u) =>
+          `  <url><loc>${u.loc}</loc><lastmod>${today}</lastmod><priority>${u.priority}</priority></url>`
+      )
+      .join('\n')}\n</urlset>`;
+    return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
+  }
+
+  // Uploaded image served from KV
+  if (pathname.startsWith('/uploads/') && method === 'GET') {
+    const filename = decodeURIComponent(pathname.slice('/uploads/'.length));
+    if (env.BARBIBASH_KV && filename) {
+      const stored = (await env.BARBIBASH_KV.get(`upload:${filename}`, 'json')) as {
+        mime: string;
+        base64: string;
+      } | null;
+      if (stored?.base64) {
+        const binStr = atob(stored.base64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i += 1) bytes[i] = binStr.charCodeAt(i);
+        return new Response(bytes, {
+          headers: {
+            'Content-Type': stored.mime || 'image/jpeg',
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          },
+        });
+      }
+    }
+    return new Response('Not Found', { status: 404 });
+  }
+
+  // Health
+  if (pathname === '/api/health' && method === 'GET') {
+    return json({ ok: true, storageMode: getStorageMode(env) });
+  }
+
+  // Bootstrap
+  if (pathname === '/api/bootstrap' && method === 'GET') {
+    const store = await readStore(env);
+    const includeDrafts = await isAdminAuthenticated(request, env);
+    return json({
+      products: includeDrafts ? store.products : store.products.filter((p) => p.published !== false),
+      categories: store.categories,
+      articles: store.articles,
+      reviews: store.reviews.filter((r) => r.approved),
+      settings: publicSettings(store),
+      storageMode: getStorageMode(env),
+    });
+  }
+
+  // Analytics event
+  if (pathname === '/api/analytics/event' && method === 'POST') {
+    const body = await readJsonBody<{ type?: string; key?: string }>(request);
+    const key = String(body.key || '').trim().slice(0, 80);
+    const type = String(body.type || '');
+    if (!key) return json({ ok: false }, 400);
+    const store = await readStore(env);
+    if (type === 'view') store.analytics.productViews[key] = (store.analytics.productViews[key] || 0) + 1;
+    else if (type === 'whatsapp')
+      store.analytics.whatsappClicks[key] = (store.analytics.whatsappClicks[key] || 0) + 1;
+    else if (type === 'telegram')
+      store.analytics.telegramClicks[key] = (store.analytics.telegramClicks[key] || 0) + 1;
+    else if (type === 'cart')
+      store.analytics.addToCartCount[key] = (store.analytics.addToCartCount[key] || 0) + 1;
+    else if (type === 'search')
+      store.analytics.searchQueries[key] = (store.analytics.searchQueries[key] || 0) + 1;
+    else return json({ ok: false }, 400);
+    await writeStore(env, store);
+    return json({ ok: true });
+  }
+
+  // Coupon validate
+  if (pathname === '/api/coupons/validate' && method === 'POST') {
+    const body = await readJsonBody<{ code?: string }>(request);
+    const code = String(body.code || '').trim().toUpperCase();
+    if (!code) return json({ error: 'کد تخفیف را وارد کنید.' }, 400);
+    const store = await readStore(env);
+    const coupon = store.coupons.find((c) => c.code.toUpperCase() === code && c.active);
+    if (!coupon) return json({ error: 'کد تخفیف معتبر نیست یا غیرفعال شده است.' }, 404);
+    if (coupon.usedCount >= coupon.maxUses)
+      return json({ error: 'ظرفیت استفاده از این کد تخفیف تکمیل شده است.' }, 400);
+    if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now())
+      return json({ error: 'تاریخ اعتبار این کد تخفیف به پایان رسیده است.' }, 400);
+    return json({ code: coupon.code, percent: coupon.percent });
+  }
+
+  // Restock alerts
+  if (pathname === '/api/restock-alerts' && method === 'POST') {
+    const body = await readJsonBody<{ productId?: string; phone?: string }>(request);
+    const store = await readStore(env);
+    const product = store.products.find((p) => p.id === String(body.productId || '').trim());
+    const phone = String(body.phone || '').trim();
+    if (!product) return json({ error: 'محصول یافت نشد.' }, 404);
+    if (phone.length < 10) return json({ error: 'شماره موبایل معتبر وارد کنید.' }, 400);
+    const dup = store.restockAlerts.find(
+      (a) => a.productId === product.id && a.phone === phone && !a.notified
+    );
+    if (!dup) {
+      store.restockAlerts.unshift({
+        id: `alt-${Date.now()}`,
+        productId: product.id,
+        productName: product.name,
+        phone,
+        notified: false,
+        createdAt: new Date().toISOString(),
+      });
+      await writeStore(env, store);
+    }
+    return json({ ok: true }, 201);
+  }
+
+  // Reviews
+  if (pathname === '/api/reviews' && method === 'POST') {
+    const body = await readJsonBody<{
+      productId?: string;
+      authorName?: string;
+      rating?: number;
+      comment?: string;
+    }>(request);
+    const store = await readStore(env);
+    const productId = String(body.productId || '').trim();
+    const authorName = String(body.authorName || '').trim();
+    const comment = String(body.comment || '').trim();
+    const rating = Math.max(1, Math.min(5, Math.round(Number(body.rating) || 5)));
+    if (!store.products.some((p) => p.id === productId)) return json({ error: 'محصول یافت نشد.' }, 404);
+    if (authorName.length < 2 || comment.length < 5)
+      return json({ error: 'لطفاً نام و متن نظر خود را کامل بنویسید.' }, 400);
+    store.reviews.unshift({
+      id: `rev-${Date.now()}`,
+      productId,
+      authorName,
+      rating,
+      comment,
+      approved: false,
+      createdAt: new Date().toISOString(),
+    });
+    await writeStore(env, store);
+    return json({ ok: true, message: 'نظر شما ثبت شد و پس از تایید مدیر نمایش داده می‌شود.' }, 201);
+  }
+
+  // Track order
+  if (pathname.startsWith('/api/orders/track/') && method === 'GET') {
+    const code = decodeURIComponent(pathname.slice('/api/orders/track/'.length)).trim().toUpperCase();
+    const phoneQuery = (url.searchParams.get('phone') || '').replace(/\D/g, '');
+    const store = await readStore(env);
+    const order = store.orders.find((o) => o.trackingCode.toUpperCase() === code);
+    if (!order) return json({ error: 'سفارشی با این کد رهگیری یافت نشد.' }, 404);
+    if (phoneQuery && !order.phone.replace(/\D/g, '').endsWith(phoneQuery.slice(-7))) {
+      return json({ error: 'شماره موبایل با این کد رهگیری مطابقت ندارد.' }, 403);
+    }
+    return json({
+      trackingCode: order.trackingCode,
+      customerName: order.customerName,
+      city: order.city,
+      status: order.status,
+      postalTrackingNumber: order.postalTrackingNumber,
+      items: order.items,
+      subtotal: order.subtotal,
+      discountAmount: order.discountAmount,
+      shippingFee: order.shippingFee,
+      total: order.total,
+      paymentMethod: order.paymentMethod,
+      createdAt: order.createdAt,
+    });
+  }
+
+  // Create order
+  if (pathname === '/api/orders' && method === 'POST') {
+    const body = await readJsonBody<{
+      customerName?: string;
+      phone?: string;
+      city?: string;
+      address?: string;
+      postalCode?: string;
+      referralSource?: string;
+      couponCode?: string;
+      paymentMethod?: 'cod' | 'card' | 'consult';
+      notes?: string;
+      items?: Array<{ productId: string; variantId?: string; quantity: number }>;
+    }>(request);
+    const customerName = String(body.customerName || '').trim();
+    const phone = String(body.phone || '').trim();
+    const city = String(body.city || '').trim();
+    const address = String(body.address || '').trim();
+    const reqItems = Array.isArray(body.items) ? body.items : [];
+    if (customerName.length < 2 || phone.length < 10 || !city || address.length < 5) {
+      return json({ error: 'لطفاً اطلاعات گیرنده را کامل و صحیح وارد کنید.' }, 400);
+    }
+    if (reqItems.length === 0) return json({ error: 'سبد خرید خالی است.' }, 400);
+    const store = await readStore(env);
+    const orderItems: OrderItem[] = [];
+    let subtotal = 0;
+    for (const ri of reqItems) {
+      const prod = store.products.find((p) => p.id === ri.productId);
+      if (!prod) return json({ error: 'یکی از محصولات سبد خرید یافت نشد.' }, 400);
+      const qty = Math.max(1, Math.min(20, Math.floor(Number(ri.quantity) || 1)));
+      const variant = ri.variantId ? prod.variants?.find((v) => v.id === ri.variantId) : undefined;
+      const unitPrice = variant ? variant.price : prod.price;
+      orderItems.push({
+        productId: prod.id,
+        name: prod.name,
+        variantLabel: variant?.label,
+        quantity: qty,
+        unitPrice,
+      });
+      subtotal += unitPrice * qty;
+      prod.stock = Math.max(0, prod.stock - qty);
+      prod.inStock = prod.stock > 0;
+    }
+    let discountAmount = 0;
+    let appliedCoupon: string | undefined;
+    if (body.couponCode) {
+      const code = String(body.couponCode).trim().toUpperCase();
+      const coupon = store.coupons.find(
+        (c) => c.code.toUpperCase() === code && c.active && c.usedCount < c.maxUses
+      );
+      if (coupon) {
+        discountAmount = Math.round((subtotal * coupon.percent) / 100);
+        coupon.usedCount += 1;
+        appliedCoupon = coupon.code;
+      }
+    }
+    const afterDiscount = Math.max(0, subtotal - discountAmount);
+    const shippingFee =
+      store.settings.freeShippingThreshold > 0 && afterDiscount >= store.settings.freeShippingThreshold
+        ? 0
+        : store.settings.shippingFee;
+    const orderNum = store.nextOrderNum++;
+    const order: Order = {
+      id: `ord-${Date.now()}-${randomHex(2)}`,
+      trackingCode: `BB-${orderNum}`,
+      customerName,
+      phone,
+      city,
+      address,
+      postalCode: String(body.postalCode || '').trim() || undefined,
+      referralSource: String(body.referralSource || '').trim() || undefined,
+      paymentMethod: body.paymentMethod === 'cod' || body.paymentMethod === 'card' ? body.paymentMethod : 'consult',
+      notes: String(body.notes || '').trim() || undefined,
+      couponCode: appliedCoupon,
+      discountAmount: discountAmount || undefined,
+      items: orderItems,
+      subtotal,
+      shippingFee,
+      total: afterDiscount + shippingFee,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    store.orders.unshift(order);
+    await writeStore(env, store);
+    return json(order, 201);
+  }
+
+  // Public AI Advisor
+  if (pathname === '/api/ai/advisor' && method === 'POST') {
+    if (!env.GEMINI_API_KEY) {
+      return json(
+        { error: 'سرویس مشاوره هوشمند روی Cloudflare هنوز کلید GEMINI_API_KEY ندارد.' },
+        503
+      );
+    }
+    const body = await readJsonBody<{
+      goal?: string;
+      activity?: string;
+      caffeineSensitive?: boolean;
+      bmi?: number;
+      notes?: string;
+    }>(request);
+    const goal = String(body.goal || '').trim();
+    if (!goal) return json({ error: 'لطفاً هدف اصلی خود را انتخاب کنید.' }, 400);
+    const store = await readStore(env);
+    const availableProducts = store.products
+      .filter((p) => p.published !== false && p.inStock && p.stock > 0)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        origin: p.origin,
+        shortDescription: p.shortDescription,
+        price: p.price,
+      }));
+    try {
+      const prompt = [
+        `هدف اصلی: ${goal}`,
+        `تحرک هفتگی: ${body.activity || 'متوسط'}`,
+        `حساسیت به کافئین: ${body.caffeineSensitive ? 'بله' : 'خیر'}`,
+        body.bmi ? `BMI: ${Number(body.bmi).toFixed(1)}` : '',
+        body.notes ? `توضیحات: ${body.notes}` : '',
+        `فهرست محصولات موجود (فقط از این idها انتخاب کن):\n${JSON.stringify(availableProducts)}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await callGeminiJson<{
+        summary: string;
+        dailyHabits: string[];
+        recommendations: Array<{ productId: string; reason: string }>;
+        safetyDisclaimer: string;
+      }>(
+        env.GEMINI_API_KEY,
+        'تو مشاور متخصص سبک زندگی سالم فروشگاه باربی باش هستی. به فارسی روان و بدون اغراق تبلیغاتی پاسخ بده و حداکثر ۳ محصول را فقط با id دقیق از فهرست انتخاب کن.',
+        prompt,
+        {
+          type: 'OBJECT',
+          properties: {
+            summary: { type: 'STRING' },
+            dailyHabits: { type: 'ARRAY', items: { type: 'STRING' } },
+            recommendations: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: { productId: { type: 'STRING' }, reason: { type: 'STRING' } },
+                required: ['productId', 'reason'],
+              },
+            },
+            safetyDisclaimer: { type: 'STRING' },
+          },
+          required: ['summary', 'dailyHabits', 'recommendations', 'safetyDisclaimer'],
+        }
+      );
+      const validIds = new Set(availableProducts.map((p) => p.id));
+      parsed.recommendations = Array.isArray(parsed.recommendations)
+        ? parsed.recommendations.filter((r) => validIds.has(r.productId))
+        : [];
+      return json(parsed);
+    } catch (err) {
+      return json(
+        { error: `خطا در تولید توصیه هوشمند: ${err instanceof Error ? err.message : 'خطای نامشخص'}` },
+        502
+      );
+    }
+  }
+
+  // Admin auth
+  if (pathname === '/api/admin/login' && method === 'POST') {
+    const body = await readJsonBody<{ password?: string }>(request);
+    const password = String(body.password || '');
+    if (!password) return json({ error: 'رمز عبور را وارد کنید.' }, 400);
+    const store = await readStore(env);
+    const ok = await verifyAdminPassword(password, store, env);
+    if (!ok) return json({ error: 'رمز عبور اشتباه است.' }, 401);
+    const token = randomHex(32);
+    const sessions = await readSessions(env);
+    sessions[token] = Date.now() + SESSION_TTL_MS;
+    await writeSessions(env, sessions);
+    return json({ token });
+  }
+
+  if (pathname === '/api/admin/logout' && method === 'POST') {
+    const token = extractToken(request);
+    if (token) {
+      const sessions = await readSessions(env);
+      delete sessions[token];
+      await writeSessions(env, sessions);
+    }
+    return json({ ok: true });
+  }
+
+  if (pathname === '/api/admin/me' && method === 'GET') {
+    return json({ authenticated: await isAdminAuthenticated(request, env) });
+  }
+
+  // --- All routes below require Admin Authentication ---
+  if (!(await isAdminAuthenticated(request, env))) {
+    return json({ error: 'برای انجام این عملیات ابتدا وارد پنل مدیریت شوید.' }, 401);
+  }
+
+  // Change password
+  if (pathname === '/api/admin/password' && method === 'POST') {
+    const body = await readJsonBody<{ currentPassword?: string; newPassword?: string }>(request);
+    const store = await readStore(env);
+    const ok = await verifyAdminPassword(String(body.currentPassword || ''), store, env);
+    if (!ok) return json({ error: 'رمز عبور فعلی صحیح نیست.' }, 400);
+    const newPassword = String(body.newPassword || '');
+    if (newPassword.length < 6) return json({ error: 'رمز عبور جدید باید حداقل ۶ کاراکتر باشد.' }, 400);
+    store.adminAuth = await hashPasswordPbkdf2(newPassword);
+    await writeStore(env, store);
+    const currentToken = extractToken(request);
+    const sessions: Record<string, number> = {};
+    if (currentToken) sessions[currentToken] = Date.now() + SESSION_TTL_MS;
+    await writeSessions(env, sessions);
+    return json({ ok: true });
+  }
+
+  // Image upload
+  if (pathname === '/api/upload' && method === 'POST') {
+    const body = await readJsonBody<{ dataUrl?: string }>(request);
+    const dataUrl = String(body.dataUrl || '');
+    const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i.exec(dataUrl);
+    if (!match) return json({ error: 'فرمت تصویر معتبر نیست.' }, 400);
+    if (env.BARBIBASH_KV) {
+      const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+      const ext = mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1];
+      const filename = `img-${Date.now()}-${randomHex(3)}.${ext}`;
+      await env.BARBIBASH_KV.put(`upload:${filename}`, JSON.stringify({ mime, base64: match[2] }));
+      return json({ url: `/uploads/${filename}` }, 201);
+    }
+    return json({ url: dataUrl }, 201);
+  }
+
+  // Products CRUD
+  if (pathname === '/api/products' && method === 'POST') {
+    const b = await readJsonBody<Partial<Product>>(request);
+    const name = String(b.name || '').trim();
+    const price = Number(b.price);
+    const validCategories: CategoryId[] = ['slim', 'fatburn', 'detox', 'beauty', 'body', 'metabolism'];
+    if (name.length < 2) return json({ error: 'نام محصول باید حداقل ۲ حرف باشد.' }, 400);
+    if (!Number.isFinite(price) || price < 0) return json({ error: 'قیمت محصول معتبر نیست.' }, 400);
+    if (!validCategories.includes(b.category as CategoryId))
+      return json({ error: 'دسته‌بندی نامعتبر است.' }, 400);
+    const store = await readStore(env);
+    const stock = Math.max(0, Math.floor(Number(b.stock) || 0));
+    const cmp = Number(b.compareAtPrice);
+    const gallery = Array.isArray(b.gallery)
+      ? b.gallery.map((u) => sanitizeImageUrl(String(u))).filter((u): u is string => Boolean(u))
+      : [];
+    const mainImage = sanitizeImageUrl(b.imageUrl) || gallery[0];
+    const tags = Array.isArray(b.tags)
+      ? Array.from(new Set(b.tags.map((t) => String(t).trim()).filter(Boolean)))
+      : String(b.tag || '').trim()
+        ? [String(b.tag).trim()]
+        : [];
+    const newProduct: Product = {
+      id: `prod-${Date.now()}-${randomHex(2)}`,
+      sku: String(b.sku || `BB-${Math.floor(200 + Math.random() * 799)}`).trim(),
+      name,
+      category: b.category as CategoryId,
+      shortDescription: String(b.shortDescription || '').trim() || name,
+      description: String(b.description || '').trim() || String(b.shortDescription || '').trim(),
+      price: Math.round(price),
+      compareAtPrice: Number.isFinite(cmp) && cmp > price ? Math.round(cmp) : undefined,
+      stock,
+      inStock: typeof b.inStock === 'boolean' ? b.inStock : stock > 0,
+      published: typeof b.published === 'boolean' ? b.published : true,
+      featured: Boolean(b.featured),
+      tags,
+      tag: tags[0] || undefined,
+      keywords: Array.isArray(b.keywords)
+        ? Array.from(new Set(b.keywords.map((k) => String(k).trim()).filter(Boolean))).slice(0, 12)
+        : undefined,
+      vesselTheme: b.vesselTheme || 'emerald-bottle',
+      imageUrl: mainImage,
+      gallery: gallery.length > 0 ? gallery : mainImage ? [mainImage] : undefined,
+      origin: String(b.origin || '').trim() || undefined,
+      packCount: String(b.packCount || '').trim() || undefined,
+      benefits: Array.isArray(b.benefits) ? b.benefits.map((s) => String(s).trim()).filter(Boolean) : [],
+      ingredients: Array.isArray(b.ingredients)
+        ? b.ingredients.map((s) => String(s).trim()).filter(Boolean)
+        : [],
+      usage: String(b.usage || '').trim() || 'مطابق دستور مندرج روی بسته‌بندی مصرف شود.',
+      safetyNote:
+        String(b.safetyNote || '').trim() ||
+        'در دوران بارداری، شیردهی یا مصرف داروهای خاص پیش از استفاده با پزشک مشورت کنید.',
+      seoMeta: String(b.seoMeta || '').trim() || undefined,
+      faqs: Array.isArray(b.faqs) ? b.faqs : undefined,
+      variants: Array.isArray(b.variants) && b.variants.length > 0 ? b.variants : undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    store.products.unshift(newProduct);
+    await writeStore(env, store);
+    return json(newProduct, 201);
+  }
+
+  const dupMatch = /^\/api\/products\/([^/]+)\/duplicate$/.exec(pathname);
+  if (dupMatch && method === 'POST') {
+    const id = decodeURIComponent(dupMatch[1]);
+    const store = await readStore(env);
+    const orig = store.products.find((p) => p.id === id);
+    if (!orig) return json({ error: 'محصول یافت نشد.' }, 404);
+    const copy: Product = {
+      ...orig,
+      id: `prod-${Date.now()}-${randomHex(2)}`,
+      sku: `${orig.sku}-COPY`,
+      name: `${orig.name} (کپی)`,
+      published: false,
+      updatedAt: new Date().toISOString(),
+    };
+    store.products.unshift(copy);
+    await writeStore(env, store);
+    return json(copy, 201);
+  }
+
+  const prodMatch = /^\/api\/products\/([^/]+)$/.exec(pathname);
+  if (prodMatch && method === 'PATCH') {
+    const id = decodeURIComponent(prodMatch[1]);
+    const b = await readJsonBody<Record<string, unknown>>(request);
+    const store = await readStore(env);
+    const product = store.products.find((p) => p.id === id);
+    if (!product) return json({ error: 'محصول یافت نشد.' }, 404);
+    const oldPrice = product.price;
+    if (typeof b.name === 'string' && b.name.trim().length >= 2) product.name = b.name.trim();
+    if (typeof b.sku === 'string' && b.sku.trim()) product.sku = b.sku.trim();
+    if (['slim', 'fatburn', 'detox', 'beauty', 'body', 'metabolism'].includes(String(b.category))) {
+      product.category = b.category as CategoryId;
+    }
+    if (typeof b.shortDescription === 'string') product.shortDescription = b.shortDescription.trim();
+    if (typeof b.description === 'string') product.description = b.description.trim();
+    if (b.price !== undefined) {
+      const nextPrice = Number(b.price);
+      if (!Number.isFinite(nextPrice) || nextPrice < 0)
+        return json({ error: 'قیمت وارد شده معتبر نیست.' }, 400);
+      product.price = Math.round(nextPrice);
+      recordPriceLog(store, product, oldPrice, product.price, 'ویرایش دستی قیمت');
+    }
+    if (b.compareAtPrice !== undefined) {
+      const cmp = Number(b.compareAtPrice);
+      product.compareAtPrice = Number.isFinite(cmp) && cmp > product.price ? Math.round(cmp) : undefined;
+    }
+    if (b.stock !== undefined) {
+      const nextStock = Math.max(0, Math.floor(Number(b.stock) || 0));
+      product.stock = nextStock;
+      if (typeof b.inStock !== 'boolean') product.inStock = nextStock > 0;
+    }
+    if (typeof b.inStock === 'boolean') product.inStock = b.inStock;
+    if (typeof b.published === 'boolean') product.published = b.published;
+    if (typeof b.featured === 'boolean') product.featured = b.featured;
+    if (Array.isArray(b.tags)) {
+      const cleaned = Array.from(new Set(b.tags.map((t) => String(t).trim()).filter(Boolean)));
+      product.tags = cleaned;
+      product.tag = cleaned[0] || undefined;
+    } else if (b.tag !== undefined) {
+      const single = String(b.tag || '').trim();
+      product.tag = single || undefined;
+      product.tags = single ? [single] : [];
+    }
+    if (Array.isArray(b.keywords)) {
+      product.keywords = Array.from(
+        new Set(b.keywords.map((k) => String(k).trim()).filter(Boolean))
+      ).slice(0, 12);
+    }
+    if (typeof b.vesselTheme === 'string' && b.vesselTheme) product.vesselTheme = b.vesselTheme;
+    if (b.imageUrl !== undefined) product.imageUrl = sanitizeImageUrl(String(b.imageUrl));
+    if (Array.isArray(b.gallery)) {
+      product.gallery = b.gallery
+        .map((u) => sanitizeImageUrl(String(u)))
+        .filter((u): u is string => Boolean(u));
+    }
+    if (b.origin !== undefined) product.origin = String(b.origin || '').trim() || undefined;
+    if (b.packCount !== undefined) product.packCount = String(b.packCount || '').trim() || undefined;
+    if (Array.isArray(b.benefits))
+      product.benefits = b.benefits.map((s) => String(s).trim()).filter(Boolean);
+    if (Array.isArray(b.ingredients))
+      product.ingredients = b.ingredients.map((s) => String(s).trim()).filter(Boolean);
+    if (typeof b.usage === 'string') product.usage = b.usage.trim();
+    if (typeof b.safetyNote === 'string') product.safetyNote = b.safetyNote.trim();
+    if (typeof b.seoMeta === 'string') product.seoMeta = b.seoMeta.trim() || undefined;
+    if (b.variants !== undefined) {
+      product.variants = Array.isArray(b.variants)
+        ? b.variants
+            .filter(
+              (v): v is ProductVariant =>
+                Boolean(v) &&
+                typeof v === 'object' &&
+                typeof (v as ProductVariant).label === 'string' &&
+                (v as ProductVariant).label.trim().length > 0 &&
+                Number.isFinite(Number((v as ProductVariant).price))
+            )
+            .map((v, idx) => ({
+              id: String(v.id || `var-${idx}-${randomHex(2)}`).trim(),
+              label: v.label.trim(),
+              price: Math.max(0, Math.round(Number(v.price))),
+              compareAtPrice:
+                v.compareAtPrice && Number(v.compareAtPrice) > Number(v.price)
+                  ? Math.round(Number(v.compareAtPrice))
+                  : undefined,
+            }))
+        : undefined;
+      if (product.variants && product.variants.length === 0) product.variants = undefined;
+    }
+    product.updatedAt = new Date().toISOString();
+    await writeStore(env, store);
+    return json(product);
+  }
+
+  if (prodMatch && method === 'DELETE') {
+    const id = decodeURIComponent(prodMatch[1]);
+    const store = await readStore(env);
+    const idx = store.products.findIndex((p) => p.id === id);
+    if (idx === -1) return json({ error: 'محصول یافت نشد.' }, 404);
+    store.products.splice(idx, 1);
+    await writeStore(env, store);
+    return json({ ok: true });
+  }
+
+  // Bulk price
+  if (pathname === '/api/admin/bulk-price' && method === 'POST') {
+    const body = await readJsonBody<{ category?: string; percentDelta?: number }>(request);
+    const category = String(body.category || 'all');
+    const percentDelta = Number(body.percentDelta);
+    if (!Number.isFinite(percentDelta) || percentDelta < -60 || percentDelta > 100) {
+      return json({ error: 'درصد تغییر قیمت باید بین -۶۰ تا +۱۰۰ باشد.' }, 400);
+    }
+    const store = await readStore(env);
+    let updatedCount = 0;
+    const now = new Date().toISOString();
+    for (const product of store.products) {
+      if (category !== 'all' && product.category !== category) continue;
+      const oldPrice = product.price;
+      const nextPrice = Math.max(0, Math.round((oldPrice * (1 + percentDelta / 100)) / 1000) * 1000);
+      product.price = nextPrice;
+      if (product.compareAtPrice && product.compareAtPrice > oldPrice) {
+        product.compareAtPrice = Math.round((product.compareAtPrice * (1 + percentDelta / 100)) / 1000) * 1000;
+      }
+      if (Array.isArray(product.variants) && product.variants.length > 0) {
+        product.variants = product.variants.map((v) => ({
+          ...v,
+          price: Math.max(0, Math.round((v.price * (1 + percentDelta / 100)) / 1000) * 1000),
+          compareAtPrice:
+            v.compareAtPrice && v.compareAtPrice > v.price
+              ? Math.round((v.compareAtPrice * (1 + percentDelta / 100)) / 1000) * 1000
+              : undefined,
+        }));
+      }
+      product.updatedAt = now;
+      recordPriceLog(store, product, oldPrice, nextPrice, `تغییر گروهی ${percentDelta > 0 ? '+' : ''}${percentDelta}%`);
+      updatedCount += 1;
+    }
+    await writeStore(env, store);
+    return json({ ok: true, updatedCount });
+  }
+
+  // Global discount
+  if (pathname === '/api/admin/global-discount' && method === 'POST') {
+    const body = await readJsonBody<{ percent?: number; announcementText?: string }>(request);
+    const rawPct = Number(body.percent);
+    if (!Number.isFinite(rawPct) || rawPct < 0 || rawPct > 80) {
+      return json({ error: 'درصد تخفیف سراسری باید بین ۰ تا ۸۰ باشد.' }, 400);
+    }
+    const percent = Math.round(rawPct);
+    const store = await readStore(env);
+    applyGlobalDiscountToStore(store, percent, new Date().toISOString());
+    store.settings.announcementText =
+      typeof body.announcementText === 'string' && body.announcementText.trim()
+        ? body.announcementText.trim()
+        : buildAnnouncementText(percent, store.settings.freeShippingThreshold);
+    await writeStore(env, store);
+    return json({
+      ok: true,
+      globalDiscount: percent,
+      announcementText: store.settings.announcementText,
+    });
+  }
+
+  // Merge duplicates
+  if (pathname === '/api/admin/merge-duplicates' && method === 'POST') {
+    const store = await readStore(env);
+    const groups = new Map<string, Product[]>();
+    for (const p of store.products) {
+      const key = normalizeDuplicateKey(p.name);
+      const arr = groups.get(key) || [];
+      arr.push(p);
+      groups.set(key, arr);
+    }
+    let mergedCount = 0;
+    const merged: Product[] = [];
+    for (const items of groups.values()) {
+      if (items.length === 1) {
+        merged.push(items[0]);
+        continue;
+      }
+      mergedCount += items.length - 1;
+      const sorted = [...items].sort((a, b) => (b.price || 0) - (a.price || 0));
+      const winner: Product = { ...sorted[0] };
+      const tags = new Set<string>();
+      const kws = new Set<string>();
+      for (const it of items) {
+        (it.tags || []).forEach((t) => tags.add(t));
+        if (it.tag) tags.add(it.tag);
+        (it.keywords || []).forEach((k) => kws.add(k));
+      }
+      winner.tags = Array.from(tags);
+      winner.tag = winner.tags[0] || undefined;
+      winner.keywords = Array.from(kws).slice(0, 12);
+      winner.updatedAt = new Date().toISOString();
+      merged.push(winner);
+    }
+    store.products = merged;
+    await writeStore(env, store);
+    return json({ ok: true, mergedCount, remainingCount: store.products.length });
+  }
+
+  // Manual merge products
+  if (pathname === '/api/admin/merge-products' && method === 'POST') {
+    const body = await readJsonBody<{
+      productIds?: string[];
+      primaryId?: string;
+      mergedName?: string;
+      mode?: 'variants' | 'highest';
+      variantLabels?: Record<string, string>;
+    }>(request);
+    const productIds = Array.from(
+      new Set((Array.isArray(body.productIds) ? body.productIds : []).map((id) => String(id).trim()).filter(Boolean))
+    );
+    if (productIds.length < 2) return json({ error: 'برای ادغام، حداقل ۲ محصول را انتخاب کنید.' }, 400);
+    const store = await readStore(env);
+    const selected = productIds
+      .map((id) => store.products.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p));
+    if (selected.length < 2) return json({ error: 'محصولات انتخاب‌شده برای ادغام یافت نشدند.' }, 404);
+    const mode = body.mode === 'highest' ? 'highest' : 'variants';
+    const sortedAsc = [...selected].sort((a, b) => a.price - b.price);
+    const sortedDesc = [...selected].sort((a, b) => b.price - a.price);
+    const baseWinner =
+      selected.find((p) => p.id === body.primaryId) || (mode === 'highest' ? sortedDesc[0] : sortedAsc[0]);
+    const winner: Product = { ...baseWinner };
+    if (body.mergedName && body.mergedName.trim().length >= 2) winner.name = body.mergedName.trim();
+    const tagSet = new Set<string>();
+    const kwSet = new Set<string>();
+    const galSet = new Set<string>();
+    for (const item of selected) {
+      (item.tags || []).forEach((t) => tagSet.add(t));
+      if (item.tag) tagSet.add(item.tag);
+      (item.keywords || []).forEach((k) => kwSet.add(k));
+      (item.gallery || []).forEach((g) => galSet.add(g));
+      if (item.imageUrl) galSet.add(item.imageUrl);
+    }
+    winner.tags = Array.from(tagSet);
+    winner.tag = winner.tags[0] || undefined;
+    winner.keywords = Array.from(kwSet).slice(0, 12);
+    if (galSet.size > 0) {
+      winner.gallery = Array.from(galSet);
+      winner.imageUrl = baseWinner.imageUrl || winner.gallery[0];
+    }
+    if (mode === 'highest') {
+      winner.price = Math.max(...selected.map((x) => x.price));
+      winner.stock = Math.max(...selected.map((x) => x.stock));
+      winner.inStock = winner.stock > 0;
+      winner.variants = undefined;
+    } else {
+      const variants: ProductVariant[] = [];
+      for (const item of sortedAsc) {
+        if (Array.isArray(item.variants) && item.variants.length > 0) {
+          variants.push(...item.variants);
+        } else {
+          variants.push({
+            id: `var-${item.id}`,
+            label: (body.variantLabels?.[item.id] || item.packCount || item.name).trim(),
+            price: Math.round(item.price),
+            compareAtPrice:
+              item.compareAtPrice && item.compareAtPrice > item.price ? item.compareAtPrice : undefined,
+          });
+        }
+      }
+      variants.sort((a, b) => a.price - b.price);
+      winner.variants = variants;
+      winner.price = variants[0].price;
+      winner.compareAtPrice = variants[0].compareAtPrice;
+      winner.stock = selected.reduce((s, x) => s + Math.max(0, x.stock), 0);
+      winner.inStock = winner.stock > 0;
+      winner.packCount = Array.from(new Set(variants.map((v) => v.label))).slice(0, 3).join(' / ');
+    }
+    winner.updatedAt = new Date().toISOString();
+    const removedIds = selected.filter((p) => p.id !== winner.id).map((p) => p.id);
+    const removedSet = new Set(removedIds);
+    store.products = store.products
+      .filter((p) => !removedSet.has(p.id))
+      .map((p) => (p.id === winner.id ? winner : p));
+    await writeStore(env, store);
+    return json({ ok: true, mergedProduct: winner, removedIds });
+  }
+
+  // Admin Orders
+  if (pathname === '/api/orders' && method === 'GET') {
+    const store = await readStore(env);
+    return json(store.orders);
+  }
+  const ordMatch = /^\/api\/orders\/([^/]+)$/.exec(pathname);
+  if (ordMatch && method === 'PATCH') {
+    const id = decodeURIComponent(ordMatch[1]);
+    const b = await readJsonBody<{ status?: OrderStatus; postalTrackingNumber?: string; internalNote?: string }>(
+      request
+    );
+    const store = await readStore(env);
+    const order = store.orders.find((o) => o.id === id);
+    if (!order) return json({ error: 'سفارش یافت نشد.' }, 404);
+    if (b.status && ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'].includes(b.status)) {
+      order.status = b.status;
+    }
+    if (typeof b.postalTrackingNumber === 'string') order.postalTrackingNumber = b.postalTrackingNumber.trim();
+    if (typeof b.internalNote === 'string') order.internalNote = b.internalNote.trim();
+    await writeStore(env, store);
+    return json(order);
+  }
+
+  // Admin Coupons
+  if (pathname === '/api/admin/coupons' && method === 'GET') {
+    return json((await readStore(env)).coupons);
+  }
+  if (pathname === '/api/admin/coupons' && method === 'POST') {
+    const b = await readJsonBody<{ code?: string; percent?: number; maxUses?: number; expiresAt?: string }>(
+      request
+    );
+    const code = String(b.code || '').trim().toUpperCase();
+    const percent = Math.max(1, Math.min(80, Math.round(Number(b.percent) || 0)));
+    const maxUses = Math.max(1, Math.round(Number(b.maxUses) || 50));
+    if (code.length < 3) return json({ error: 'کد تخفیف باید حداقل ۳ حرف باشد.' }, 400);
+    const store = await readStore(env);
+    if (store.coupons.some((c) => c.code.toUpperCase() === code))
+      return json({ error: 'این کد تخفیف قبلاً ثبت شده است.' }, 400);
+    const coupon: Coupon = {
+      id: `cpn-${Date.now()}`,
+      code,
+      percent,
+      maxUses,
+      usedCount: 0,
+      active: true,
+      expiresAt: b.expiresAt ? String(b.expiresAt).trim() : undefined,
+      createdAt: new Date().toISOString(),
+    };
+    store.coupons.unshift(coupon);
+    await writeStore(env, store);
+    return json(coupon, 201);
+  }
+  const cpnMatch = /^\/api\/admin\/coupons\/([^/]+)$/.exec(pathname);
+  if (cpnMatch && method === 'PATCH') {
+    const id = decodeURIComponent(cpnMatch[1]);
+    const b = await readJsonBody<{ active?: boolean }>(request);
+    const store = await readStore(env);
+    const c = store.coupons.find((x) => x.id === id);
+    if (!c) return json({ error: 'کد تخفیف یافت نشد.' }, 404);
+    if (typeof b.active === 'boolean') c.active = b.active;
+    await writeStore(env, store);
+    return json(c);
+  }
+  if (cpnMatch && method === 'DELETE') {
+    const id = decodeURIComponent(cpnMatch[1]);
+    const store = await readStore(env);
+    store.coupons = store.coupons.filter((c) => c.id !== id);
+    await writeStore(env, store);
+    return json({ ok: true });
+  }
+
+  // Admin Reviews
+  if (pathname === '/api/admin/reviews' && method === 'GET') {
+    return json((await readStore(env)).reviews);
+  }
+  const revMatch = /^\/api\/admin\/reviews\/([^/]+)$/.exec(pathname);
+  if (revMatch && method === 'PATCH') {
+    const id = decodeURIComponent(revMatch[1]);
+    const b = await readJsonBody<{ approved?: boolean }>(request);
+    const store = await readStore(env);
+    const r = store.reviews.find((x) => x.id === id);
+    if (!r) return json({ error: 'نظر یافت نشد.' }, 404);
+    if (typeof b.approved === 'boolean') r.approved = b.approved;
+    await writeStore(env, store);
+    return json(r);
+  }
+  if (revMatch && method === 'DELETE') {
+    const id = decodeURIComponent(revMatch[1]);
+    const store = await readStore(env);
+    store.reviews = store.reviews.filter((r) => r.id !== id);
+    await writeStore(env, store);
+    return json({ ok: true });
+  }
+
+  // Admin Restock Alerts
+  if (pathname === '/api/admin/restock-alerts' && method === 'GET') {
+    return json((await readStore(env)).restockAlerts);
+  }
+  const altMatch = /^\/api\/admin\/restock-alerts\/([^/]+)$/.exec(pathname);
+  if (altMatch && method === 'PATCH') {
+    const id = decodeURIComponent(altMatch[1]);
+    const b = await readJsonBody<{ notified?: boolean }>(request);
+    const store = await readStore(env);
+    const a = store.restockAlerts.find((x) => x.id === id);
+    if (!a) return json({ error: 'اعلان یافت نشد.' }, 404);
+    if (typeof b.notified === 'boolean') a.notified = b.notified;
+    await writeStore(env, store);
+    return json(a);
+  }
+  if (altMatch && method === 'DELETE') {
+    const id = decodeURIComponent(altMatch[1]);
+    const store = await readStore(env);
+    store.restockAlerts = store.restockAlerts.filter((a) => a.id !== id);
+    await writeStore(env, store);
+    return json({ ok: true });
+  }
+
+  // Admin Analytics & Health
+  if (pathname === '/api/admin/analytics' && method === 'GET') {
+    const store = await readStore(env);
+    return json({ analytics: store.analytics, priceLogs: store.priceLogs });
+  }
+  if (pathname === '/api/admin/health' && method === 'GET') {
+    const store = await readStore(env);
+    return json({
+      productsCount: store.products.length,
+      publishedProductsCount: store.products.filter((p) => p.published !== false).length,
+      ordersCount: store.orders.length,
+      articlesCount: store.articles.length,
+      reviewsCount: store.reviews.length,
+      pendingReviewsCount: store.reviews.filter((r) => !r.approved).length,
+      restockAlertsCount: store.restockAlerts.filter((a) => !a.notified).length,
+      storeSizeBytes: new TextEncoder().encode(JSON.stringify(store)).byteLength,
+      uploadsCount: 0,
+      uptimeSeconds: Math.floor((Date.now() - BOOT_TIME) / 1000),
+      storageMode: getStorageMode(env),
+    });
+  }
+
+  // Exports & Backup
+  if (pathname === '/api/admin/export/orders.csv' && method === 'GET') {
+    const store = await readStore(env);
+    const header = ['TrackingCode', 'Customer', 'Phone', 'City', 'Address', 'Status', 'Payment', 'Coupon', 'Total', 'PostalTracking', 'Date'];
+    const rows = store.orders.map((o) => [
+      o.trackingCode, o.customerName, o.phone, o.city, o.address, o.status, o.paymentMethod,
+      o.couponCode || '', o.total, o.postalTrackingNumber || '', o.createdAt,
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\n');
+    return new Response(csv, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="barbibash-orders.csv"',
+      },
+    });
+  }
+  if (pathname === '/api/admin/export/products.csv' && method === 'GET') {
+    const store = await readStore(env);
+    const header = ['SKU', 'Name', 'Category', 'Tag', 'Featured', 'Origin', 'PackCount', 'Price', 'CompareAt', 'Stock', 'InStock', 'Published'];
+    const rows = store.products.map((p) => [
+      p.sku, p.name, p.category, p.tag || '', p.featured ? 'yes' : 'no', p.origin || '', p.packCount || '',
+      p.price, p.compareAtPrice || '', p.stock, p.inStock ? 'yes' : 'no', p.published === false ? 'draft' : 'published',
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\n');
+    return new Response(csv, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="barbibash-products.csv"',
+      },
+    });
+  }
+  if (pathname === '/api/admin/backup' && method === 'GET') {
+    const store = await readStore(env);
+    const safeBackup = { ...store, telegramBotToken: undefined, adminAuth: undefined };
+    return new Response(JSON.stringify(safeBackup, null, 2), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="barbibash-backup.json"',
+      },
+    });
+  }
+  if (pathname === '/api/admin/backup/restore' && method === 'POST') {
+    const incoming = await readJsonBody<Partial<WorkerStore>>(request);
+    if (!Array.isArray(incoming.products) || !Array.isArray(incoming.orders)) {
+      return json({ error: 'فایل بکاپ معتبر نیست.' }, 400);
+    }
+    const current = await readStore(env);
+    const restored: WorkerStore = ensureArrays({
+      ...current,
+      products: incoming.products,
+      orders: incoming.orders,
+      articles: Array.isArray(incoming.articles) ? incoming.articles : current.articles,
+      categories: Array.isArray(incoming.categories) ? incoming.categories : current.categories,
+      reviews: Array.isArray(incoming.reviews) ? incoming.reviews : current.reviews,
+      coupons: Array.isArray(incoming.coupons) ? incoming.coupons : current.coupons,
+      restockAlerts: Array.isArray(incoming.restockAlerts) ? incoming.restockAlerts : current.restockAlerts,
+      priceLogs: Array.isArray(incoming.priceLogs) ? incoming.priceLogs : current.priceLogs,
+      settings: incoming.settings ? { ...current.settings, ...incoming.settings } : current.settings,
+    });
+    await writeStore(env, restored);
+    return json({ ok: true });
+  }
+
+  // Articles
+  if (pathname === '/api/articles' && method === 'POST') {
+    const b = await readJsonBody<Partial<Article>>(request);
+    const title = String(b.title || '').trim();
+    if (title.length < 4) return json({ error: 'عنوان مقاله باید حداقل ۴ حرف باشد.' }, 400);
+    const store = await readStore(env);
+    const article: Article = {
+      id: `art-${Date.now()}`,
+      title,
+      category: String(b.category || 'سبک زندگی').trim(),
+      readTime: String(b.readTime || '۳ دقیقه مطالعه').trim(),
+      publishedAt: new Date().toISOString(),
+      excerpt: String(b.excerpt || '').trim(),
+      content: Array.isArray(b.content)
+        ? b.content.map((p) => String(p).trim()).filter(Boolean)
+        : String(b.content || '')
+            .split('\n')
+            .map((p) => p.trim())
+            .filter(Boolean),
+      imageUrl: sanitizeImageUrl(b.imageUrl),
+      seoMeta: String(b.seoMeta || '').trim() || undefined,
+      accentTheme: b.accentTheme || 'emerald',
+    };
+    store.articles.unshift(article);
+    await writeStore(env, store);
+    return json(article, 201);
+  }
+  const artMatch = /^\/api\/articles\/([^/]+)$/.exec(pathname);
+  if (artMatch && method === 'DELETE') {
+    const id = decodeURIComponent(artMatch[1]);
+    const store = await readStore(env);
+    store.articles = store.articles.filter((a) => a.id !== id);
+    await writeStore(env, store);
+    return json({ ok: true });
+  }
+
+  // Settings
+  if (pathname === '/api/settings' && method === 'PATCH') {
+    const b = await readJsonBody<
+      Partial<StoreSettings> & {
+        telegramBotToken?: string;
+        telegramChatId?: string;
+        syncAnnouncement?: boolean;
+      }
+    >(request);
+    const store = await readStore(env);
+    const s = store.settings;
+    const prevDiscount = s.globalDiscount ?? 0;
+    const prevThreshold = s.freeShippingThreshold;
+    const prevAutoText = buildAnnouncementText(prevDiscount, prevThreshold);
+    if (typeof b.announcementEnabled === 'boolean') s.announcementEnabled = b.announcementEnabled;
+    if (typeof b.heroKicker === 'string') s.heroKicker = b.heroKicker.trim();
+    if (typeof b.heroTitle === 'string' && b.heroTitle.trim()) s.heroTitle = b.heroTitle.trim();
+    if (typeof b.heroSubtitle === 'string') s.heroSubtitle = b.heroSubtitle.trim();
+    if (b.freeShippingThreshold !== undefined && Number.isFinite(Number(b.freeShippingThreshold))) {
+      s.freeShippingThreshold = Math.max(0, Math.round(Number(b.freeShippingThreshold)));
+    }
+    if (b.shippingFee !== undefined && Number.isFinite(Number(b.shippingFee))) {
+      s.shippingFee = Math.max(0, Math.round(Number(b.shippingFee)));
+    }
+    if (b.globalDiscount !== undefined && Number.isFinite(Number(b.globalDiscount))) {
+      const nextDiscount = Math.max(0, Math.min(80, Math.round(Number(b.globalDiscount))));
+      if (nextDiscount !== prevDiscount) {
+        applyGlobalDiscountToStore(store, nextDiscount, new Date().toISOString());
+      } else {
+        s.globalDiscount = nextDiscount;
+      }
+    }
+    const shouldSyncAnnouncement =
+      b.syncAnnouncement === true ||
+      ((s.globalDiscount ?? 0) !== prevDiscount && (!b.announcementText || b.announcementText.trim() === prevAutoText)) ||
+      (s.freeShippingThreshold !== prevThreshold && (!b.announcementText || b.announcementText.trim() === prevAutoText));
+    if (shouldSyncAnnouncement) {
+      s.announcementText = buildAnnouncementText(s.globalDiscount ?? 0, s.freeShippingThreshold);
+    } else if (typeof b.announcementText === 'string') {
+      s.announcementText = b.announcementText.trim();
+    }
+    if (typeof b.supportPhone === 'string') s.supportPhone = b.supportPhone.trim();
+    if (typeof b.whatsappNumber === 'string') s.whatsappNumber = b.whatsappNumber.trim();
+    if (typeof b.instagramHandle === 'string') s.instagramHandle = b.instagramHandle.trim();
+    if (typeof b.telegramHandle === 'string') s.telegramHandle = b.telegramHandle.trim();
+    if (typeof b.workingHours === 'string') s.workingHours = b.workingHours.trim();
+    if (typeof b.gaMeasurementId === 'string') s.gaMeasurementId = b.gaMeasurementId.trim() || undefined;
+    if (typeof b.gscVerification === 'string') s.gscVerification = b.gscVerification.trim() || undefined;
+    if (typeof b.telegramBotToken === 'string' && b.telegramBotToken.trim()) {
+      store.telegramBotToken = b.telegramBotToken.trim();
+    }
+    if (typeof b.telegramChatId === 'string') {
+      store.telegramChatId = b.telegramChatId.trim() || undefined;
+    }
+    await writeStore(env, store);
+    return json(publicSettings(store));
+  }
+
+  // Admin AI helpers
+  if (pathname === '/api/ai/product-copy' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const b = await readJsonBody<{
+      name?: string;
+      category?: string;
+      keywords?: string;
+      origin?: string;
+      packCount?: string;
+    }>(request);
+    if (String(b.name || '').trim().length < 2) return json({ error: 'ابتدا نام محصول را وارد کنید.' }, 400);
+    try {
+      const parsed = await callGeminiJson(
+        env.GEMINI_API_KEY,
+        'تو نویسنده ارشد محتوا و متخصص سئو فارسی فروشگاه «باربی باش» هستی. توضیحات را روان و کامل بدون بریدگی متن و بدون ادعای پزشکی غیرایمن بنویس.',
+        `نام: ${b.name}\nدسته: ${b.category || 'لاغری'}\nکشور: ${b.origin || ''}\nتعداد: ${b.packCount || ''}\nکلیدواژه‌ها: ${b.keywords || ''}`,
+        {
+          type: 'OBJECT',
+          properties: {
+            shortDescription: { type: 'STRING' },
+            description: { type: 'STRING' },
+            benefits: { type: 'ARRAY', items: { type: 'STRING' } },
+            usage: { type: 'STRING' },
+            seoMeta: { type: 'STRING' },
+            keywords: { type: 'ARRAY', items: { type: 'STRING' } },
+          },
+          required: ['shortDescription', 'description', 'benefits', 'usage', 'seoMeta', 'keywords'],
+        }
+      );
+      return json(parsed);
+    } catch (err) {
+      return json(
+        { error: `خطا در تولید توضیحات هوشمند: ${err instanceof Error ? err.message : 'خطا'}` },
+        502
+      );
+    }
+  }
+
+  if (pathname === '/api/ai/article-draft' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const b = await readJsonBody<{ topic?: string }>(request);
+    if (String(b.topic || '').trim().length < 3) return json({ error: 'موضوع مقاله را وارد کنید.' }, 400);
+    try {
+      const parsed = await callGeminiJson(
+        env.GEMINI_API_KEY,
+        'تو سردبیر مجله سلامت فروشگاه «باربی باش» هستی. مقاله خواندنی و سئومحور به فارسی بنویس.',
+        `موضوع مقاله: ${b.topic}`,
+        {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            category: { type: 'STRING' },
+            readTime: { type: 'STRING' },
+            excerpt: { type: 'STRING' },
+            content: { type: 'ARRAY', items: { type: 'STRING' } },
+            seoMeta: { type: 'STRING' },
+          },
+          required: ['title', 'category', 'readTime', 'excerpt', 'content', 'seoMeta'],
+        }
+      );
+      return json(parsed);
+    } catch (err) {
+      return json(
+        { error: `خطا در تولید مقاله هوشمند: ${err instanceof Error ? err.message : 'خطا'}` },
+        502
+      );
+    }
+  }
+
+  if (pathname === '/api/ai/generate-keywords' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const b = await readJsonBody<{ mode?: 'missing' | 'all' }>(request);
+    const mode = b.mode === 'all' ? 'all' : 'missing';
+    const store = await readStore(env);
+    const targets = store.products.filter(
+      (p) => mode === 'all' || !Array.isArray(p.keywords) || p.keywords.length === 0
+    );
+    if (targets.length === 0) return json({ ok: true, updatedCount: 0 });
+    let updatedCount = 0;
+    try {
+      for (let i = 0; i < targets.length; i += 12) {
+        const batch = targets.slice(i, i + 12);
+        const parsed = await callGeminiJson<{ items: Array<{ id: string; keywords: string[] }> }>(
+          env.GEMINI_API_KEY,
+          'برای هر محصول ۶ تا ۸ کلمه کلیدی سئو فارسی/انگلیسی تولید کن.',
+          JSON.stringify(batch.map((p) => ({ id: p.id, name: p.name, category: p.category }))),
+          {
+            type: 'OBJECT',
+            properties: {
+              items: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    id: { type: 'STRING' },
+                    keywords: { type: 'ARRAY', items: { type: 'STRING' } },
+                  },
+                  required: ['id', 'keywords'],
+                },
+              },
+            },
+            required: ['items'],
+          }
+        );
+        const map = new Map((parsed.items || []).map((it) => [it.id, it.keywords]));
+        for (const p of batch) {
+          const kw = map.get(p.id);
+          if (Array.isArray(kw) && kw.length > 0) {
+            p.keywords = Array.from(new Set(kw.map((k) => String(k).trim()).filter(Boolean))).slice(0, 10);
+            p.updatedAt = new Date().toISOString();
+            updatedCount += 1;
+          }
+        }
+      }
+      await writeStore(env, store);
+      return json({ ok: true, updatedCount });
+    } catch (err) {
+      return json(
+        { error: `خطا در تولید کلمات کلیدی: ${err instanceof Error ? err.message : 'خطا'}` },
+        502
+      );
+    }
+  }
+
+  return json({ error: 'آدرس درخواست‌شده یافت نشد.' }, 404);
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (
+      url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/uploads/') ||
+      url.pathname === '/robots.txt' ||
+      url.pathname === '/sitemap.xml'
+    ) {
+      return handleApiRequest(request, url, env);
+    }
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response('Barbibash Worker is running. Static ASSETS binding is not configured.', {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  },
+};

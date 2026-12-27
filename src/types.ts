@@ -183,6 +183,7 @@ export interface BootstrapPayload {
   articles: Article[];
   reviews: Review[];
   settings: StoreSettings;
+  storageMode?: 'file' | 'kv' | 'memory' | 'static';
 }
 
 export interface CartItem {
@@ -233,4 +234,5 @@ export interface AdminHealthSummary {
   storeSizeBytes: number;
   uploadsCount: number;
   uptimeSeconds: number;
+  storageMode?: 'file' | 'kv' | 'memory' | 'static';
 }

@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "barbibash",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-05-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/uploads/*", "/robots.txt", "/sitemap.xml"]
+  },
+  "observability": {
+    "enabled": true
+  }
+  // Optional: برای ذخیره دائمی تغییرات پنل مدیریت در Cloudflare KV:
+  // 1) یک KV Namespace با نام BARBIBASH_KV بسازید (در داشبورد یا با دستور: npx wrangler kv namespace create BARBIBASH_KV)
+  // 2) در تنظیمات Worker > Bindings یک KV binding با نام BARBIBASH_KV متصل کنید،
+  //    یا بخش زیر را از حالت کامنت خارج کرده و id واقعی را قرار دهید:
+  // , "kv_namespaces": [{ "binding": "BARBIBASH_KV", "id": "YOUR_KV_NAMESPACE_ID" }]
+}

@@ -647,7 +647,11 @@ export function AdminPanel({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-5">
         <div>
           <h1 className="text-2xl font-bold text-[#2A1320] dark:text-white">مدیریت هوشمند باربی باش</h1>
-          <p className="text-xs text-[#6C4F5E] mt-1">تمامی داده‌ها مستقیم روی سرور ذخیره می‌شوند (بدون Firebase).</p>
+          <p className="text-xs text-[#6C4F5E] mt-1">
+            {health?.storageMode === 'kv'
+              ? 'تمامی داده‌ها به‌صورت دائمی روی Cloudflare KV ذخیره می‌شوند.'
+              : 'تمامی داده‌ها مستقیم روی سرور ذخیره می‌شوند (بدون Firebase).'}
+          </p>
         </div>
         <div className="flex items-center gap-2.5 no-print">
           <button
@@ -667,6 +671,12 @@ export function AdminPanel({
           </button>
         </div>
       </div>
+
+      {health?.storageMode === 'memory' && (
+        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300/70 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+          حافظه دائمی Cloudflare KV (با نام <span className="font-mono font-bold">BARBIBASH_KV</span>) هنوز متصل نشده است؛ در این حالت تغییرات پنل مدیریت فقط به‌صورت موقت ذخیره می‌شوند. برای ذخیره دائمی، یک KV Namespace ساخته و با نام <span className="font-mono font-bold">BARBIBASH_KV</span> به Worker متصل کنید.
+        </div>
+      )}
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
