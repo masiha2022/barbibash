@@ -185,6 +185,8 @@ export function AdminPanel({
   const [artSeo, setArtSeo] = useState('');
   const [artAiLoading, setArtAiLoading] = useState(false);
   const [artSaving, setArtSaving] = useState(false);
+  const [artImageUrl, setArtImageUrl] = useState('');
+  const [artUploadingImage, setArtUploadingImage] = useState(false);
 
   // Settings & backup
   const [setDraft, setSetDraft] = useState<StoreSettings>(settings);
@@ -510,6 +512,27 @@ export function AdminPanel({
       setFormError(err instanceof Error ? err.message : 'خطا در آپلود تصویر.');
     } finally {
       setUploadingImage(false);
+    }
+  };
+
+  const handleArticleImageUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setArtUploadingImage(true);
+    try {
+      const file = files[0];
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('خواندن فایل ناموفق بود.'));
+        reader.readAsDataURL(file);
+      });
+      const res = await api.uploadImage(dataUrl);
+      setArtImageUrl(res.url);
+      onNotify('تصویر مقاله با موفقیت آپلود شد.');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'خطا در آپلود تصویر مقاله.');
+    } finally {
+      setArtUploadingImage(false);
     }
   };
 
@@ -1784,10 +1807,14 @@ export function AdminPanel({
                   excerpt: artExcerpt,
                   content: artContent.split(/\n+/).map((s) => s.trim()).filter(Boolean),
                   seoMeta: artSeo,
+                  imageUrl: artImageUrl || undefined,
                 });
                 setArtTitle('');
                 setArtExcerpt('');
                 setArtContent('');
+                setArtImageUrl('');
+                setArtTopic('');
+                setArtSeo('');
                 await onDataChange();
                 onNotify('مقاله منتشر شد.');
               } catch (err) {
@@ -1845,7 +1872,45 @@ export function AdminPanel({
             <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="عنوان" className="w-full px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
             <textarea required rows={2} value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="چکیده" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
             <textarea required rows={5} value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="متن مقاله" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-            <button type="submit" disabled={artSaving} className="w-full py-2.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">تصویر شاخص مقاله</label>
+              <div className="flex items-center gap-3">
+                <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded border border-dashed border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-xs cursor-pointer hover:border-[#C62872] transition-colors">
+                  {artUploadingImage ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
+                  )}
+                  <span>{artUploadingImage ? 'در حال آپلود...' : 'انتخاب تصویر'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={artUploadingImage}
+                    onChange={(e) => {
+                      void handleArticleImageUpload(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {artImageUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setArtImageUrl('')}
+                    className="p-2 text-[#9E2A4F] hover:bg-[#FBEBF2] dark:hover:bg-[#2A1A24] rounded cursor-pointer"
+                    title="حذف تصویر"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : null}
+              </div>
+              {artImageUrl ? (
+                <div className="relative w-full h-32 rounded-lg overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] bg-white">
+                  <img src={artImageUrl} alt="پیش‌نمایش تصویر مقاله" className="w-full h-full object-cover" />
+                </div>
+              ) : null}
+            </div>
+            <button type="submit" disabled={artSaving || artUploadingImage} className="w-full py-2.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer disabled:opacity-60">
               انتشار مقاله
             </button>
           </form>
@@ -1853,9 +1918,18 @@ export function AdminPanel({
           <div className="lg:col-span-6 space-y-2.5">
             {articles.map((art) => (
               <div key={art.id} className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs text-[#8E6E7F]">{art.category}</p>
-                  <p className="text-sm font-bold">{art.title}</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  {art.imageUrl ? (
+                    <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white">
+                      <img src={art.imageUrl} alt={art.title} className="w-full h-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="w-12 h-12 rounded-lg border border-dashed border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-[#FFF7FA] dark:bg-[#241B21]" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#8E6E7F]">{art.category}</p>
+                    <p className="text-sm font-bold truncate">{art.title}</p>
+                  </div>
                 </div>
                 <button
                   type="button"
