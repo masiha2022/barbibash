@@ -1,14 +1,45 @@
 import { X } from 'lucide-react';
-import type { Article } from '../types';
-import { formatDateFa } from '../utils/format';
+import type { Article, Product } from '../types';
+import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 
 interface ArticleModalProps {
   article: Article | null;
+  products?: Product[];
   onClose: () => void;
+  onOpenProduct?: (product: Product) => void;
 }
 
-export function ArticleModal({ article, onClose }: ArticleModalProps) {
+function pickRelatedProducts(article: Article, products: Product[], limit = 3): Product[] {
+  if (!products.length) return [];
+  const hay = `${article.title} ${article.excerpt} ${(article.content || []).join(' ')}`.toLowerCase();
+  const scored = products
+    .filter((p) => p.published !== false)
+    .map((p) => {
+      let score = 0;
+      const name = p.name.toLowerCase();
+      if (hay.includes(name) || name.split(' ').some((w) => w.length > 3 && hay.includes(w))) score += 5;
+      (p.keywords || []).forEach((k) => {
+        if (k && hay.includes(k.toLowerCase())) score += 2;
+      });
+      const tags = Array.isArray(p.tags) ? p.tags : p.tag ? [p.tag] : [];
+      if (tags.includes('پرفروش')) score += 1;
+      if (p.featured) score += 1;
+      return { p, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.p.price - b.p.price);
+  const picked = scored.slice(0, limit).map((x) => x.p);
+  if (picked.length >= limit) return picked;
+  const rest = products
+    .filter((p) => p.published !== false && !picked.some((x) => x.id === p.id))
+    .filter((p) => p.featured || (p.tags || []).includes('پرفروش') || p.tag === 'پرفروش')
+    .slice(0, limit - picked.length);
+  return [...picked, ...rest].slice(0, limit);
+}
+
+export function ArticleModal({ article, products = [], onClose, onOpenProduct }: ArticleModalProps) {
   if (!article) return null;
+  const related = pickRelatedProducts(article, products, 3);
 
   return (
     <div
@@ -63,6 +94,25 @@ export function ArticleModal({ article, onClose }: ArticleModalProps) {
             <p key={idx}>{para}</p>
           ))}
         </div>
+
+        {related.length > 0 && (
+          <div className="pt-4 border-t border-[#F1DBE4] space-y-3">
+            <p className="text-sm font-bold text-[#2A1320]">محصولات مرتبط با این مطلب</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {related.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onOpenProduct?.(p)}
+                  className="text-right p-3 rounded-xl border border-[#F1DBE4] hover:border-[#C62872] hover:bg-[#FFF7FA] transition-colors cursor-pointer"
+                >
+                  <p className="text-xs font-semibold text-[#2A1320] line-clamp-2">{p.name}</p>
+                  <p className="text-[11px] text-[#C62872] mt-1 font-bold">{formatToman(p.price)}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="pt-5 border-t border-[#F1DBE4] flex justify-between gap-3 flex-wrap">
           <button

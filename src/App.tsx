@@ -48,6 +48,7 @@ import { injectStoreSchema, injectVerificationMeta, updatePageMeta, trackGaEvent
 const CART_STORAGE_KEY = 'barbibash_cart_v1';
 const THEME_STORAGE_KEY = 'barbibash_theme_v1';
 const WISHLIST_STORAGE_KEY = 'barbibash_wishlist_v1';
+const RECENT_STORAGE_KEY = 'barbibash_recent_v1';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -87,9 +88,10 @@ export default function App() {
   const [selectedOrigin, setSelectedOrigin] = useState<string>('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [onlyWishlist, setOnlyWishlist] = useState(false);
+  const [priceMax, setPriceMax] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'discount-desc' | 'newest'>('featured');
   const [visibleCount, setVisibleCount] = useState(15);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
@@ -111,6 +113,29 @@ export default function App() {
       // ignore storage errors
     }
   }, [wishlistIds]);
+
+  const [recentIds, setRecentIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(RECENT_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentIds.slice(0, 12)));
+    } catch {
+      // ignore
+    }
+  }, [recentIds]);
+
+  const pushRecent = useCallback((productId: string) => {
+    setRecentIds((prev) => [productId, ...prev.filter((id) => id !== productId)].slice(0, 12));
+  }, []);
+
 
   // Compare selection (up to 3 products)
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -195,7 +220,7 @@ export default function App() {
         const qParam = params.get('q');
         if (prodParam) {
           const found = data.products.find((p) => p.id === prodParam);
-          if (found) setActiveProduct(found);
+          if (found) { setActiveProduct(found); pushRecent(found.id); }
         } else if (artParam) {
           const found = data.articles.find((a) => a.id === artParam);
           if (found) setActiveArticle(found);
@@ -271,6 +296,11 @@ export default function App() {
     window.history.replaceState({}, '', url.toString());
   }, [activeProduct, activeArticle]);
 
+  useEffect(() => {
+    if (activeProduct) pushRecent(activeProduct.id);
+  }, [activeProduct, pushRecent]);
+
+
 
   // Debounced search query analytics
   useEffect(() => {
@@ -339,6 +369,7 @@ export default function App() {
       if (!matchesTagFilter(p, selectedTag)) return false;
       if (selectedOrigin !== 'all' && (p.origin || '').trim() !== selectedOrigin) return false;
       if (onlyInStock && (!p.inStock || p.stock <= 0)) return false;
+      if (priceMax !== null && p.price > priceMax) return false;
       if (onlyWishlist && !wishlistIds.includes(p.id)) return false;
       if (q) {
         const tags = getProductTags(p);
@@ -356,12 +387,22 @@ export default function App() {
 
     if (sortBy === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
     if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
+    if (sortBy === 'discount-desc') {
+      return [...list].sort(
+        (a, b) =>
+          (calcDiscountPercent(b.price, b.compareAtPrice) ?? 0) -
+          (calcDiscountPercent(a.price, a.compareAtPrice) ?? 0)
+      );
+    }
+    if (sortBy === 'newest') {
+      return [...list].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    }
     return [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
-  }, [publishedProducts, selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, wishlistIds, searchQuery, sortBy]);
+  }, [publishedProducts, selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, wishlistIds, searchQuery, sortBy, priceMax]);
 
   useEffect(() => {
     setVisibleCount(15);
-  }, [selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, searchQuery, sortBy]);
+  }, [selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, searchQuery, sortBy, priceMax]);
 
   const visibleProducts = useMemo(
     () => filteredProducts.slice(0, visibleCount),
@@ -517,6 +558,7 @@ export default function App() {
     setSelectedTag('all');
     setSelectedOrigin('all');
     setOnlyInStock(false);
+    setPriceMax(null);
     setOnlyWishlist(false);
   };
 
@@ -800,7 +842,7 @@ export default function App() {
             </section>
 
             {/* Section 2: Featured Catalog */}
-            <section id="catalog" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7">
+            <section id="products" id="catalog" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
@@ -894,6 +936,28 @@ export default function App() {
                         </option>
                       ))}
                     </select>
+                    <div className="flex flex-wrap gap-1.5 items-center">
+                      <span className="text-[10px] text-[#8E6E7F]">سقف قیمت:</span>
+                      {[
+                        { label: 'همه', value: null },
+                        { label: 'تا ۱.۵ میلیون', value: 1500000 },
+                        { label: 'تا ۲.۵ میلیون', value: 2500000 },
+                        { label: 'تا ۳.۵ میلیون', value: 3500000 },
+                      ].map((opt) => (
+                        <button
+                          key={String(opt.value)}
+                          type="button"
+                          onClick={() => setPriceMax(opt.value)}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border cursor-pointer ${
+                            priceMax === opt.value
+                              ? 'bg-[#C62872] text-white border-[#C62872]'
+                              : 'border-[#F1DBE4] dark:border-[#3A2233] text-[#6C4F5E] dark:text-[#C0B1B8] hover:border-[#C62872]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   )}
 
                   <select
@@ -905,6 +969,8 @@ export default function App() {
                     <option value="featured">پیشنهاد ویژه</option>
                     <option value="price-asc">ارزان‌ترین</option>
                     <option value="price-desc">گران‌ترین</option>
+                      <option value="discount-desc">بیشترین تخفیف</option>
+                      <option value="newest">جدیدترین</option>
                   </select>
 
                   <button
@@ -1095,6 +1161,11 @@ export default function App() {
                                 ناموجود
                               </span>
                             )}
+                            {available && product.stock > 0 && product.stock <= 5 && (
+                              <span className="text-amber-700 dark:text-amber-300 font-medium shrink-0">
+                                فقط {toPersianDigits(product.stock)} عدد
+                              </span>
+                            )}
                             {available && discount !== null && (
                               <span className="text-[#D91B5C] dark:text-[#FF85A8] font-bold tabular-nums shrink-0">
                                 {toPersianDigits(discount)}٪ تخفیف
@@ -1218,7 +1289,46 @@ export default function App() {
             />
 
             {/* Section 4: Editorial Journal for Organic Visitor Growth */}
-            <section id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-10">
+            
+            {recentIds.length > 0 && (
+              <section className="space-y-4 no-print" aria-label="بازدیدهای اخیر">
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#C62872]">ادامه بازدید</p>
+                    <h2 className="text-xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">بازدیدهای اخیر شما</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRecentIds([])}
+                    className="text-xs text-[#8E6E7F] hover:text-[#C62872] cursor-pointer"
+                  >
+                    پاک کردن
+                  </button>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
+                  {recentIds
+                    .map((id) => publishedProducts.find((p) => p.id === id))
+                    .filter((p): p is Product => Boolean(p))
+                    .slice(0, 8)
+                    .map((product) => (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => setActiveProduct(product)}
+                        className="min-w-[140px] max-w-[140px] p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-right hover:border-[#C62872] cursor-pointer"
+                      >
+                        <div className="w-full h-20 rounded-lg overflow-hidden mb-2 bg-[#FFF7FA]">
+                          <StudioVessel theme={product.vesselTheme} imageUrl={product.imageUrl} alt={product.name} sku={product.sku} />
+                        </div>
+                        <p className="text-[11px] font-semibold line-clamp-2 text-[#2A1320] dark:text-white">{product.name}</p>
+                        <p className="text-[11px] text-[#C62872] font-bold mt-1">{formatToman(product.price)}</p>
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
+
+            <section id="magazine" id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-10">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
@@ -1403,7 +1513,15 @@ export default function App() {
       />
 
       <OrderTrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
-      <ArticleModal article={activeArticle} onClose={() => setActiveArticle(null)} />
+      <ArticleModal
+        article={activeArticle}
+        products={publishedProducts}
+        onClose={() => setActiveArticle(null)}
+        onOpenProduct={(p) => {
+          setActiveArticle(null);
+          setActiveProduct(p);
+        }}
+      />
 
       {/* Subtle Toast */}
       {toast && (

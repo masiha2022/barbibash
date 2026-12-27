@@ -748,7 +748,26 @@ export function AdminPanel({
         </div>
       </div>
 
-      {/* Tabs */}
+      
+      {health && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 no-print">
+          {[
+            { label: 'محصولات', value: health.publishedProductsCount ?? health.productsCount },
+            { label: 'سفارش‌ها', value: health.ordersCount },
+            { label: 'مقالات', value: health.articlesCount },
+            { label: 'نظرات در انتظار', value: health.pendingReviewsCount },
+            { label: 'اعلان موجودی', value: health.restockAlertsCount },
+            { label: 'آپلودها', value: health.uploadsCount },
+          ].map((item) => (
+            <div key={item.label} className="p-3 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
+              <p className="text-[10px] text-[#8E6E7F]">{item.label}</p>
+              <p className="text-lg font-bold text-[#2A1320] dark:text-white tabular-nums">{toPersianDigits(item.value)}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+{/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 no-print">
         <div className="flex items-center gap-1 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto">
           {[

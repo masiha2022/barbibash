@@ -479,6 +479,16 @@ export function CartDrawer({
                 </button>
                 <a
                   href={whatsappUrl}
+                  onClick={() => {
+                    api.trackEvent('whatsapp', 'checkout');
+                  }}
+                  onClick={() => {
+                    api.trackEvent('whatsapp', 'checkout');
+                    try {
+                      const gtag = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
+                      gtag?.('event', 'generate_lead', { method: 'whatsapp', value: total });
+                    } catch { /* ignore */ }
+                  }}
                   target="_blank"
                   rel="noreferrer"
                   onClick={handleWhatsappClick}
@@ -491,6 +501,9 @@ export function CartDrawer({
               <div className="space-y-2">
                 <a
                   href={whatsappUrl}
+                  onClick={() => {
+                    api.trackEvent('whatsapp', 'checkout');
+                  }}
                   target="_blank"
                   rel="noreferrer"
                   onClick={handleWhatsappClick}

@@ -383,6 +383,28 @@ export function ProductDetailModal({
                     >
                       خبرم کن
                     </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const url = `${window.location.origin}/?product=${encodeURIComponent(product.id)}`;
+                  try {
+                    if (navigator.share) {
+                      await navigator.share({ title: product.name, text: product.shortDescription, url });
+                    } else {
+                      await navigator.clipboard.writeText(url);
+                      alert('لینک محصول کپی شد.');
+                    }
+                  } catch {
+                    try {
+                      await navigator.clipboard.writeText(url);
+                    } catch { /* ignore */ }
+                  }
+                }}
+                className="w-full mt-2 py-2.5 rounded-lg border border-[#F1DBE4] text-xs font-semibold text-[#2A1320] hover:bg-[#FFF7FA] cursor-pointer"
+              >
+                اشتراک‌گذاری لینک محصول
+              </button>
+
                   </form>
                 )}
               </div>
