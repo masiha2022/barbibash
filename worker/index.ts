@@ -527,6 +527,20 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   const { pathname } = url;
   const method = request.method.toUpperCase();
 
+  if (method === 'OPTIONS') {
+    const reqOrigin = request.headers.get('Origin');
+    const headers: Record<string, string> = {
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400',
+    };
+    if (reqOrigin && reqOrigin === url.origin) {
+      headers['Access-Control-Allow-Origin'] = reqOrigin;
+      headers.Vary = 'Origin';
+    }
+    return new Response(null, { status: 204, headers });
+  }
+
   // Dynamic SEO endpoints
   if (pathname === '/robots.txt' && method === 'GET') {
     return new Response(

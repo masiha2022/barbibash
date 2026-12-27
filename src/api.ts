@@ -60,7 +60,21 @@ async function request<T>(url: string, options: RequestInit = {}, auth = false):
     }
   }
 
-  const res = await fetch(url, { cache: 'no-store', ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { cache: 'no-store', credentials: 'same-origin', ...options, headers });
+  } catch (err) {
+    if (err instanceof TypeError) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      try {
+        res = await fetch(url, { cache: 'no-store', credentials: 'same-origin', ...options, headers });
+      } catch {
+        throw new Error('ارتباط با سرور برقرار نشد؛ لطفاً اتصال اینترنت یا فیلترشکن (VPN) را بررسی کنید و دوباره تلاش کنید.');
+      }
+    } else {
+      throw err;
+    }
+  }
   const contentType = res.headers.get('content-type') || '';
   const text = await res.text();
   let data: unknown = {};
