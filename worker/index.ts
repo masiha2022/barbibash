@@ -491,13 +491,15 @@ async function callGeminiJson<T>(
   prompt: string,
   responseSchema: Record<string, unknown>
 ): Promise<T> {
+  const cleanKey = apiKey.trim();
   const res = await fetch(
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+        'x-goog-api-key': cleanKey,
+        'User-Agent': 'aistudio-build',
       },
       body: JSON.stringify({
         system_instruction: { parts: [{ text: systemInstruction }] },
@@ -505,7 +507,6 @@ async function callGeminiJson<T>(
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema,
-          temperature: 0.4,
         },
       }),
     }
@@ -515,9 +516,15 @@ async function callGeminiJson<T>(
     throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 180)}`);
   }
   const data = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    }>;
   };
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const text = parts
+    .filter((p) => !p.thought && typeof p.text === 'string')
+    .map((p) => p.text || '')
+    .join('');
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   if (!cleaned) throw new Error('پاسخ خالی از سرویس هوش مصنوعی دریافت شد.');
   return JSON.parse(cleaned) as T;
