@@ -187,6 +187,7 @@ export function AdminPanel({
   const [artSaving, setArtSaving] = useState(false);
   const [artImageUrl, setArtImageUrl] = useState('');
   const [artUploadingImage, setArtUploadingImage] = useState(false);
+  const [editingArticle, setEditingArticle] = useState<Article | null>(null);
 
   // Settings & backup
   const [setDraft, setSetDraft] = useState<StoreSettings>(settings);
@@ -534,6 +535,30 @@ export function AdminPanel({
     } finally {
       setArtUploadingImage(false);
     }
+  };
+
+  const resetArticleForm = () => {
+    setEditingArticle(null);
+    setArtTopic('');
+    setArtTitle('');
+    setArtCategory('راهنمای خرید');
+    setArtReadTime('۳ دقیقه مطالعه');
+    setArtExcerpt('');
+    setArtContent('');
+    setArtSeo('');
+    setArtImageUrl('');
+  };
+
+  const loadArticleIntoForm = (art: Article) => {
+    setEditingArticle(art);
+    setArtTitle(art.title);
+    setArtCategory(art.category || 'راهنمای خرید');
+    setArtReadTime(art.readTime || '۳ دقیقه مطالعه');
+    setArtExcerpt(art.excerpt || '');
+    setArtContent(Array.isArray(art.content) ? art.content.join('\n\n') : '');
+    setArtSeo(art.seoMeta || '');
+    setArtImageUrl(art.imageUrl || '');
+    setArtTopic('');
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -1800,7 +1825,7 @@ export function AdminPanel({
               e.preventDefault();
               setArtSaving(true);
               try {
-                await api.createArticle({
+                const payload = {
                   title: artTitle,
                   category: artCategory,
                   readTime: artReadTime,
@@ -1808,26 +1833,32 @@ export function AdminPanel({
                   content: artContent.split(/\n+/).map((s) => s.trim()).filter(Boolean),
                   seoMeta: artSeo,
                   imageUrl: artImageUrl || undefined,
-                });
-                setArtTitle('');
-                setArtExcerpt('');
-                setArtContent('');
-                setArtImageUrl('');
-                setArtTopic('');
-                setArtSeo('');
+                };
+                if (editingArticle) {
+                  await api.updateArticle(editingArticle.id, payload);
+                  onNotify('مقاله به‌روزرسانی شد.');
+                } else {
+                  await api.createArticle(payload);
+                  onNotify('مقاله منتشر شد.');
+                }
+                resetArticleForm();
                 await onDataChange();
-                onNotify('مقاله منتشر شد.');
               } catch (err) {
-                onNotify(err instanceof Error ? err.message : 'انتشار مقاله ناموفق بود.');
+                onNotify(err instanceof Error ? err.message : 'ذخیره مقاله ناموفق بود.');
               } finally {
                 setArtSaving(false);
               }
             }}
             className="lg:col-span-6 p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold">انتشار مقاله سئو</h2>
-              <div className="flex gap-3 text-xs text-[#C62872]">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-sm font-bold">{editingArticle ? 'ویرایش مقاله' : 'انتشار مقاله سئو'}</h2>
+              <div className="flex gap-3 text-xs text-[#C62872] items-center">
+                {editingArticle ? (
+                  <button type="button" onClick={resetArticleForm} className="text-[#6C4F5E] hover:underline cursor-pointer">
+                    انصراف از ویرایش
+                  </button>
+                ) : null}
                 <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="hover:underline">sitemap.xml</a>
                 <a href="/robots.txt" target="_blank" rel="noreferrer" className="hover:underline">robots.txt</a>
               </div>
@@ -1870,17 +1901,18 @@ export function AdminPanel({
               </button>
             </div>
             <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="عنوان" className="w-full px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input value={artCategory} onChange={(e) => setArtCategory(e.target.value)} placeholder="دسته‌بندی (مثلاً راهنمای خرید)" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <input value={artReadTime} onChange={(e) => setArtReadTime(e.target.value)} placeholder="زمان مطالعه" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            </div>
             <textarea required rows={2} value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="چکیده" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
             <textarea required rows={5} value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="متن مقاله" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <textarea rows={2} value={artSeo} onChange={(e) => setArtSeo(e.target.value)} placeholder="متای سئو (توضیح کوتاه برای گوگل)" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
             <div className="space-y-2">
               <label className="text-xs font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">تصویر شاخص مقاله</label>
               <div className="flex items-center gap-3">
                 <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded border border-dashed border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-xs cursor-pointer hover:border-[#C62872] transition-colors">
-                  {artUploadingImage ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Upload className="w-4 h-4" />
-                  )}
+                  {artUploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   <span>{artUploadingImage ? 'در حال آپلود...' : 'انتخاب تصویر'}</span>
                   <input
                     type="file"
@@ -1894,12 +1926,7 @@ export function AdminPanel({
                   />
                 </label>
                 {artImageUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => setArtImageUrl('')}
-                    className="p-2 text-[#9E2A4F] hover:bg-[#FBEBF2] dark:hover:bg-[#2A1A24] rounded cursor-pointer"
-                    title="حذف تصویر"
-                  >
+                  <button type="button" onClick={() => setArtImageUrl('')} className="p-2 text-[#9E2A4F] hover:bg-[#FBEBF2] dark:hover:bg-[#2A1A24] rounded cursor-pointer" title="حذف تصویر">
                     <X className="w-4 h-4" />
                   </button>
                 ) : null}
@@ -1911,7 +1938,7 @@ export function AdminPanel({
               ) : null}
             </div>
             <button type="submit" disabled={artSaving || artUploadingImage} className="w-full py-2.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer disabled:opacity-60">
-              انتشار مقاله
+              {editingArticle ? 'ذخیره تغییرات مقاله' : 'انتشار مقاله'}
             </button>
           </form>
 
@@ -1931,20 +1958,32 @@ export function AdminPanel({
                     <p className="text-sm font-bold truncate">{art.title}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await api.deleteArticle(art.id);
-                      await onDataChange();
-                    } catch (err) {
-                      onNotify(err instanceof Error ? err.message : 'حذف مقاله ناموفق بود.');
-                    }
-                  }}
-                  className="p-2 text-[#9E2A4F] cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => loadArticleIntoForm(art)}
+                    className="p-2 text-[#C62872] cursor-pointer"
+                    title="ویرایش"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await api.deleteArticle(art.id);
+                        if (editingArticle?.id === art.id) resetArticleForm();
+                        await onDataChange();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'حذف مقاله ناموفق بود.');
+                      }
+                    }}
+                    className="p-2 text-[#9E2A4F] cursor-pointer"
+                    title="حذف"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -64,7 +64,31 @@ export function ArticleModal({ article, onClose }: ArticleModalProps) {
           ))}
         </div>
 
-        <div className="pt-5 border-t border-[#F1DBE4] flex justify-end">
+        <div className="pt-5 border-t border-[#F1DBE4] flex justify-between gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={async () => {
+              const url = `${window.location.origin}/?article=${encodeURIComponent(article.id)}`;
+              try {
+                if (navigator.share) {
+                  await navigator.share({ title: article.title, text: article.excerpt, url });
+                } else {
+                  await navigator.clipboard.writeText(url);
+                  alert('لینک مقاله کپی شد.');
+                }
+              } catch {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  alert('لینک مقاله کپی شد.');
+                } catch {
+                  // ignore
+                }
+              }
+            }}
+            className="px-5 py-2.5 rounded-lg border border-[#F1DBE4] text-xs font-semibold text-[#C62872] hover:bg-[#FFF7FA] cursor-pointer"
+          >
+            اشتراک‌گذاری لینک
+          </button>
           <button
             type="button"
             onClick={onClose}

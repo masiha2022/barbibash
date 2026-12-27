@@ -5,7 +5,7 @@ import { formatToman } from '../utils/format';
 
 interface AboutFaqModalProps {
   open: boolean;
-  initialTab?: 'faq' | 'about' | 'policy';
+  initialTab?: 'faq' | 'about' | 'policy' | 'privacy';
   settings: StoreSettings;
   onClose: () => void;
 }
@@ -39,7 +39,7 @@ export function AboutFaqModal({
   settings,
   onClose,
 }: AboutFaqModalProps) {
-  const [tab, setTab] = useState<'faq' | 'about' | 'policy'>(initialTab);
+  const [tab, setTab] = useState<'faq' | 'about' | 'policy' | 'privacy'>(initialTab);
   const [openFaq, setOpenFaq] = useState<number>(0);
 
   if (!open) return null;
@@ -61,6 +61,7 @@ export function AboutFaqModal({
               { id: 'faq', label: 'سوالات متداول' },
               { id: 'about', label: 'درباره ما' },
               { id: 'policy', label: 'شرایط ارسال و تعویض' },
+              { id: 'privacy', label: 'حریم خصوصی' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -149,6 +150,25 @@ export function AboutFaqModal({
             </p>
           </div>
         )}
+
+        {tab === 'privacy' && (
+          <div className="space-y-3 text-sm leading-7 text-[#473B41]">
+            <p className="font-semibold text-[#2A1320]">حریم خصوصی و حفاظت از داده‌ها</p>
+            <p>
+              اطلاعات تماس و آدرس شما فقط برای پردازش سفارش، پیگیری ارسال و پشتیبانی استفاده می‌شود و در اختیار شخص ثالث قرار نمی‌گیرد، مگر در موارد الزام قانونی.
+            </p>
+            <p>
+              شماره تلفن ثبت‌شده برای «اطلاع‌رسانی موجود شدن» صرفاً برای همان محصول استفاده می‌شود و می‌توانید با پشتیبانی درخواست حذف آن را بدهید.
+            </p>
+            <p>
+              کوکی‌ها و آمار بازدید (در صورت فعال بودن Analytics) برای بهبود تجربه کاربری جمع‌آوری می‌شوند و هویت شما را افشا نمی‌کنند.
+            </p>
+            <p className="text-xs text-[#8E6E7F]">
+              برای حذف کامل داده‌های خود با شماره پشتیبانی یا واتساپ فروشگاه تماس بگیرید.
+            </p>
+          </div>
+        )}
+
       </div>
     </div>
   );

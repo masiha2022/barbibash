@@ -1560,6 +1560,34 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     return json(article, 201);
   }
   const artMatch = /^\/api\/articles\/([^/]+)$/.exec(pathname);
+  if (artMatch && method === 'PATCH') {
+    const id = decodeURIComponent(artMatch[1]);
+    const b = await readJsonBody<Partial<Article>>(request);
+    const store = await readStore(env);
+    const idx = store.articles.findIndex((a) => a.id === id);
+    if (idx < 0) return json({ error: 'مقاله یافت نشد.' }, 404);
+    const prev = store.articles[idx];
+    const title = b.title !== undefined ? String(b.title || '').trim() : prev.title;
+    if (title.length < 4) return json({ error: 'عنوان مقاله باید حداقل ۴ حرف باشد.' }, 400);
+    const updated: Article = {
+      ...prev,
+      title,
+      category: b.category !== undefined ? String(b.category || '').trim() : prev.category,
+      readTime: b.readTime !== undefined ? String(b.readTime || '').trim() : prev.readTime,
+      excerpt: b.excerpt !== undefined ? String(b.excerpt || '').trim() : prev.excerpt,
+      content: b.content !== undefined
+        ? (Array.isArray(b.content)
+            ? b.content.map((p) => String(p).trim()).filter(Boolean)
+            : String(b.content || '').split('\n').map((p) => p.trim()).filter(Boolean))
+        : prev.content,
+      imageUrl: b.imageUrl !== undefined ? sanitizeImageUrl(b.imageUrl) : prev.imageUrl,
+      seoMeta: b.seoMeta !== undefined ? (String(b.seoMeta || '').trim() || undefined) : prev.seoMeta,
+      accentTheme: b.accentTheme !== undefined ? b.accentTheme : prev.accentTheme,
+    };
+    store.articles[idx] = updated;
+    await writeStore(env, store);
+    return json(updated);
+  }
   if (artMatch && method === 'DELETE') {
     const id = decodeURIComponent(artMatch[1]);
     const store = await readStore(env);

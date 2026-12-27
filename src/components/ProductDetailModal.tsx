@@ -516,6 +516,9 @@ export function ProductDetailModal({
             <div className="flex items-start gap-2 pt-3 border-t border-[#F1DBE4] dark:border-[#3A2233] text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
               <ShieldCheck className="w-4 h-4 text-[#C62872] shrink-0 mt-0.5" />
               <p>{product.safetyNote}</p>
+              <p className="mt-3 text-[11px] leading-6 text-[#8E6E7F] border-t border-[#F1DBE4] pt-3">
+                توجه: مکمل‌های غذایی جایگزین تشخیص، درمان یا توصیه پزشک نیستند. در صورت بارداری، شیردهی، مصرف دارو یا بیماری زمینه‌ای، پیش از استفاده با پزشک مشورت کنید.
+              </p>
             </div>
             {Array.isArray(product.keywords) && product.keywords.length > 0 && (
               <p className="text-[11px] text-[#8E6E7F] dark:text-[#9D8D95] leading-relaxed">

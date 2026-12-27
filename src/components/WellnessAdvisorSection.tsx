@@ -487,7 +487,7 @@ export function WellnessAdvisorSection({
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#F1DBE4] dark:border-[#3A2233]">
                   <div className="flex items-start gap-2 text-xs text-[#6C4F5E] dark:text-[#C0B1B8] max-w-md">
                     <ShieldCheck className="w-4 h-4 text-[#C62872] shrink-0 mt-0.5" />
-                    <p>{advice.safetyDisclaimer}</p>
+                    <p>{advice.safetyDisclaimer || 'پیشنهادهای این بخش جنبه آموزشی دارند و جایگزین تشخیص یا تجویز پزشک نیستند.'}</p>
                   </div>
                   <a
                     href={`https://wa.me/${settings.whatsappNumber || '989307167748'}?text=${encodeURIComponent(

@@ -1812,6 +1812,40 @@ async function startServer() {
     res.status(201).json(article);
   });
 
+  app.patch('/api/articles/:id', requireAdmin, (req, res) => {
+    const store = readStore();
+    const idx = store.articles.findIndex((a) => a.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ error: 'مقاله یافت نشد.' });
+      return;
+    }
+    const b = req.body || {};
+    const prev = store.articles[idx];
+    const title = b.title !== undefined ? String(b.title || '').trim() : prev.title;
+    if (title.length < 4) {
+      res.status(400).json({ error: 'عنوان مقاله باید حداقل ۴ حرف باشد.' });
+      return;
+    }
+    const updated = {
+      ...prev,
+      title,
+      category: b.category !== undefined ? String(b.category || '').trim() : prev.category,
+      readTime: b.readTime !== undefined ? String(b.readTime || '').trim() : prev.readTime,
+      excerpt: b.excerpt !== undefined ? String(b.excerpt || '').trim() : prev.excerpt,
+      content: b.content !== undefined
+        ? (Array.isArray(b.content)
+            ? b.content.map((p: unknown) => String(p).trim()).filter(Boolean)
+            : String(b.content || '').split('\n').map((p: string) => p.trim()).filter(Boolean))
+        : prev.content,
+      imageUrl: b.imageUrl !== undefined ? sanitizeImageUrl(b.imageUrl) : prev.imageUrl,
+      seoMeta: b.seoMeta !== undefined ? (String(b.seoMeta || '').trim() || undefined) : prev.seoMeta,
+      accentTheme: b.accentTheme !== undefined ? b.accentTheme : prev.accentTheme,
+    };
+    store.articles[idx] = updated;
+    writeStore(store);
+    res.json(updated);
+  });
+
   app.delete('/api/articles/:id', requireAdmin, (req, res) => {
     const store = readStore();
     store.articles = store.articles.filter((a) => a.id !== req.params.id);

@@ -43,7 +43,7 @@ import {
   getTagBadgeClasses,
   toPersianDigits,
 } from './utils/format';
-import { injectStoreSchema, injectVerificationMeta, updatePageMeta } from './utils/seo';
+import { injectStoreSchema, injectVerificationMeta, updatePageMeta, trackGaEvent } from './utils/seo';
 
 const CART_STORAGE_KEY = 'barbibash_cart_v1';
 const THEME_STORAGE_KEY = 'barbibash_theme_v1';
@@ -120,7 +120,7 @@ export default function App() {
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [infoModalOpen, setInfoModalOpen] = useState(false);
-  const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy'>('faq');
+  const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy' | 'privacy' | 'privacy'>('faq');
   const [cartOpen, setCartOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -192,6 +192,7 @@ export default function App() {
         const params = new URLSearchParams(window.location.search);
         const prodParam = params.get('product');
         const artParam = params.get('article');
+        const qParam = params.get('q');
         if (prodParam) {
           const found = data.products.find((p) => p.id === prodParam);
           if (found) setActiveProduct(found);
@@ -199,6 +200,7 @@ export default function App() {
           const found = data.articles.find((a) => a.id === artParam);
           if (found) setActiveArticle(found);
         }
+        if (qParam) setSearchQuery(qParam);
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'دریافت اطلاعات فروشگاه ناموفق بود.');
@@ -214,24 +216,61 @@ export default function App() {
   // Dynamic SEO page title & meta description when viewing a product or article
   useEffect(() => {
     if (!settings) return;
+    const origin = window.location.origin;
     if (activeProduct) {
       updatePageMeta(
         `${activeProduct.name} | ${settings.brandName}`,
         activeProduct.seoMeta || activeProduct.shortDescription,
-        activeProduct.keywords
+        {
+          image: activeProduct.imageUrl || activeProduct.gallery?.[0],
+          url: `${origin}/?product=${encodeURIComponent(activeProduct.id)}`,
+          type: 'product',
+        }
       );
+      trackGaEvent('view_item', {
+        item_id: activeProduct.id,
+        item_name: activeProduct.name,
+        value: activeProduct.price,
+      });
     } else if (activeArticle) {
       updatePageMeta(
         `${activeArticle.title} | ${settings.brandName}`,
-        activeArticle.seoMeta || activeArticle.excerpt
+        activeArticle.seoMeta || activeArticle.excerpt,
+        {
+          image: activeArticle.imageUrl,
+          url: `${origin}/?article=${encodeURIComponent(activeArticle.id)}`,
+          type: 'article',
+        }
       );
     } else {
       updatePageMeta(
         `${settings.brandName} | فروشگاه تخصصی مکمل‌های لاغری و تناسب اندام`,
-        settings.heroSubtitle
+        settings.heroSubtitle,
+        {
+          image: '/images/logo/logo.png',
+          url: origin,
+          type: 'website',
+        }
       );
     }
   }, [activeProduct, activeArticle, settings]);
+
+  // Keep shareable query URLs in sync when modals open/close
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (activeProduct) {
+      url.searchParams.set('product', activeProduct.id);
+      url.searchParams.delete('article');
+    } else if (activeArticle) {
+      url.searchParams.set('article', activeArticle.id);
+      url.searchParams.delete('product');
+    } else {
+      url.searchParams.delete('product');
+      url.searchParams.delete('article');
+    }
+    window.history.replaceState({}, '', url.toString());
+  }, [activeProduct, activeArticle]);
+
 
   // Debounced search query analytics
   useEffect(() => {
@@ -455,7 +494,7 @@ export default function App() {
     void loadStore();
   };
 
-  const openInfoModal = (tab: 'faq' | 'about' | 'policy') => {
+  const openInfoModal = (tab: 'faq' | 'about' | 'policy' | 'privacy') => {
     setInfoModalTab(tab);
     setInfoModalOpen(true);
   };
@@ -1282,6 +1321,9 @@ export default function App() {
             <button type="button" onClick={() => openInfoModal('policy')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
               شرایط ارسال و تعویض
             </button>
+            <button type="button" onClick={() => openInfoModal('privacy')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              حریم خصوصی
+            </button>
             <button type="button" onClick={() => setCompareOpen(true)} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
               مقایسه محصولات
             </button>
@@ -1365,7 +1407,21 @@ export default function App() {
 
       {/* Subtle Toast */}
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
+        {settings?.whatsappNumber ? (
+        <a
+          href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent('سلام، از سایت باربی باش پیام می‌دهم.')}`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => api.trackEvent('whatsapp', 'fab')}
+          className="fixed bottom-5 left-5 z-[55] w-14 h-14 rounded-full bg-[#25D366] text-white shadow-lg flex items-center justify-center hover:scale-105 transition-transform no-print"
+          aria-label="گفتگو در واتساپ"
+          title="مشاوره واتساپ"
+        >
+          <span className="text-2xl leading-none" aria-hidden="true">💬</span>
+        </a>
+      ) : null}
+
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
           {toast}
         </div>
       )}

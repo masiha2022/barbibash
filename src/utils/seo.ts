@@ -1,5 +1,87 @@
 import type { Article, Product, Review, StoreSettings } from '../types';
 
+function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
+  if (!content) return;
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+function upsertLink(rel: string, href: string) {
+  if (!href) return;
+  let el = document.head.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
+  if (!el) {
+    el = document.createElement('link');
+    el.rel = rel;
+    document.head.appendChild(el);
+  }
+  el.href = href;
+}
+
+function absoluteUrl(pathOrUrl?: string | null): string | undefined {
+  if (!pathOrUrl) return undefined;
+  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://') || pathOrUrl.startsWith('data:')) {
+    return pathOrUrl;
+  }
+  const origin = window.location.origin;
+  return pathOrUrl.startsWith('/') ? `${origin}${pathOrUrl}` : `${origin}/${pathOrUrl}`;
+}
+
+export function updatePageMeta(title: string, description: string, options?: {
+  image?: string;
+  url?: string;
+  type?: 'website' | 'article' | 'product';
+}) {
+  document.title = title;
+  upsertMeta('name', 'description', description);
+  upsertMeta('property', 'og:title', title);
+  upsertMeta('property', 'og:description', description);
+  upsertMeta('property', 'og:type', options?.type || 'website');
+  upsertMeta('name', 'twitter:card', 'summary_large_image');
+  upsertMeta('name', 'twitter:title', title);
+  upsertMeta('name', 'twitter:description', description);
+
+  const img = absoluteUrl(options?.image);
+  if (img) {
+    upsertMeta('property', 'og:image', img);
+    upsertMeta('name', 'twitter:image', img);
+  }
+
+  const url = options?.url || window.location.href;
+  upsertMeta('property', 'og:url', url);
+  upsertLink('canonical', url);
+}
+
+export function injectVerificationMeta(settings: StoreSettings) {
+  if (settings.gscVerification) {
+    upsertMeta('name', 'google-site-verification', settings.gscVerification);
+  }
+  if (settings.gaMeasurementId && !document.getElementById('barbibash-ga')) {
+    const s = document.createElement('script');
+    s.id = 'barbibash-ga';
+    s.async = true;
+    s.src = `https://www.googletagmanager.com/gtag/js?id=${settings.gaMeasurementId}`;
+    document.head.appendChild(s);
+    const inline = document.createElement('script');
+    inline.id = 'barbibash-ga-inline';
+    inline.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${settings.gaMeasurementId}');`;
+    document.head.appendChild(inline);
+  }
+}
+
+export function trackGaEvent(eventName: string, params?: Record<string, unknown>) {
+  try {
+    const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+    if (typeof gtag === 'function') gtag('event', eventName, params || {});
+  } catch {
+    // ignore
+  }
+}
+
 export function injectStoreSchema(
   settings: StoreSettings,
   products: Product[],
@@ -14,6 +96,7 @@ export function injectStoreSchema(
 
   const reviewsByProduct: Record<string, { sum: number; count: number }> = {};
   reviews.forEach((r) => {
+    if (!r.approved) return;
     if (!reviewsByProduct[r.productId]) {
       reviewsByProduct[r.productId] = { sum: 0, count: 0 };
     }
@@ -40,14 +123,31 @@ export function injectStoreSchema(
           contactType: 'customer service',
           availableLanguage: 'Persian',
         },
+        sameAs: [
+          settings.instagramHandle ? `https://instagram.com/${settings.instagramHandle.replace('@', '')}` : null,
+          settings.telegramHandle ? `https://t.me/${settings.telegramHandle.replace('@', '')}` : null,
+        ].filter(Boolean),
       },
       {
         '@type': 'WebSite',
         name: settings.brandName,
         url: origin,
         inLanguage: 'fa-IR',
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${origin}/?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
       },
-      ...products.slice(0, 18).map((p) => {
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'خانه', item: origin },
+          { '@type': 'ListItem', position: 2, name: 'محصولات', item: `${origin}/#products` },
+          { '@type': 'ListItem', position: 3, name: 'مجله', item: `${origin}/#magazine` },
+        ],
+      },
+      ...products.slice(0, 24).map((p) => {
         const stats = reviewsByProduct[p.id];
         return {
           '@type': 'Product',
@@ -63,7 +163,7 @@ export function injectStoreSchema(
           ...(Array.isArray(p.keywords) && p.keywords.length > 0
             ? { keywords: p.keywords.join(', ') }
             : {}),
-          image: p.imageUrl ? `${origin}${p.imageUrl}` : undefined,
+          image: p.imageUrl ? absoluteUrl(p.imageUrl) : undefined,
           ...(stats && stats.count > 0
             ? {
                 aggregateRating: {
@@ -89,13 +189,20 @@ export function injectStoreSchema(
           },
         };
       }),
-      ...articles.slice(0, 8).map((a) => ({
+      ...articles.slice(0, 12).map((a) => ({
         '@type': 'Article',
         headline: a.title,
         description: a.seoMeta || a.excerpt,
         datePublished: a.publishedAt,
         inLanguage: 'fa-IR',
-        image: a.imageUrl ? `${origin}${a.imageUrl}` : undefined,
+        image: a.imageUrl ? absoluteUrl(a.imageUrl) : undefined,
+        url: `${origin}/?article=${encodeURIComponent(a.id)}`,
+        author: { '@type': 'Organization', name: settings.brandName },
+        publisher: {
+          '@type': 'Organization',
+          name: settings.brandName,
+          logo: { '@type': 'ImageObject', url: `${origin}/images/logo/logo.png` },
+        },
       })),
       ...(faqEntries.length > 0
         ? [
@@ -120,37 +227,4 @@ export function injectStoreSchema(
   script.type = 'application/ld+json';
   script.textContent = JSON.stringify(schema);
   document.head.appendChild(script);
-}
-
-export function injectVerificationMeta(settings: StoreSettings) {
-  if (settings.gscVerification) {
-    let meta = document.querySelector('meta[name="google-site-verification"]');
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.setAttribute('name', 'google-site-verification');
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute('content', settings.gscVerification);
-  }
-}
-
-export function updatePageMeta(title: string, description?: string, keywords?: string[]) {
-  document.title = title;
-  const setMeta = (selector: string, attr: string, attrVal: string, content: string) => {
-    let el = document.querySelector(selector);
-    if (!el) {
-      el = document.createElement('meta');
-      el.setAttribute(attr, attrVal);
-      document.head.appendChild(el);
-    }
-    el.setAttribute('content', content);
-  };
-  setMeta('meta[property="og:title"]', 'property', 'og:title', title);
-  if (description) {
-    setMeta('meta[name="description"]', 'name', 'description', description);
-    setMeta('meta[property="og:description"]', 'property', 'og:description', description);
-  }
-  if (keywords && keywords.length > 0) {
-    setMeta('meta[name="keywords"]', 'name', 'keywords', keywords.join(', '));
-  }
 }

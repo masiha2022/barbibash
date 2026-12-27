@@ -384,6 +384,13 @@ export const api = {
   createArticle: (payload: Partial<Article>) =>
     request<Article>('/api/articles', { method: 'POST', body: JSON.stringify(payload) }, true),
 
+  updateArticle: (id: string, payload: Partial<Article>) =>
+    request<Article>(
+      `/api/articles/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      true
+    ),
+
   deleteArticle: (id: string) =>
     request<{ ok: boolean }>(`/api/articles/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 
