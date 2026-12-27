@@ -97,7 +97,8 @@ export default function App() {
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as string[]) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
     } catch {
       return [];
     }
@@ -129,7 +130,16 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as CartItem[]) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter(
+            (i): i is CartItem =>
+              Boolean(i) &&
+              typeof i === 'object' &&
+              typeof i.productId === 'string' &&
+              typeof i.quantity === 'number'
+          )
+        : [];
     } catch {
       return [];
     }

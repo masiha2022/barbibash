@@ -1,26 +1,22 @@
-const CACHE_NAME = 'barbibash-shell-v2';
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/images/logo/favicon.png'];
+const CACHE_NAME = 'barbibash-shell-v3';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {})
-  );
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
+  // Clear all legacy cached HTML/assets so users never get stuck on old bundle hashes
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || request.url.includes('/api/')) return;
-  event.respondWith(
-    fetch(request).catch(() => caches.match(request).then((res) => res || caches.match('/')))
-  );
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/assets/')) return;
+  // Pass through directly to network without caching stale HTML shells
+  if (request.mode === 'navigate') return;
 });

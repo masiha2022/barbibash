@@ -627,7 +627,7 @@ export function AdminPanel({
             </button>
           </form>
           <p className="text-xs text-[#8E6E7F] pt-3 border-t border-[#F1DBE4] dark:border-[#3A2233]">
-            رمز اولیه: <span className="font-mono text-[#2A1320] dark:text-white">barbibash1404</span>
+            دسترسی فقط مخصوص مدیر فروشگاه است. پس از ورود، از بخش تنظیمات و بکاپ می‌توانید رمز را تغییر دهید.
           </p>
           <button type="button" onClick={onExit} className="text-xs text-[#6C4F5E] cursor-pointer">
             بازگشت به فروشگاه
