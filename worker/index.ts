@@ -492,7 +492,7 @@ async function callGeminiJson<T>(
   responseSchema: Record<string, unknown>
 ): Promise<T> {
   const host = ['generativelanguage', 'googleapis', 'com'].join('.');
-  const path = '/v1beta/models/gemini-2.5-flash:generateContent';
+  const path = '/v1beta/models/gemini-3.5-flash-lite:generateContent';
   const res = await fetch(`https://${host}${path}`, {
     method: 'POST',
     headers: {
