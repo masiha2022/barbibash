@@ -492,23 +492,22 @@ async function callGeminiJson<T>(
   responseSchema: Record<string, unknown>
 ): Promise<T> {
   const cleanKey = apiKey.trim();
-  const res = await fetch(
-    `https://googleapis.com{encodeURIComponent(cleanKey)}`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+  const endpoint = `https://googleapis.com{encodeURIComponent(cleanKey)}`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema,
       },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema,
-        },
-      }),
-    }
-  );
+    }),
+  });
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 180)}`);
