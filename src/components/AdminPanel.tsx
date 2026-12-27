@@ -1,0 +1,2558 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Download,
+  Edit3,
+  Eye,
+  EyeOff,
+  GitMerge,
+  Loader2,
+  LogOut,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import {
+  ADMIN_UNAUTHORIZED_EVENT,
+  api,
+  downloadAuthedFile,
+  getStoredAdminToken,
+  setStoredAdminToken,
+} from '../api';
+import type {
+  AdminHealthSummary,
+  AnalyticsData,
+  Article,
+  CategoryId,
+  CategoryInfo,
+  Coupon,
+  Order,
+  OrderStatus,
+  PriceLogEntry,
+  Product,
+  ProductVariant,
+  RestockAlert,
+  Review,
+  StoreSettings,
+  VesselTheme,
+} from '../types';
+import {
+  calcDiscountPercent,
+  formatDateFa,
+  formatToman,
+  getProductTags,
+  PRODUCT_TAGS,
+  toPersianDigits,
+} from '../utils/format';
+import { StudioVessel } from './StudioVessel';
+
+interface AdminPanelProps {
+  products: Product[];
+  categories: CategoryInfo[];
+  articles: Article[];
+  settings: StoreSettings;
+  onDataChange: () => Promise<void>;
+  onExit: () => void;
+  onNotify: (message: string) => void;
+}
+
+const VESSEL_OPTIONS: Array<{ id: VesselTheme; label: string }> = [
+  { id: 'emerald-bottle', label: 'شیشه زمردی' },
+  { id: 'sage-tin', label: 'قوطی سبز مریم‌گلی' },
+  { id: 'ivory-jar', label: 'جار سرامیکی عاجی' },
+  { id: 'blush-jar', label: 'جار رز ملایم' },
+  { id: 'amber-dropper', label: 'قطره‌چکان کهربایی' },
+  { id: 'charcoal-bottle', label: 'شیشه ذغالی مات' },
+];
+
+const ORDER_STATUS_OPTIONS: Array<{ id: OrderStatus; label: string }> = [
+  { id: 'pending', label: 'در انتظار تایید' },
+  { id: 'confirmed', label: 'تایید شده' },
+  { id: 'shipped', label: 'ارسال شده' },
+  { id: 'delivered', label: 'تحویل شده' },
+  { id: 'cancelled', label: 'لغو شده' },
+];
+
+export function AdminPanel({
+  products,
+  categories,
+  articles,
+  settings,
+  onDataChange,
+  onExit,
+  onNotify,
+}: AdminPanelProps) {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [tab, setTab] = useState<
+    'products' | 'orders' | 'engagement' | 'analytics' | 'articles' | 'settings'
+  >('products');
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [alerts, setAlerts] = useState<RestockAlert[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [priceLogs, setPriceLogs] = useState<PriceLogEntry[]>([]);
+  const [health, setHealth] = useState<AdminHealthSummary | null>(null);
+
+  // Inline quick price edit & bulk pricing
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
+  const [priceDraft, setPriceDraft] = useState('');
+  const [compareDraft, setCompareDraft] = useState('');
+  const [discountDraft, setDiscountDraft] = useState('');
+  const [stockDraft, setStockDraft] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [globalDiscountDraft, setGlobalDiscountDraft] = useState(String(settings.globalDiscount ?? 0));
+  const [globalDiscountLoading, setGlobalDiscountLoading] = useState(false);
+  const [bulkCat, setBulkCat] = useState('all');
+  const [bulkDirection, setBulkDirection] = useState<'increase' | 'decrease'>('increase');
+  const [bulkPercent, setBulkPercent] = useState('10');
+  const [mergingDupes, setMergingDupes] = useState(false);
+  const [bulkKwLoading, setBulkKwLoading] = useState(false);
+  const [updatingTagsId, setUpdatingTagsId] = useState<string | null>(null);
+
+  // Admin products filters
+  const [adminSearch, setAdminSearch] = useState('');
+  const [adminFilterCat, setAdminFilterCat] = useState<'all' | CategoryId>('all');
+  const [adminFilterTag, setAdminFilterTag] = useState<string>('all');
+  const [adminFilterStock, setAdminFilterStock] = useState<'all' | 'in' | 'low' | 'out'>('all');
+  const [adminFilterPublished, setAdminFilterPublished] = useState<'all' | 'published' | 'draft'>('all');
+  const [adminSort, setAdminSort] = useState<'default' | 'price-asc' | 'price-desc' | 'discount-desc' | 'stock-asc'>('default');
+
+  // Manual multi-product merge (variants / highest price)
+  const [selectedMergeIds, setSelectedMergeIds] = useState<string[]>([]);
+  const [mergeModalOpen, setMergeModalOpen] = useState(false);
+  const [mergeMode, setMergeMode] = useState<'variants' | 'highest'>('variants');
+  const [mergePrimaryId, setMergePrimaryId] = useState('');
+  const [mergeName, setMergeName] = useState('');
+  const [mergeVariantLabels, setMergeVariantLabels] = useState<Record<string, string>>({});
+  const [mergeSaving, setMergeSaving] = useState(false);
+
+  // Product modal
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [formName, setFormName] = useState('');
+  const [formSku, setFormSku] = useState('');
+  const [formCategory, setFormCategory] = useState<CategoryId>('slim');
+  const [formOrigin, setFormOrigin] = useState('');
+  const [formPackCount, setFormPackCount] = useState('');
+  const [formPrice, setFormPrice] = useState('');
+  const [formComparePrice, setFormComparePrice] = useState('');
+  const [formDiscountPercent, setFormDiscountPercent] = useState('');
+  const [formStock, setFormStock] = useState('15');
+  const [formTags, setFormTags] = useState<string[]>([]);
+  const [formVariants, setFormVariants] = useState<ProductVariant[]>([]);
+  const [formVessel, setFormVessel] = useState<VesselTheme>('emerald-bottle');
+  const [formGallery, setFormGallery] = useState<string[]>([]);
+  const [formShortDesc, setFormShortDesc] = useState('');
+  const [formDesc, setFormDesc] = useState('');
+  const [formBenefits, setFormBenefits] = useState('');
+  const [formIngredients, setFormIngredients] = useState('');
+  const [formUsage, setFormUsage] = useState('');
+  const [formSafety, setFormSafety] = useState('');
+  const [formSeoMeta, setFormSeoMeta] = useState('');
+  const [formKeywords, setFormKeywords] = useState('');
+  const [formFeatured, setFormFeatured] = useState(false);
+  const [formPublished, setFormPublished] = useState(true);
+  const [formSaving, setFormSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [aiCopyLoading, setAiCopyLoading] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  // Coupons form
+  const [cpnCode, setCpnCode] = useState('');
+  const [cpnPercent, setCpnPercent] = useState('10');
+  const [cpnMaxUses, setCpnMaxUses] = useState('50');
+
+  // Articles form
+  const [artTopic, setArtTopic] = useState('');
+  const [artTitle, setArtTitle] = useState('');
+  const [artCategory, setArtCategory] = useState('راهنمای خرید');
+  const [artReadTime, setArtReadTime] = useState('۳ دقیقه مطالعه');
+  const [artExcerpt, setArtExcerpt] = useState('');
+  const [artContent, setArtContent] = useState('');
+  const [artSeo, setArtSeo] = useState('');
+  const [artAiLoading, setArtAiLoading] = useState(false);
+  const [artSaving, setArtSaving] = useState(false);
+
+  // Settings & backup
+  const [setDraft, setSetDraft] = useState<StoreSettings>(settings);
+  const [botTokenDraft, setBotTokenDraft] = useState('');
+  const [chatIdDraft, setChatIdDraft] = useState('');
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [pwdMsg, setPwdMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSetDraft(settings);
+    setGlobalDiscountDraft(String(settings.globalDiscount ?? 0));
+  }, [settings]);
+
+  const loadAdminData = useCallback(async () => {
+    try {
+      const [ord, cpn, rev, alt, ana, hlth] = await Promise.all([
+        api.listOrders(),
+        api.listCoupons(),
+        api.listReviews(),
+        api.listRestockAlerts(),
+        api.getAnalytics(),
+        api.getHealth(),
+      ]);
+      setOrders(ord);
+      setCoupons(cpn);
+      setReviews(rev);
+      setAlerts(alt);
+      setAnalytics(ana.analytics);
+      setPriceLogs(ana.priceLogs);
+      setHealth(hlth);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'خطا در دریافت اطلاعات پنل مدیریت.');
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setAuthenticated(false);
+      setLoginError('نشست مدیریت منقضی شده است؛ لطفاً دوباره وارد شوید.');
+      onNotify('نشست مدیریت منقضی شده است؛ برای ذخیره تغییرات دوباره وارد شوید.');
+    };
+    window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(ADMIN_UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [onNotify]);
+
+  useEffect(() => {
+    const check = async () => {
+      if (!getStoredAdminToken()) {
+        setAuthenticated(false);
+        setAuthChecked(true);
+        return;
+      }
+      try {
+        const res = await api.adminMe();
+        setAuthenticated(res.authenticated);
+        if (res.authenticated) {
+          await loadAdminData();
+        } else {
+          setStoredAdminToken(null);
+          setLoginError('نشست مدیریت منقضی شده است؛ لطفاً دوباره وارد شوید.');
+        }
+      } catch {
+        setAuthenticated(false);
+      } finally {
+        setAuthChecked(true);
+      }
+    };
+    void check();
+  }, [loadAdminData]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginLoading(true);
+    setLoginError(null);
+    try {
+      const { token } = await api.adminLogin(loginPassword);
+      setStoredAdminToken(token);
+      setAuthenticated(true);
+      setLoginPassword('');
+      await Promise.all([onDataChange(), loadAdminData()]);
+      onNotify('وارد پنل مدیریت باربی باش شدید.');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'ورود ناموفق بود.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.adminLogout();
+    } catch {
+      // ignore
+    }
+    setStoredAdminToken(null);
+    setAuthenticated(false);
+    onExit();
+  };
+
+  const filteredAdminProducts = useMemo(() => {
+    const q = adminSearch.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (adminFilterCat !== 'all' && p.category !== adminFilterCat) return false;
+      const tags = getProductTags(p);
+      const disc = calcDiscountPercent(p.price, p.compareAtPrice) ?? 0;
+      if (adminFilterTag === '__none__') {
+        if (tags.length > 0) return false;
+      } else if (adminFilterTag === '__discounted__') {
+        if (disc <= 0 && !tags.includes('تخفیف ویژه')) return false;
+      } else if (adminFilterTag !== 'all') {
+        if (!tags.includes(adminFilterTag)) return false;
+      }
+      if (adminFilterStock === 'in' && (!p.inStock || p.stock <= 0)) return false;
+      if (adminFilterStock === 'low' && (p.stock <= 0 || p.stock > 5)) return false;
+      if (adminFilterStock === 'out' && p.stock > 0) return false;
+      if (adminFilterPublished === 'published' && p.published === false) return false;
+      if (adminFilterPublished === 'draft' && p.published !== false) return false;
+      if (q) {
+        const hit =
+          p.name.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          (p.origin || '').toLowerCase().includes(q) ||
+          (p.keywords || []).some((k) => k.toLowerCase().includes(q)) ||
+          tags.some((t) => t.toLowerCase().includes(q));
+        if (!hit) return false;
+      }
+      return true;
+    });
+
+    if (adminSort === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
+    if (adminSort === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
+    if (adminSort === 'discount-desc') {
+      return [...list].sort(
+        (a, b) =>
+          (calcDiscountPercent(b.price, b.compareAtPrice) ?? 0) -
+          (calcDiscountPercent(a.price, a.compareAtPrice) ?? 0)
+      );
+    }
+    if (adminSort === 'stock-asc') return [...list].sort((a, b) => a.stock - b.stock);
+    return list;
+  }, [products, adminSearch, adminFilterCat, adminFilterTag, adminFilterStock, adminFilterPublished, adminSort]);
+
+  const hasActiveAdminFilters =
+    adminSearch.trim().length > 0 ||
+    adminFilterCat !== 'all' ||
+    adminFilterTag !== 'all' ||
+    adminFilterStock !== 'all' ||
+    adminFilterPublished !== 'all' ||
+    adminSort !== 'default';
+
+  const resetAdminFilters = () => {
+    setAdminSearch('');
+    setAdminFilterCat('all');
+    setAdminFilterTag('all');
+    setAdminFilterStock('all');
+    setAdminFilterPublished('all');
+    setAdminSort('default');
+  };
+
+  const handleModalDiscountPercentChange = (raw: string) => {
+    setFormDiscountPercent(raw);
+    const cleaned = raw.trim();
+    if (!cleaned) {
+      if (formComparePrice && Number(formComparePrice) > Number(formPrice || 0)) {
+        setFormPrice(formComparePrice);
+      }
+      setFormComparePrice('');
+      setFormTags((prev) => prev.filter((t) => t !== 'تخفیف ویژه'));
+      return;
+    }
+    const pct = Math.max(0, Math.min(90, Number(cleaned) || 0));
+    const currentBase = Number(formComparePrice) > 0 ? Number(formComparePrice) : Number(formPrice) || 0;
+    if (pct === 0) {
+      if (currentBase > 0) setFormPrice(String(Math.round(currentBase)));
+      setFormComparePrice('');
+      setFormTags((prev) => prev.filter((t) => t !== 'تخفیف ویژه'));
+      return;
+    }
+    if (currentBase > 0) {
+      setFormComparePrice(String(Math.round(currentBase)));
+      setFormPrice(String(Math.round(currentBase * (1 - pct / 100))));
+      setFormTags((prev) => (prev.includes('تخفیف ویژه') ? prev : [...prev, 'تخفیف ویژه']));
+    }
+  };
+
+  const openNewProductModal = () => {
+    setEditingProduct(null);
+    setFormName('');
+    setFormSku(`BB-${Math.floor(200 + Math.random() * 799)}`);
+    setFormCategory('slim');
+    setFormOrigin('');
+    setFormPackCount('');
+    setFormPrice('');
+    setFormComparePrice('');
+    setFormDiscountPercent('');
+    setFormStock('20');
+    setFormTags([]);
+    setFormVessel('emerald-bottle');
+    setFormGallery([]);
+    setFormShortDesc('');
+    setFormDesc('');
+    setFormBenefits('');
+    setFormIngredients('');
+    setFormUsage('');
+    setFormSafety('زنان باردار، شیرده و مبتلایان به بیماری‌های قلبی پیش از مصرف با پزشک مشورت کنند.');
+    setFormSeoMeta('');
+    setFormKeywords('');
+    setFormVariants([]);
+    setFormFeatured(false);
+    setFormPublished(true);
+    setFormError(null);
+    setProductModalOpen(true);
+  };
+
+  const openEditProductModal = (prod: Product) => {
+    setEditingProduct(prod);
+    setFormName(prod.name);
+    setFormSku(prod.sku);
+    setFormCategory(prod.category);
+    setFormOrigin(prod.origin || '');
+    setFormPackCount(prod.packCount || '');
+    setFormPrice(String(prod.price));
+    setFormComparePrice(prod.compareAtPrice && prod.compareAtPrice > prod.price ? String(prod.compareAtPrice) : '');
+    const pct = calcDiscountPercent(prod.price, prod.compareAtPrice);
+    setFormDiscountPercent(pct !== null ? String(pct) : '');
+    setFormStock(String(prod.stock));
+    setFormTags(getProductTags(prod));
+    setFormVariants(Array.isArray(prod.variants) ? prod.variants.map((v) => ({ ...v })) : []);
+    setFormVessel(prod.vesselTheme);
+    setFormGallery(prod.gallery && prod.gallery.length > 0 ? prod.gallery : prod.imageUrl ? [prod.imageUrl] : []);
+    setFormShortDesc(prod.shortDescription);
+    setFormDesc(prod.description);
+    setFormBenefits(prod.benefits.join('\n'));
+    setFormIngredients(prod.ingredients.join('، '));
+    setFormUsage(prod.usage);
+    setFormSafety(prod.safetyNote);
+    setFormSeoMeta(prod.seoMeta || '');
+    setFormKeywords(Array.isArray(prod.keywords) ? prod.keywords.join('، ') : '');
+    setFormFeatured(Boolean(prod.featured));
+    setFormPublished(prod.published !== false);
+    setFormError(null);
+    setProductModalOpen(true);
+  };
+
+  const selectedMergeProducts = useMemo(
+    () =>
+      selectedMergeIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p)),
+    [selectedMergeIds, products]
+  );
+
+  const openMergeModal = () => {
+    if (selectedMergeProducts.length < 2) {
+      onNotify('برای ادغام، حداقل ۲ محصول را با تیک انتخاب کنید.');
+      return;
+    }
+    const sorted = [...selectedMergeProducts].sort((a, b) => a.price - b.price);
+    const cleanedBaseName = sorted[0].name
+      .replace(/[۰-۹0-9]+\s*(عددی|تایی|کپسول|سافت‌ژل|گرم|میلی)/g, '')
+      .replace(/\s*\(\s*([^)]*?)\s+[۰-۹0-9]+\s*\)/g, ' ($1)')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const labels: Record<string, string> = {};
+    for (const p of selectedMergeProducts) {
+      labels[p.id] = p.packCount?.trim() || p.name;
+    }
+    setMergeMode('variants');
+    setMergePrimaryId(sorted[0].id);
+    setMergeName(cleanedBaseName || sorted[0].name);
+    setMergeVariantLabels(labels);
+    setMergeModalOpen(true);
+  };
+
+  const handleConfirmMerge = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedMergeProducts.length < 2) return;
+    setMergeSaving(true);
+    try {
+      const res = await api.mergeProducts({
+        productIds: selectedMergeProducts.map((p) => p.id),
+        primaryId: mergePrimaryId || undefined,
+        mergedName: mergeName.trim() || undefined,
+        mode: mergeMode,
+        variantLabels: mergeMode === 'variants' ? mergeVariantLabels : undefined,
+      });
+      setMergeModalOpen(false);
+      setSelectedMergeIds([]);
+      await Promise.all([onDataChange(), loadAdminData()]);
+      onNotify(
+        mergeMode === 'variants'
+          ? `«${res.mergedProduct.name}» با ${toPersianDigits(res.mergedProduct.variants?.length || 0)} تنوع قابل انتخاب ادغام شد.`
+          : `محصولات انتخابی با بالاترین قیمت در «${res.mergedProduct.name}» ادغام شدند.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ادغام محصولات ناموفق بود.');
+    } finally {
+      setMergeSaving(false);
+    }
+  };
+
+  const handleMultiImageUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingImage(true);
+    setFormError(null);
+    try {
+      const uploaded: string[] = [];
+      for (const file of Array.from(files).slice(0, 5)) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error('خواندن فایل ناموفق بود.'));
+          reader.readAsDataURL(file);
+        });
+        const res = await api.uploadImage(dataUrl);
+        uploaded.push(res.url);
+      }
+      setFormGallery((prev) => [...prev, ...uploaded]);
+      onNotify(`${toPersianDigits(uploaded.length)} تصویر با موفقیت آپلود شد.`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'خطا در آپلود تصویر.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormSaving(true);
+    setFormError(null);
+    try {
+      const parsedKeywords = formKeywords
+        .split(/[،,\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const payload: Partial<Product> = {
+        name: formName.trim(),
+        sku: formSku.trim(),
+        category: formCategory,
+        origin: formOrigin.trim(),
+        packCount: formPackCount.trim(),
+        price: Number(formPrice),
+        compareAtPrice: formComparePrice ? Number(formComparePrice) : 0,
+        stock: Number(formStock),
+        inStock: Number(formStock) > 0,
+        featured: formFeatured,
+        published: formPublished,
+        tags: formTags,
+        tag: formTags[0] || '',
+        keywords: parsedKeywords,
+        vesselTheme: formVessel,
+        imageUrl: formGallery[0] || '',
+        gallery: formGallery,
+        shortDescription: formShortDesc.trim(),
+        description: formDesc.trim(),
+        benefits: formBenefits.split('\n').map((s) => s.trim()).filter(Boolean),
+        ingredients: formIngredients.split(/[،,]/).map((s) => s.trim()).filter(Boolean),
+        usage: formUsage.trim(),
+        safetyNote: formSafety.trim(),
+        seoMeta: formSeoMeta.trim(),
+        variants: formVariants
+          .filter((v) => v.label.trim().length > 0 && Number.isFinite(Number(v.price)) && Number(v.price) >= 0)
+          .map((v) => ({
+            id: v.id,
+            label: v.label.trim(),
+            price: Math.round(Number(v.price)),
+            compareAtPrice:
+              v.compareAtPrice && Number(v.compareAtPrice) > Number(v.price)
+                ? Math.round(Number(v.compareAtPrice))
+                : undefined,
+          })),
+      };
+      if (editingProduct) {
+        await api.updateProduct(editingProduct.id, payload);
+        onNotify('محصول به‌روزرسانی شد.');
+      } else {
+        await api.createProduct(payload);
+        onNotify('محصول جدید اضافه شد.');
+      }
+      setProductModalOpen(false);
+      await Promise.all([onDataChange(), loadAdminData()]);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'ذخیره محصول ناموفق بود.');
+    } finally {
+      setFormSaving(false);
+    }
+  };
+
+  const handleRestoreBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      await api.restoreBackup(parsed);
+      await Promise.all([onDataChange(), loadAdminData()]);
+      onNotify('فایل پشتیبان با موفقیت بازیابی شد.');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'فایل بکاپ معتبر نیست.');
+    }
+  };
+
+  if (!authChecked) {
+    return (
+      <div className="max-w-7xl mx-auto px-6 py-24 flex justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-[#C62872]" />
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <div className="max-w-md mx-auto px-5 py-20">
+        <div className="p-8 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-6">
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-bold text-[#2A1320] dark:text-white">ورود به پنل مدیریت باربی باش</h1>
+            <p className="text-xs text-[#6C4F5E] leading-relaxed">
+              مدیریت محصولات، تخفیف سراسری، سفارش‌ها، کدهای تخفیف، آمار فروش و بکاپ بدون Firebase.
+            </p>
+          </div>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <input
+              required
+              type="password"
+              dir="ltr"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="رمز عبور مدیریت"
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left"
+            />
+            {loginError && <p className="text-xs text-[#9E2A4F]">{loginError}</p>}
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full py-2.5 rounded-lg bg-[#C62872] text-white text-sm font-semibold cursor-pointer"
+            >
+              {loginLoading ? 'در حال بررسی...' : 'ورود به پنل'}
+            </button>
+          </form>
+          <p className="text-xs text-[#8E6E7F] pt-3 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+            رمز اولیه: <span className="font-mono text-[#2A1320] dark:text-white">barbibash1404</span>
+          </p>
+          <button type="button" onClick={onExit} className="text-xs text-[#6C4F5E] cursor-pointer">
+            بازگشت به فروشگاه
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const totalRevenue = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
+  const pendingOrders = orders.filter((o) => o.status === 'pending').length;
+  const pendingReviews = reviews.filter((r) => !r.approved).length;
+  const activeAlerts = alerts.filter((a) => !a.notified).length;
+
+  return (
+    <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-10 space-y-7">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-5">
+        <div>
+          <h1 className="text-2xl font-bold text-[#2A1320] dark:text-white">مدیریت هوشمند باربی باش</h1>
+          <p className="text-xs text-[#6C4F5E] mt-1">تمامی داده‌ها مستقیم روی سرور ذخیره می‌شوند (بدون Firebase).</p>
+        </div>
+        <div className="flex items-center gap-2.5 no-print">
+          <button
+            type="button"
+            onClick={onExit}
+            className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-semibold cursor-pointer"
+          >
+            مشاهده سایت
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] text-xs text-[#9E2A4F] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>خروج</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
+          <p className="text-xs text-[#6C4F5E]">محصولات</p>
+          <p className="text-2xl font-bold tabular-nums mt-1">{toPersianDigits(products.length)}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
+          <p className="text-xs text-[#6C4F5E]">سفارش در انتظار</p>
+          <p className="text-2xl font-bold tabular-nums mt-1">{toPersianDigits(pendingOrders)}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
+          <p className="text-xs text-[#6C4F5E]">فروش ثبت‌شده</p>
+          <p className="text-lg font-bold text-[#C62872] dark:text-[#F48FB1] tabular-nums mt-1">{formatToman(totalRevenue)}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
+          <p className="text-xs text-[#6C4F5E]">نظرات / درخواست موجودی</p>
+          <p className="text-2xl font-bold tabular-nums mt-1">
+            {toPersianDigits(pendingReviews)} / {toPersianDigits(activeAlerts)}
+          </p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-4 no-print">
+        <div className="flex items-center gap-1 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto">
+          {[
+            { id: 'products', label: 'محصولات و قیمت‌ها' },
+            { id: 'orders', label: `سفارش‌ها (${toPersianDigits(orders.length)})` },
+            { id: 'engagement', label: 'تخفیف، نظرات و اعلان‌ها' },
+            { id: 'analytics', label: 'آمار و گزارش' },
+            { id: 'articles', label: 'مجله و سئو' },
+            { id: 'settings', label: 'تنظیمات و بکاپ' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id as typeof tab)}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
+                tab === item.id
+                  ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
+                  : 'text-[#6C4F5E] dark:text-[#C0B1B8]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'products' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void downloadAuthedFile('/api/admin/export/products.csv', 'barbibash-products.csv').catch(
+                  (err) => onNotify(err instanceof Error ? err.message : 'دانلود فایل ناموفق بود.')
+                )
+              }
+              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={openNewProductModal}
+              className="px-4 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>محصول جدید</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* TAB 1: PRODUCTS */}
+      {tab === 'products' && (
+        <div className="space-y-4">
+          {/* Quick Global & Bulk Pricing Toolbar */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[#6C4F5E]">تخفیف سراسری (٪):</span>
+              <input
+                type="number"
+                min={0}
+                max={80}
+                value={globalDiscountDraft}
+                onChange={(e) => setGlobalDiscountDraft(e.target.value)}
+                className="w-16 px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] tabular-nums text-center"
+              />
+              <button
+                type="button"
+                disabled={globalDiscountLoading}
+                onClick={async () => {
+                  const pct = Math.max(0, Math.min(80, Math.round(Number(globalDiscountDraft) || 0)));
+                  setGlobalDiscountLoading(true);
+                  try {
+                    const res = await api.applyGlobalDiscount(pct);
+                    setGlobalDiscountDraft(String(res.globalDiscount));
+                    await Promise.all([onDataChange(), loadAdminData()]);
+                    onNotify(
+                      pct > 0
+                        ? `تخفیف سراسری ${toPersianDigits(res.globalDiscount)}٪ اعمال و عنوان نوار اعلان به‌روزرسانی شد.`
+                        : 'تخفیف سراسری حذف شد و عنوان نوار اعلان به‌روزرسانی شد.'
+                    );
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در اعمال تخفیف سراسری.');
+                  } finally {
+                    setGlobalDiscountLoading(false);
+                  }
+                }}
+                className="px-3 py-1 rounded bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {globalDiscountLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                <span>اعمال</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[#6C4F5E] dark:text-[#D7BCCB]">تغییر گروهی قیمت:</span>
+              <select
+                value={bulkCat}
+                onChange={(e) => setBulkCat(e.target.value)}
+                aria-label="دسته هدف تغییر گروهی قیمت"
+                className="px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+              >
+                <option value="all">همه دسته‌ها</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.shortLabel}</option>
+                ))}
+              </select>
+              <select
+                value={bulkDirection}
+                onChange={(e) => setBulkDirection(e.target.value as 'increase' | 'decrease')}
+                aria-label="جهت تغییر قیمت"
+                className={`px-2 py-1 rounded border font-semibold ${
+                  bulkDirection === 'increase'
+                    ? 'border-[#C62872] text-[#C62872] bg-[#FCEEF4] dark:bg-[#2F1627] dark:text-[#FF85A8]'
+                    : 'border-[#7C3AED] text-[#6D28D9] bg-[#F5F0FF] dark:bg-[#251A36] dark:text-[#C4B5FD]'
+                }`}
+              >
+                <option value="increase">افزایش (+)</option>
+                <option value="decrease">کاهش (-)</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={bulkDirection === 'decrease' ? 60 : 100}
+                value={bulkPercent}
+                onChange={(e) => setBulkPercent(e.target.value)}
+                aria-label="درصد تغییر گروهی قیمت"
+                className="w-16 px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] tabular-nums text-center"
+              />
+              <span>٪</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const absPct = Math.abs(Number(bulkPercent) || 0);
+                  if (absPct <= 0) {
+                    onNotify('درصد تغییر قیمت باید بیشتر از صفر باشد.');
+                    return;
+                  }
+                  const signedDelta = bulkDirection === 'decrease' ? -Math.min(60, absPct) : Math.min(100, absPct);
+                  try {
+                    const res = await api.bulkAdjustPrice(bulkCat, signedDelta);
+                    await Promise.all([onDataChange(), loadAdminData()]);
+                    onNotify(
+                      `قیمت ${toPersianDigits(res.updatedCount)} محصول ${toPersianDigits(Math.abs(signedDelta))}٪ ${
+                        bulkDirection === 'decrease' ? 'کاهش' : 'افزایش'
+                      } یافت.`
+                    );
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در تغییر گروهی.');
+                  }
+                }}
+                className="px-3 py-1 rounded border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] hover:bg-[#C62872] hover:text-white font-semibold transition-colors cursor-pointer"
+              >
+                {bulkDirection === 'decrease' ? 'اعمال کاهش' : 'اعمال افزایش'}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={mergingDupes}
+                onClick={async () => {
+                  setMergingDupes(true);
+                  try {
+                    const res = await api.mergeDuplicates();
+                    await Promise.all([onDataChange(), loadAdminData()]);
+                    onNotify(
+                      res.mergedCount > 0
+                        ? `${toPersianDigits(res.mergedCount)} محصول تکراری با بالاترین قیمت ادغام شد.`
+                        : 'محصول تکراری یافت نشد؛ فهرست محصولات یکتاست.'
+                    );
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در ادغام محصولات تکراری.');
+                  } finally {
+                    setMergingDupes(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded border border-[#D6C6C2] dark:border-[#3B2C36] hover:border-[#C62872] text-[#2A1320] dark:text-[#FDF2F6] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                {mergingDupes ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GitMerge className="w-3.5 h-3.5 text-[#C62872]" />}
+                <span>ادغام تکراری‌ها</span>
+              </button>
+              <button
+                type="button"
+                disabled={bulkKwLoading}
+                onClick={async () => {
+                  setBulkKwLoading(true);
+                  try {
+                    const res = await api.generateBulkKeywords('all');
+                    await Promise.all([onDataChange(), loadAdminData()]);
+                    onNotify(
+                      res.updatedCount > 0
+                        ? `کلمات کلیدی سئو برای ${toPersianDigits(res.updatedCount)} محصول با موفقیت تولید شد.`
+                        : 'همه محصولات دارای کلمه کلیدی به‌روز هستند.'
+                    );
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در تولید هوشمند کلمات کلیدی.');
+                  } finally {
+                    setBulkKwLoading(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded bg-[#281020] hover:bg-[#C62872] text-[#F5ECEF] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-colors"
+              >
+                {bulkKwLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[#DFC0A8]" />}
+                <span>{bulkKwLoading ? 'در حال تولید...' : 'تولید کلیدواژه همه'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Admin Products Filter & Search Bar */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+              <div className="relative lg:col-span-2">
+                <Search className="w-3.5 h-3.5 text-[#8E6E7F] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="جستجوی نام، کد SKU، کشور یا کلیدواژه..."
+                  className="w-full pr-8 pl-7 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                />
+                {adminSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setAdminSearch('')}
+                    aria-label="پاک کردن جستجو"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8E6E7F] hover:text-[#C62872] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={adminFilterCat}
+                onChange={(e) => setAdminFilterCat(e.target.value as 'all' | CategoryId)}
+                aria-label="فیلتر دسته‌بندی"
+                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+              >
+                <option value="all">همه دسته‌ها</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.shortLabel}</option>
+                ))}
+              </select>
+
+              <select
+                value={adminFilterTag}
+                onChange={(e) => setAdminFilterTag(e.target.value)}
+                aria-label="فیلتر برچسب"
+                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+              >
+                <option value="all">همه برچسب‌ها</option>
+                <option value="__discounted__">دارای تخفیف ویژه</option>
+                {PRODUCT_TAGS.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+                <option value="__none__">بدون برچسب</option>
+              </select>
+
+              <select
+                value={adminFilterStock}
+                onChange={(e) => setAdminFilterStock(e.target.value as typeof adminFilterStock)}
+                aria-label="فیلتر موجودی"
+                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+              >
+                <option value="all">همه موجودی‌ها</option>
+                <option value="in">موجود</option>
+                <option value="low">کم‌موجود (۵ عدد یا کمتر)</option>
+                <option value="out">ناموجود</option>
+              </select>
+
+              <select
+                value={adminFilterPublished}
+                onChange={(e) => setAdminFilterPublished(e.target.value as typeof adminFilterPublished)}
+                aria-label="فیلتر وضعیت انتشار"
+                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+              >
+                <option value="all">همه وضعیت‌ها</option>
+                <option value="published">منتشرشده</option>
+                <option value="draft">پیش‌نویس</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F8E9F0] dark:border-[#341E2D]">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB]">
+                <span className="tabular-nums font-medium">
+                  نمایش {toPersianDigits(filteredAdminProducts.length)} از {toPersianDigits(products.length)} محصول
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span>مرتب‌سازی:</span>
+                  <select
+                    value={adminSort}
+                    onChange={(e) => setAdminSort(e.target.value as typeof adminSort)}
+                    className="px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+                  >
+                    <option value="default">پیش‌فرض</option>
+                    <option value="price-asc">ارزان‌ترین</option>
+                    <option value="price-desc">گران‌ترین</option>
+                    <option value="discount-desc">بیشترین تخفیف</option>
+                    <option value="stock-asc">کمترین موجودی</option>
+                  </select>
+                </div>
+              </div>
+              {hasActiveAdminFilters && (
+                <button
+                  type="button"
+                  onClick={resetAdminFilters}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C62872] hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>پاک کردن فیلترها</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Inline Manual Merge Action Bar (shown when 1+ rows checked) */}
+          {selectedMergeIds.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#FCEEF4] dark:bg-[#2E1626] border border-[#E6A8BD] dark:border-[#6F2F56] flex flex-wrap items-center justify-between gap-3 text-xs animate-fade-in">
+              <div className="flex flex-wrap items-center gap-2 text-[#2A1320] dark:text-[#FDF2F6]">
+                <GitMerge className="w-4 h-4 text-[#C62872]" />
+                <span className="font-bold tabular-nums">
+                  {toPersianDigits(selectedMergeIds.length)} محصول انتخاب شده
+                </span>
+                <span className="text-[#6C4F5E] dark:text-[#D7BCCB]">
+                  {selectedMergeIds.length < 2
+                    ? '(حداقل ۱ محصول دیگر را برای ادغام انتخاب کنید)'
+                    : '— آماده ادغام به‌صورت تنوع‌های یک محصول (مثل ۳۰ و ۶۰ عددی)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMergeIds([])}
+                  className="px-3 py-1.5 rounded-lg border border-[#E4C2D1] dark:border-[#532B44] bg-white dark:bg-[#1E111A] text-[#6C4F5E] dark:text-[#D7BCCB] font-medium cursor-pointer"
+                >
+                  لغو انتخاب
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedMergeIds.length < 2}
+                  onClick={openMergeModal}
+                  className="px-4 py-1.5 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <GitMerge className="w-3.5 h-3.5" />
+                  <span>ادغام محصولات انتخابی</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-x-auto">
+            <table className="w-full text-right border-collapse min-w-[1080px]">
+              <thead>
+                <tr className="border-b border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#261621] text-xs font-semibold text-[#6C4F5E] dark:text-[#D7BCCB]">
+                  <th className="py-3 px-3 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="انتخاب همه محصولات فیلترشده"
+                      checked={
+                        filteredAdminProducts.length > 0 &&
+                        filteredAdminProducts.every((p) => selectedMergeIds.includes(p.id))
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedMergeIds(filteredAdminProducts.map((p) => p.id));
+                        } else {
+                          setSelectedMergeIds([]);
+                        }
+                      }}
+                      className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                    />
+                  </th>
+                  <th className="py-3 px-4">محصول</th>
+                  <th className="py-3 px-4">برچسب‌ها (تیک بزنید)</th>
+                  <th className="py-3 px-4">قیمت / تخفیف ویژه</th>
+                  <th className="py-3 px-4">موجودی</th>
+                  <th className="py-3 px-4">نمایش</th>
+                  <th className="py-3 px-4 text-left">عملیات</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs">
+                {filteredAdminProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-[#6C4F5E] dark:text-[#D7BCCB] space-y-2">
+                      <p className="font-medium">محصولی با فیلترهای انتخابی پیدا نشد.</p>
+                      <button
+                        type="button"
+                        onClick={resetAdminFilters}
+                        className="text-xs font-semibold text-[#C62872] hover:underline cursor-pointer"
+                      >
+                        نمایش همه محصولات
+                      </button>
+                    </td>
+                  </tr>
+                ) : filteredAdminProducts.map((prod) => {
+                  const isInline = editingPriceId === prod.id;
+                  const currentTags = getProductTags(prod);
+                  const isUpdatingTag = updatingTagsId === prod.id;
+                  const prodDiscount = calcDiscountPercent(prod.price, prod.compareAtPrice);
+                  const isSelectedMerge = selectedMergeIds.includes(prod.id);
+                  return (
+                    <tr
+                      key={prod.id}
+                      className={`transition-colors ${
+                        isSelectedMerge
+                          ? 'bg-[#FCEEF4]/70 dark:bg-[#2F1627]'
+                          : 'hover:bg-[#FFF9FB] dark:hover:bg-[#24141F]'
+                      }`}
+                    >
+                      <td className="py-3 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`انتخاب ${prod.name} برای ادغام`}
+                          checked={isSelectedMerge}
+                          onChange={() =>
+                            setSelectedMergeIds((prev) =>
+                              prev.includes(prod.id)
+                                ? prev.filter((id) => id !== prod.id)
+                                : [...prev, prod.id]
+                            )
+                          }
+                          className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-10 rounded-lg overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white">
+                            <StudioVessel theme={prod.vesselTheme} imageUrl={prod.imageUrl} alt={prod.name} sku={prod.sku} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-[#2A1320] dark:text-white">
+                              {prod.name}
+                              {Array.isArray(prod.variants) && prod.variants.length > 0 && (
+                                <span className="mr-2 text-[11px] font-semibold text-[#C62872] dark:text-[#F48FB1]">
+                                  ({toPersianDigits(prod.variants.length)} تنوع)
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-[#8E6E7F]">
+                              {prod.sku} {prod.origin ? `· ${prod.origin}` : ''} {prod.gallery ? `· ${toPersianDigits(prod.gallery.length)} تصویر` : ''}
+                              {Array.isArray(prod.keywords) && prod.keywords.length > 0
+                                ? ` · ${toPersianDigits(prod.keywords.length)} کلیدواژه`
+                                : ''}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className={`grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5 min-w-[230px] ${isUpdatingTag ? 'opacity-60 pointer-events-none' : ''}`}>
+                          {PRODUCT_TAGS.map((tagName) => {
+                            const checked = currentTags.includes(tagName);
+                            return (
+                              <label
+                                key={tagName}
+                                className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer select-none whitespace-nowrap"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={async () => {
+                                    const nextTags = checked
+                                      ? currentTags.filter((t) => t !== tagName)
+                                      : [...currentTags, tagName];
+                                    setUpdatingTagsId(prod.id);
+                                    try {
+                                      await api.updateProduct(prod.id, {
+                                        tags: nextTags,
+                                        tag: nextTags[0] || '',
+                                      });
+                                      await onDataChange();
+                                      onNotify(
+                                        checked
+                                          ? `برچسب «${tagName}» از ${prod.name} برداشته شد.`
+                                          : `برچسب «${tagName}» روی ${prod.name} فعال شد.`
+                                      );
+                                    } catch (err) {
+                                      onNotify(err instanceof Error ? err.message : 'به‌روزرسانی برچسب ناموفق بود.');
+                                    } finally {
+                                      setUpdatingTagsId(null);
+                                    }
+                                  }}
+                                  className="w-3.5 h-3.5 accent-[#C62872] rounded cursor-pointer"
+                                />
+                                <span className={checked ? 'font-semibold text-[#C62872] dark:text-[#F48FB1]' : 'text-[#6C4F5E] dark:text-[#D7BCCB]'}>
+                                  {tagName}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        {isInline ? (
+                          <div className="space-y-1.5 min-w-[130px]">
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                value={priceDraft}
+                                onChange={(e) => {
+                                  setPriceDraft(e.target.value);
+                                  const base = Number(compareDraft) || 0;
+                                  const next = Number(e.target.value) || 0;
+                                  if (base > next && next > 0) {
+                                    setDiscountDraft(String(Math.round(((base - next) / base) * 100)));
+                                  } else {
+                                    setDiscountDraft('');
+                                  }
+                                }}
+                                aria-label="قیمت فروش"
+                                placeholder="قیمت"
+                                className="w-24 px-2 py-1 rounded border border-[#C62872] tabular-nums bg-white dark:bg-[#281823]"
+                              />
+                              <span className="text-[10px] text-[#8E6E7F]">ت</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={90}
+                                value={discountDraft}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setDiscountDraft(raw);
+                                  const pct = Math.max(0, Math.min(90, Number(raw) || 0));
+                                  const base = Number(compareDraft) > 0 ? Number(compareDraft) : Number(priceDraft) || 0;
+                                  if (pct === 0) {
+                                    if (base > 0) setPriceDraft(String(Math.round(base)));
+                                    setCompareDraft('');
+                                  } else if (base > 0) {
+                                    setCompareDraft(String(Math.round(base)));
+                                    setPriceDraft(String(Math.round(base * (1 - pct / 100))));
+                                  }
+                                }}
+                                aria-label="درصد تخفیف ویژه"
+                                placeholder="تخفیف ٪"
+                                className="w-16 px-2 py-1 rounded border border-[#E4C2D1] dark:border-[#4B2C42] tabular-nums bg-white dark:bg-[#281823]"
+                              />
+                              <span className="text-[10px] text-[#C62872] font-semibold">٪ تخفیف</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingPriceId(prod.id);
+                              setPriceDraft(String(prod.price));
+                              setCompareDraft(prod.compareAtPrice && prod.compareAtPrice > prod.price ? String(prod.compareAtPrice) : '');
+                              setDiscountDraft(prodDiscount !== null ? String(prodDiscount) : '');
+                              setStockDraft(String(prod.stock));
+                            }}
+                            className="text-right space-y-0.5 hover:text-[#C62872] cursor-pointer"
+                            title="برای ویرایش سریع قیمت و درصد تخفیف ویژه کلیک کنید"
+                          >
+                            <p className="font-semibold tabular-nums">{formatToman(prod.price)}</p>
+                            {prodDiscount !== null ? (
+                              <p className="text-[10px] font-semibold text-[#D91B5C] dark:text-[#FF85A8] tabular-nums">
+                                {toPersianDigits(prodDiscount)}٪ تخفیف ویژه
+                                <span className="text-[#8E6E7F] line-through mr-1 font-normal">
+                                  {formatToman(prod.compareAtPrice || 0)}
+                                </span>
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-[#8E6E7F]">+ ثبت تخفیف ویژه</p>
+                            )}
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {isInline ? (
+                          <input
+                            type="number"
+                            value={stockDraft}
+                            onChange={(e) => setStockDraft(e.target.value)}
+                            className="w-16 px-2 py-1 rounded border border-[#C62872] tabular-nums bg-white dark:bg-[#281823]"
+                          />
+                        ) : (
+                          <span className={`tabular-nums ${prod.stock <= 5 ? 'text-[#D91B5C] font-semibold' : ''}`}>
+                            {toPersianDigits(prod.stock)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.updateProduct(prod.id, { published: prod.published === false });
+                              await onDataChange();
+                              onNotify('وضعیت انتشار تغییر کرد.');
+                            } catch (err) {
+                              onNotify(err instanceof Error ? err.message : 'تغییر وضعیت انتشار ناموفق بود.');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 text-xs cursor-pointer"
+                        >
+                          {prod.published === false ? (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5 text-[#8E6E7F]" />
+                              <span className="text-[#8E6E7F]">پیش‌نویس</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5 text-[#C62872]" />
+                              <span className="text-[#C62872]">منتشرشده</span>
+                            </>
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-left">
+                        <div className="inline-flex items-center gap-1.5">
+                          {isInline ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextPrice = Math.max(0, Math.round(Number(priceDraft) || 0));
+                                  const nextCompare = Math.round(Number(compareDraft) || 0);
+                                  const nextTags =
+                                    nextCompare > nextPrice
+                                      ? Array.from(new Set([...currentTags, 'تخفیف ویژه']))
+                                      : currentTags.filter((t) => t !== 'تخفیف ویژه');
+                                  try {
+                                    await api.updateProduct(prod.id, {
+                                      price: nextPrice,
+                                      compareAtPrice: nextCompare > nextPrice ? nextCompare : 0,
+                                      stock: Number(stockDraft),
+                                      tags: nextTags,
+                                      tag: nextTags[0] || '',
+                                    });
+                                    setEditingPriceId(null);
+                                    await Promise.all([onDataChange(), loadAdminData()]);
+                                    onNotify('قیمت، تخفیف ویژه و موجودی ذخیره شد.');
+                                  } catch (err) {
+                                    onNotify(err instanceof Error ? err.message : 'ذخیره قیمت و موجودی ناموفق بود.');
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded bg-[#C62872] text-white cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button type="button" onClick={() => setEditingPriceId(null)} className="px-2 py-1 border rounded cursor-pointer">
+                                لغو
+                              </button>
+                            </>
+                          ) : confirmDeleteId === prod.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await api.deleteProduct(prod.id);
+                                    setConfirmDeleteId(null);
+                                    await onDataChange();
+                                    onNotify('حذف شد.');
+                                  } catch (err) {
+                                    onNotify(err instanceof Error ? err.message : 'حذف محصول ناموفق بود.');
+                                  }
+                                }}
+                                className="px-2 py-1 rounded bg-[#9E2A4F] text-white cursor-pointer"
+                              >
+                                حذف
+                              </button>
+                              <button type="button" onClick={() => setConfirmDeleteId(null)} className="px-2 py-1 border rounded cursor-pointer">
+                                انصراف
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                title="کپی سریع محصول"
+                                onClick={async () => {
+                                  try {
+                                    await api.duplicateProduct(prod.id);
+                                    await onDataChange();
+                                    onNotify('نسخه کپی به‌صورت پیش‌نویس ایجاد شد.');
+                                  } catch (err) {
+                                    onNotify(err instanceof Error ? err.message : 'کپی محصول ناموفق بود.');
+                                  }
+                                }}
+                                className="p-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditProductModal(prod)}
+                                className="p-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(prod.id)}
+                                className="p-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] text-[#9E2A4F] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ORDERS */}
+      {tab === 'orders' && (
+        <div className="space-y-3">
+          <div className="flex justify-end gap-2 no-print">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>چاپ فاکتورها</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void downloadAuthedFile('/api/admin/export/orders.csv', 'barbibash-orders.csv')
+              }
+              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>خروجی CSV</span>
+            </button>
+          </div>
+          <div className="bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-x-auto">
+            <table className="w-full text-right border-collapse min-w-[900px] text-xs">
+              <thead>
+                <tr className="border-b border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#21191E] text-[#6C4F5E]">
+                  <th className="py-3 px-4">کد / تاریخ</th>
+                  <th className="py-3 px-4">مشتری و منبع</th>
+                  <th className="py-3 px-4">اقلام و مبلغ</th>
+                  <th className="py-3 px-4">کد پستی مرسوله / یادداشت</th>
+                  <th className="py-3 px-4">وضعیت</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+                {orders.map((ord) => (
+                  <tr key={ord.id} className="align-top">
+                    <td className="py-3.5 px-4 font-mono">
+                      <p className="font-bold">{ord.trackingCode}</p>
+                      <p className="font-sans text-[#8E6E7F] mt-1">{formatDateFa(ord.createdAt)}</p>
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1 max-w-[230px]">
+                      <p className="font-bold text-sm">{ord.customerName}</p>
+                      <p dir="ltr" className="font-mono text-right">{ord.phone}</p>
+                      <p className="text-[#6C4F5E]">{ord.city}، {ord.address}</p>
+                      {ord.referralSource && <p className="text-[11px] text-[#C62872]">منبع: {ord.referralSource}</p>}
+                      <a
+                        href={`https://wa.me/${ord.phone.replace(/^0/, '98')}?text=${encodeURIComponent(
+                          `سلام ${ord.customerName} عزیز، امیدواریم از سفارش ${ord.trackingCode} باربی باش راضی بوده باشید.`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="no-print inline-block text-[11px] text-[#C62872] hover:underline"
+                      >
+                        پیام پیگیری واتساپ
+                      </a>
+                    </td>
+                    <td className="py-3.5 px-4 space-y-1">
+                      {ord.items.map((it, i) => (
+                        <p key={i}>{it.name} × {toPersianDigits(it.quantity)}</p>
+                      ))}
+                      <p className="font-bold pt-1 tabular-nums">{formatToman(ord.total)}</p>
+                      {ord.couponCode && <p className="text-[11px] text-[#C62872]">کد: {ord.couponCode}</p>}
+                    </td>
+                    <td className="py-3.5 px-4 space-y-2 w-56">
+                      <input
+                        dir="ltr"
+                        defaultValue={ord.postalTrackingNumber || ''}
+                        placeholder="کد رهگیری پستی"
+                        onBlur={async (e) => {
+                          try {
+                            const updated = await api.updateOrder(ord.id, { postalTrackingNumber: e.target.value });
+                            setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
+                            onNotify('کد رهگیری پستی ذخیره شد.');
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'ذخیره کد رهگیری ناموفق بود.');
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] font-mono text-left"
+                      />
+                      <input
+                        defaultValue={ord.internalNote || ''}
+                        placeholder="یادداشت داخلی مشاور..."
+                        onBlur={async (e) => {
+                          try {
+                            await api.updateOrder(ord.id, { internalNote: e.target.value });
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'ذخیره یادداشت داخلی ناموفق بود.');
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                      />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <select
+                        value={ord.status}
+                        onChange={async (e) => {
+                          try {
+                            const updated = await api.updateOrder(ord.id, { status: e.target.value as OrderStatus });
+                            setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
+                            onNotify('وضعیت سفارش ذخیره شد.');
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'تغییر وضعیت سفارش ناموفق بود.');
+                          }
+                        }}
+                        className="px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                      >
+                        {ORDER_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: COUPONS, REVIEWS, RESTOCK ALERTS */}
+      {tab === 'engagement' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Coupons */}
+          <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+            <h2 className="text-sm font-bold">کدهای تخفیف</h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await api.createCoupon({
+                    code: cpnCode,
+                    percent: Number(cpnPercent),
+                    maxUses: Number(cpnMaxUses),
+                  });
+                  setCpnCode('');
+                  await loadAdminData();
+                  onNotify('کد تخفیف ایجاد شد.');
+                } catch (err) {
+                  onNotify(err instanceof Error ? err.message : 'خطا.');
+                }
+              }}
+              className="space-y-2"
+            >
+              <input
+                required
+                dir="ltr"
+                value={cpnCode}
+                onChange={(e) => setCpnCode(e.target.value)}
+                placeholder="SPRING10"
+                className="w-full px-3 py-1.5 text-xs font-mono uppercase rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  value={cpnPercent}
+                  onChange={(e) => setCpnPercent(e.target.value)}
+                  placeholder="درصد"
+                  className="px-3 py-1.5 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                />
+                <input
+                  type="number"
+                  value={cpnMaxUses}
+                  onChange={(e) => setCpnMaxUses(e.target.value)}
+                  placeholder="سقف استفاده"
+                  className="px-3 py-1.5 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                />
+              </div>
+              <button type="submit" className="w-full py-1.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer">
+                افزودن کد تخفیف
+              </button>
+            </form>
+            <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs">
+              {coupons.map((c) => (
+                <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-mono font-bold">{c.code} · {toPersianDigits(c.percent)}٪</p>
+                    <p className="text-[#8E6E7F]">مصرف: {toPersianDigits(c.usedCount)} از {toPersianDigits(c.maxUses)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.toggleCoupon(c.id, !c.active);
+                          await loadAdminData();
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'تغییر وضعیت کد تخفیف ناموفق بود.');
+                        }
+                      }}
+                      className={`cursor-pointer ${c.active ? 'text-[#C62872]' : 'text-[#8E6E7F]'}`}
+                    >
+                      {c.active ? 'فعال' : 'غیرفعال'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.deleteCoupon(c.id);
+                          await loadAdminData();
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'حذف کد تخفیف ناموفق بود.');
+                        }
+                      }}
+                      className="text-[#9E2A4F] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Reviews moderation */}
+          <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+            <h2 className="text-sm font-bold">مدیریت نظرات مشتریان</h2>
+            <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs max-h-96 overflow-y-auto">
+              {reviews.map((r) => (
+                <div key={r.id} className="py-3 space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="font-bold">{r.authorName} ({toPersianDigits(r.rating)}/۵)</span>
+                    <span className={r.approved ? 'text-[#C62872]' : 'text-[#8A611C]'}>
+                      {r.approved ? 'تاییدشده' : 'در انتظار'}
+                    </span>
+                  </div>
+                  <p className="text-[#6C4F5E] leading-relaxed">{r.comment}</p>
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.approveReview(r.id, !r.approved);
+                          await Promise.all([onDataChange(), loadAdminData()]);
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'تغییر وضعیت نظر ناموفق بود.');
+                        }
+                      }}
+                      className="text-[#C62872] font-semibold cursor-pointer"
+                    >
+                      {r.approved ? 'مخفی کردن' : 'تایید و انتشار'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.deleteReview(r.id);
+                          await Promise.all([onDataChange(), loadAdminData()]);
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'حذف نظر ناموفق بود.');
+                        }
+                      }}
+                      className="text-[#9E2A4F] cursor-pointer"
+                    >
+                      حذف
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Restock Alerts */}
+          <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+            <h2 className="text-sm font-bold">درخواست‌های اطلاع موجودی</h2>
+            {alerts.length === 0 ? (
+              <p className="text-xs text-[#8E6E7F]">فعلاً درخواستی ثبت نشده است.</p>
+            ) : (
+              <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs">
+                {alerts.map((a) => (
+                  <div key={a.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{a.productName}</p>
+                      <p dir="ltr" className="font-mono text-[#6C4F5E] text-right">{a.phone}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.markAlertNotified(a.id, !a.notified);
+                          await loadAdminData();
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'به‌روزرسانی وضعیت اعلان ناموفق بود.');
+                        }
+                      }}
+                      className={`text-[11px] font-semibold cursor-pointer ${a.notified ? 'text-[#8E6E7F]' : 'text-[#C62872]'}`}
+                    >
+                      {a.notified ? 'اطلاع داده شد' : 'علامت اطلاع'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: ANALYTICS & PRICE LOGS */}
+      {tab === 'analytics' && analytics && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+            <h2 className="text-sm font-bold">پربازدیدترین محصولات و کلیک واتساپ</h2>
+            <div className="space-y-3 text-xs">
+              {products.map((p) => {
+                const views = analytics.productViews[p.id] || 0;
+                const wa = analytics.whatsappClicks[p.id] || 0;
+                const cartAdds = analytics.addToCartCount[p.id] || 0;
+                const maxViews = Math.max(1, ...Object.values(analytics.productViews));
+                return (
+                  <div key={p.id} className="space-y-1">
+                    <div className="flex justify-between">
+                      <span className="font-medium">{p.name}</span>
+                      <span className="text-[#6C4F5E] tabular-nums">
+                        بازدید {toPersianDigits(views)} · سبد {toPersianDigits(cartAdds)} · واتساپ {toPersianDigits(wa)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden">
+                      <div className="h-full bg-[#C62872]" style={{ width: `${(views / maxViews) * 100}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+              <h2 className="text-sm font-bold">کلیدواژه‌های جستجوشده در سایت</h2>
+              <div className="flex flex-wrap gap-3 text-xs text-[#473B41] dark:text-[#E0D5DA]">
+                {Object.entries(analytics.searchQueries).map(([q, count]) => (
+                  <span key={q}>
+                    {q} ({toPersianDigits(count)})
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+              <h2 className="text-sm font-bold">تاریخچه تغییرات قیمت (Audit Log)</h2>
+              {priceLogs.length === 0 ? (
+                <p className="text-xs text-[#8E6E7F]">هنوز تغییر قیمتی ثبت نشده است.</p>
+              ) : (
+                <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs max-h-64 overflow-y-auto">
+                  {priceLogs.map((log) => (
+                    <div key={log.id} className="py-2 flex justify-between gap-3">
+                      <span>{log.productName} · {log.reason}</span>
+                      <span className="tabular-nums shrink-0 text-[#6C4F5E]">
+                        {formatToman(log.oldPrice)} ← {formatToman(log.newPrice)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: ARTICLES & SEO */}
+      {tab === 'articles' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setArtSaving(true);
+              try {
+                await api.createArticle({
+                  title: artTitle,
+                  category: artCategory,
+                  readTime: artReadTime,
+                  excerpt: artExcerpt,
+                  content: artContent.split(/\n+/).map((s) => s.trim()).filter(Boolean),
+                  seoMeta: artSeo,
+                });
+                setArtTitle('');
+                setArtExcerpt('');
+                setArtContent('');
+                await onDataChange();
+                onNotify('مقاله منتشر شد.');
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'انتشار مقاله ناموفق بود.');
+              } finally {
+                setArtSaving(false);
+              }
+            }}
+            className="lg:col-span-6 p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold">انتشار مقاله سئو</h2>
+              <div className="flex gap-3 text-xs text-[#C62872]">
+                <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="hover:underline">sitemap.xml</a>
+                <a href="/robots.txt" target="_blank" rel="noreferrer" className="hover:underline">robots.txt</a>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={artTopic}
+                onChange={(e) => setArtTopic(e.target.value)}
+                placeholder="موضوع مقاله برای نگارش هوشمند..."
+                className="flex-1 px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+              />
+              <button
+                type="button"
+                disabled={artAiLoading}
+                onClick={async () => {
+                  if (artTopic.trim().length < 3) {
+                    onNotify('ابتدا موضوع مقاله را وارد کنید (حداقل ۳ حرف).');
+                    return;
+                  }
+                  setArtAiLoading(true);
+                  try {
+                    const draft = await api.generateArticleDraft(artTopic.trim());
+                    setArtTitle(draft.title);
+                    setArtCategory(draft.category);
+                    setArtReadTime(draft.readTime);
+                    setArtExcerpt(draft.excerpt);
+                    setArtContent(draft.content.join('\n\n'));
+                    setArtSeo(draft.seoMeta);
+                    onNotify('پیش‌نویس مقاله هوشمند آماده شد.');
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'خطا در تولید مقاله هوشمند.');
+                  } finally {
+                    setArtAiLoading(false);
+                  }
+                }}
+                className="px-3 py-2 rounded bg-[#C62872] disabled:opacity-60 text-white text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                {artAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                <span>{artAiLoading ? 'در حال تولید...' : 'تولید هوشمند'}</span>
+              </button>
+            </div>
+            <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="عنوان" className="w-full px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <textarea required rows={2} value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="چکیده" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <textarea required rows={5} value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="متن مقاله" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <button type="submit" disabled={artSaving} className="w-full py-2.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer">
+              انتشار مقاله
+            </button>
+          </form>
+
+          <div className="lg:col-span-6 space-y-2.5">
+            {articles.map((art) => (
+              <div key={art.id} className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs text-[#8E6E7F]">{art.category}</p>
+                  <p className="text-sm font-bold">{art.title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await api.deleteArticle(art.id);
+                      await onDataChange();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'حذف مقاله ناموفق بود.');
+                    }
+                  }}
+                  className="p-2 text-[#9E2A4F] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: SETTINGS, BACKUP & HEALTH */}
+      {tab === 'settings' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSettingsSaving(true);
+              try {
+                const updated = await api.updateSettings({
+                  ...setDraft,
+                  telegramBotToken: botTokenDraft || undefined,
+                  telegramChatId: chatIdDraft || undefined,
+                });
+                setSetDraft(updated);
+                setBotTokenDraft('');
+                await Promise.all([onDataChange(), loadAdminData()]);
+                onNotify('تنظیمات سایت و نوار اعلان ذخیره شد.');
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'خطا در ذخیره تنظیمات.');
+              } finally {
+                setSettingsSaving(false);
+              }
+            }}
+            className="lg:col-span-7 p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4 text-xs"
+          >
+            <h2 className="text-sm font-bold">تنظیمات سایت، تخفیف سراسری، سئو و اعلان تلگرام</h2>
+
+            <div className="p-4 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 font-semibold text-[#2A1320] dark:text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(setDraft.announcementEnabled)}
+                    onChange={(e) => setSetDraft({ ...setDraft, announcementEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-[#C62872]"
+                  />
+                  <span>نمایش نوار اعلان تخفیف در بالای سایت</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pct = Math.max(0, Math.min(80, Math.round(Number(setDraft.globalDiscount) || 0)));
+                    const threshold = Math.max(0, Math.round(Number(setDraft.freeShippingThreshold) || 0));
+                    const parts: string[] = [];
+                    if (pct > 0) parts.push(`تخفیف سراسری ${toPersianDigits(pct)}٪ روی تمامی محصولات`);
+                    if (threshold > 0) {
+                      parts.push(`ارسال رایگان سفارش‌های بالای ${formatToman(threshold)}`);
+                    } else {
+                      parts.push('ارسال رایگان به سراسر کشور');
+                    }
+                    setSetDraft({ ...setDraft, announcementText: parts.join(' · ') });
+                    onNotify('عنوان نوار اعلان از روی تخفیف سراسری و سقف ارسال رایگان تنظیم شد.');
+                  }}
+                  className="text-[11px] font-semibold text-[#C62872] dark:text-[#F48FB1] hover:underline cursor-pointer"
+                >
+                  همگام‌سازی خودکار عنوان با تخفیف
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] text-[#6C4F5E] block">عنوان نوار اعلان (متصل به تخفیف سراسری)</label>
+                <input
+                  value={setDraft.announcementText}
+                  onChange={(e) => setSetDraft({ ...setDraft, announcementText: e.target.value })}
+                  placeholder="متن نوار اعلان"
+                  className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] text-[#6C4F5E] block">درصد تخفیف سراسری (٪)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={80}
+                    value={setDraft.globalDiscount ?? 0}
+                    onChange={(e) => setSetDraft({ ...setDraft, globalDiscount: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-[#6C4F5E] block">سقف ارسال رایگان (تومان)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={setDraft.freeShippingThreshold}
+                    onChange={(e) => setSetDraft({ ...setDraft, freeShippingThreshold: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-[#6C4F5E] block">هزینه ارسال عادی (تومان)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={setDraft.shippingFee}
+                    onChange={(e) => setSetDraft({ ...setDraft, shippingFee: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] tabular-nums"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-[#8E6E7F]">
+                با تغییر درصد تخفیف سراسری و ذخیره، قیمت تمامی محصولات و عنوان نوار اعلان به‌صورت خودکار به‌روزرسانی می‌شوند.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#6C4F5E] block">تیتر اصلی بنر فروشگاه</label>
+              <input value={setDraft.heroTitle} onChange={(e) => setSetDraft({ ...setDraft, heroTitle: e.target.value })} placeholder="تیتر اصلی" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <input dir="ltr" value={setDraft.gscVerification || ''} onChange={(e) => setSetDraft({ ...setDraft, gscVerification: e.target.value })} placeholder="Google Search Console Code" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+              <input dir="ltr" value={setDraft.gaMeasurementId || ''} onChange={(e) => setSetDraft({ ...setDraft, gaMeasurementId: e.target.value })} placeholder="GA4 Measurement ID" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+              <input dir="ltr" type="password" value={botTokenDraft} onChange={(e) => setBotTokenDraft(e.target.value)} placeholder="Telegram Bot Token (اختیاری)" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+              <input dir="ltr" value={chatIdDraft} onChange={(e) => setChatIdDraft(e.target.value)} placeholder="Telegram Admin Chat ID" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+            </div>
+            <button type="submit" disabled={settingsSaving} className="px-5 py-2.5 rounded bg-[#C62872] disabled:opacity-60 text-white font-semibold cursor-pointer">
+              {settingsSaving ? 'در حال ذخیره...' : 'ذخیره تنظیمات'}
+            </button>
+          </form>
+
+          <div className="lg:col-span-5 space-y-5 text-xs">
+            {/* Backup & Restore */}
+            <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+              <h2 className="text-sm font-bold">پشتیبان‌گیری و سلامت سیستم</h2>
+              {health && (
+                <div className="grid grid-cols-2 gap-2 text-[#6C4F5E] tabular-nums">
+                  <span>حجم دیتابیس: {toPersianDigits(Math.round(health.storeSizeBytes / 1024))} KB</span>
+                  <span>تصاویر آپلودی: {toPersianDigits(health.uploadsCount)}</span>
+                  <span>مقالات: {toPersianDigits(health.articlesCount)}</span>
+                  <span>سفارش‌ها: {toPersianDigits(health.ordersCount)}</span>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadAuthedFile('/api/admin/backup', 'barbibash-backup.json').catch(
+                      (err) => onNotify(err instanceof Error ? err.message : 'دانلود بکاپ ناموفق بود.')
+                    )
+                  }
+                  className="px-4 py-2 rounded-lg bg-[#C62872] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>دانلود بکاپ کامل JSON</span>
+                </button>
+                <label className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>بازیابی بکاپ</span>
+                  <input type="file" accept="application/json" className="hidden" onChange={handleRestoreBackup} />
+                </label>
+              </div>
+            </div>
+
+            {/* Password change */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPwdMsg(null);
+                try {
+                  await api.changeAdminPassword(currentPwd, newPwd);
+                  setCurrentPwd('');
+                  setNewPwd('');
+                  setPwdMsg('رمز عبور تغییر یافت.');
+                } catch (err) {
+                  setPwdMsg(err instanceof Error ? err.message : 'خطا.');
+                }
+              }}
+              className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-2.5"
+            >
+              <h2 className="text-sm font-bold">تغییر رمز عبور مدیریت</h2>
+              <input required type="password" dir="ltr" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} placeholder="رمز فعلی" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+              <input required type="password" dir="ltr" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} placeholder="رمز جدید" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+              {pwdMsg && <p className="text-[#C62872]">{pwdMsg}</p>}
+              <button type="submit" className="w-full py-2 rounded border border-[#2A1320] dark:border-[#D6C6C2] font-semibold cursor-pointer">
+                به‌روزرسانی رمز
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* PRODUCT ADD / EDIT MODAL */}
+      {productModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-6 animate-fade-in"
+          onClick={() => setProductModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveProduct}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] shadow-2xl p-6 sm:p-8 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-[#F1DBE4] pb-3">
+              <h2 className="text-base font-bold">{editingProduct ? 'ویرایش محصول' : 'افزودن محصول جدید'}</h2>
+              <button type="button" onClick={() => setProductModalOpen(false)} className="cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input required value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="نام محصول *" className="sm:col-span-2 px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <select value={formCategory} onChange={(e) => setFormCategory(e.target.value as CategoryId)} className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]">
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.shortLabel}</option>)}
+              </select>
+            </div>
+
+            {/* Dedicated Pricing & Special Discount Block */}
+            <div className="p-4 rounded-xl bg-[#FFF7FA] dark:bg-[#261621] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#2A1320] dark:text-white">
+                  قیمت‌گذاری و میزان تخفیف ویژه این محصول
+                </p>
+                {Number(formComparePrice) > Number(formPrice) && Number(formPrice) > 0 && (
+                  <span className="text-[11px] font-semibold text-[#C62872] dark:text-[#FF85A8] tabular-nums">
+                    مبلغ تخفیف: {formatToman(Number(formComparePrice) - Number(formPrice))}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="space-y-1">
+                  <span className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] block">قیمت اصلی (قبل از تخفیف)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formComparePrice}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormComparePrice(val);
+                      const base = Number(val) || 0;
+                      const pct = Number(formDiscountPercent) || 0;
+                      if (base > 0 && pct > 0 && pct <= 90) {
+                        setFormPrice(String(Math.round(base * (1 - pct / 100))));
+                      } else if (base > 0 && Number(formPrice) > 0 && base > Number(formPrice)) {
+                        setFormDiscountPercent(String(Math.round(((base - Number(formPrice)) / base) * 100)));
+                      } else {
+                        setFormDiscountPercent('');
+                      }
+                    }}
+                    placeholder="مثلاً: 2000000"
+                    className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] tabular-nums"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-[11px] font-semibold text-[#C62872] dark:text-[#FF85A8] block">درصد تخفیف ویژه (٪)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={90}
+                    value={formDiscountPercent}
+                    onChange={(e) => handleModalDiscountPercentChange(e.target.value)}
+                    placeholder="مثلاً: 15"
+                    className="w-full px-3 py-2 rounded-lg border-2 border-[#E4A7C2] dark:border-[#7B2B54] focus:border-[#C62872] bg-white dark:bg-[#1E111A] font-semibold tabular-nums"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] block">قیمت فروش نهایی *</span>
+                  <input
+                    required
+                    type="number"
+                    min={0}
+                    value={formPrice}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormPrice(val);
+                      const base = Number(formComparePrice) || 0;
+                      const sale = Number(val) || 0;
+                      if (base > sale && sale > 0) {
+                        setFormDiscountPercent(String(Math.round(((base - sale) / base) * 100)));
+                      } else {
+                        setFormDiscountPercent('');
+                      }
+                    }}
+                    placeholder="قیمت فروش (تومان)"
+                    className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] font-bold tabular-nums"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-[#8E6E7F]">
+                با وارد کردن «درصد تخفیف ویژه»، قیمت فروش نهایی به‌صورت خودکار محاسبه و برچسب «تخفیف ویژه» تیک می‌خورد. برای تخفیف همزمان کل فروشگاه از کادر «تخفیف سراسری» در نوار بالای لیست محصولات استفاده کنید.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <input required type="number" value={formStock} onChange={(e) => setFormStock(e.target.value)} placeholder="موجودی *" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] tabular-nums" />
+              <input dir="ltr" value={formSku} onChange={(e) => setFormSku(e.target.value)} placeholder="SKU" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-left" />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input value={formOrigin} onChange={(e) => setFormOrigin(e.target.value)} placeholder="کشور سازنده" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <input value={formPackCount} onChange={(e) => setFormPackCount(e.target.value)} placeholder="تعداد / حجم" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            </div>
+
+            {/* Variants editor (e.g. 30-count / 60-count options) */}
+            <div className="p-3.5 rounded-xl bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-[#2A1320] dark:text-white">
+                  تنوع‌ها و بسته‌بندی‌ها (مثل ۳۰ عددی، ۶۰ عددی، پاکتی)
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormVariants((prev) => [
+                      ...prev,
+                      {
+                        id: `var-${Date.now()}-${prev.length}`,
+                        label: '',
+                        price: Number(formPrice) || 0,
+                      },
+                    ])
+                  }
+                  className="px-2.5 py-1 rounded-lg border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>افزودن تنوع</span>
+                </button>
+              </div>
+              {formVariants.length === 0 ? (
+                <p className="text-[11px] text-[#8E6E7F]">
+                  می‌توانید چند محصول را از جدول اصلی تیک بزنید و با «ادغام محصولات انتخابی» تبدیل به تنوع کنید، یا همین‌جا تنوع دستی اضافه نمایید.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {formVariants.map((variant, idx) => (
+                    <div key={variant.id} className="grid grid-cols-12 gap-2 items-center">
+                      <input
+                        value={variant.label}
+                        onChange={(e) =>
+                          setFormVariants((prev) =>
+                            prev.map((v, i) => (i === idx ? { ...v, label: e.target.value } : v))
+                          )
+                        }
+                        placeholder="مثلاً: ۶۰ عددی"
+                        className="col-span-5 px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A]"
+                      />
+                      <input
+                        type="number"
+                        value={variant.price}
+                        onChange={(e) =>
+                          setFormVariants((prev) =>
+                            prev.map((v, i) => (i === idx ? { ...v, price: Number(e.target.value) } : v))
+                          )
+                        }
+                        placeholder="قیمت فروش"
+                        className="col-span-3 px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] tabular-nums"
+                      />
+                      <input
+                        type="number"
+                        value={variant.compareAtPrice ?? ''}
+                        onChange={(e) =>
+                          setFormVariants((prev) =>
+                            prev.map((v, i) =>
+                              i === idx
+                                ? { ...v, compareAtPrice: e.target.value ? Number(e.target.value) : undefined }
+                                : v
+                            )
+                          )
+                        }
+                        placeholder="قیمت قبل"
+                        className="col-span-3 px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        aria-label="حذف تنوع"
+                        onClick={() => setFormVariants((prev) => prev.filter((_, i) => i !== idx))}
+                        className="col-span-1 flex items-center justify-center p-1.5 text-[#9E2A4F] hover:bg-[#FCEEF4] rounded cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Multi-tag checkbox selector */}
+            <div className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2">
+              <p className="text-[11px] font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">
+                برچسب‌های محصول (روی تصویر محصول نمایش داده می‌شوند):
+              </p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                {PRODUCT_TAGS.map((tagName) => {
+                  const checked = formTags.includes(tagName);
+                  return (
+                    <label key={tagName} className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setFormTags((prev) =>
+                            checked ? prev.filter((t) => t !== tagName) : [...prev, tagName]
+                          )
+                        }
+                        className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                      />
+                      <span className={checked ? 'font-semibold text-[#C62872] dark:text-[#F48FB1]' : 'text-[#473B41] dark:text-[#CFC2C8]'}>
+                        {tagName}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Multi-image gallery upload */}
+            <div className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="px-3 py-1.5 rounded bg-white dark:bg-[#1E111A] border border-[#D6C6C2] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  {uploadingImage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  <span>آپلود چند تصویر (گالری)</span>
+                  <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void handleMultiImageUpload(e.target.files)} />
+                </label>
+                <select value={formVessel} onChange={(e) => setFormVessel(e.target.value as VesselTheme)} className="px-2.5 py-1.5 rounded border border-[#F1DBE4] bg-white dark:bg-[#1E111A]">
+                  {VESSEL_OPTIONS.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                </select>
+              </div>
+              {formGallery.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {formGallery.map((img, i) => (
+                    <div key={i} className="relative w-16 h-14 rounded overflow-hidden border border-[#D6C6C2]">
+                      <img src={img} alt="" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setFormGallery((prev) => prev.filter((_, idx) => idx !== i))}
+                        className="absolute top-0 left-0 bg-black/65 text-white p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <input
+                  value={formKeywords}
+                  onChange={(e) => setFormKeywords(e.target.value)}
+                  placeholder="کلمات کلیدی سئو (با ویرگول جدا کنید، مثلاً: خرید دیاموند، کنترل اشتها، اصل)"
+                  className="flex-1 px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                />
+                <button
+                  type="button"
+                  disabled={aiCopyLoading}
+                  onClick={async () => {
+                    if (formName.trim().length < 2) {
+                      const msg = 'ابتدا نام محصول را وارد کنید تا توضیحات هوشمند تولید شود.';
+                      setFormError(msg);
+                      onNotify(msg);
+                      return;
+                    }
+                    setAiCopyLoading(true);
+                    setFormError(null);
+                    try {
+                      const draft = await api.generateProductCopy({
+                        name: formName.trim(),
+                        category: formCategory,
+                        keywords: formKeywords.trim(),
+                        origin: formOrigin.trim() || undefined,
+                        packCount: formPackCount.trim() || undefined,
+                      });
+                      setFormShortDesc(draft.shortDescription || '');
+                      setFormDesc(draft.description || '');
+                      setFormBenefits(Array.isArray(draft.benefits) ? draft.benefits.join('\n') : '');
+                      setFormUsage(draft.usage || '');
+                      setFormSeoMeta(draft.seoMeta || '');
+                      if (Array.isArray(draft.keywords) && draft.keywords.length > 0) {
+                        setFormKeywords(draft.keywords.join('، '));
+                      }
+                      onNotify('توضیحات، مزایا، نحوه مصرف، متای سئو و کلمات کلیدی به‌صورت هوشمند تولید شدند.');
+                    } catch (err) {
+                      const msg = err instanceof Error ? err.message : 'خطا در تولید هوشمند توضیحات محصول.';
+                      setFormError(msg);
+                      onNotify(msg);
+                    } finally {
+                      setAiCopyLoading(false);
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  {aiCopyLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>{aiCopyLoading ? 'در حال تولید...' : 'تولید هوشمند'}</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-[#8E6E7F]">
+                با وارد کردن نام محصول، خلاصه، توضیحات کامل، ۵ مزیت، نحوه مصرف، متای سئو و کلمات کلیدی سئو به‌صورت خودکار تولید و ذخیره می‌شوند.
+              </p>
+            </div>
+
+            <input value={formShortDesc} onChange={(e) => setFormShortDesc(e.target.value)} placeholder="خلاصه کوتاه (۹۰ تا ۱۲۵ کاراکتر)" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <textarea rows={4} value={formDesc} onChange={(e) => setFormDesc(e.target.value)} placeholder="توضیحات کامل محصول" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <textarea rows={3} value={formBenefits} onChange={(e) => setFormBenefits(e.target.value)} placeholder="مزایا (هر مورد یک خط)" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <textarea rows={3} value={formIngredients} onChange={(e) => setFormIngredients(e.target.value)} placeholder="ترکیبات (جدا شده با ویرگول)" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <textarea rows={2} value={formUsage} onChange={(e) => setFormUsage(e.target.value)} placeholder="نحوه مصرف" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <textarea rows={2} value={formSafety} onChange={(e) => setFormSafety(e.target.value)} placeholder="نکات ایمنی و منع مصرف" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-[#6C4F5E]">
+                <label>توضیحات متای سئو (Meta Description)</label>
+                <span className={`tabular-nums ${formSeoMeta.length >= 120 && formSeoMeta.length <= 165 ? 'text-[#C62872]' : 'text-[#8E6E7F]'}`}>
+                  {toPersianDigits(formSeoMeta.length)} کاراکتر (مناسب: ۱۲۰ تا ۱۶۰)
+                </span>
+              </div>
+              <textarea
+                rows={2}
+                value={formSeoMeta}
+                onChange={(e) => setFormSeoMeta(e.target.value)}
+                placeholder="متای سئو برای نمایش در نتایج گوگل..."
+                className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={formFeatured} onChange={(e) => setFormFeatured(e.target.checked)} className="w-4 h-4 accent-[#C62872]" />
+                <span>محصول ویژه (نمایش در اولویت کاتالوگ)</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={formPublished} onChange={(e) => setFormPublished(e.target.checked)} className="w-4 h-4 accent-[#C62872]" />
+                <span>منتشرشده روی سایت (در صورت خاموش بودن پیش‌نویس می‌ماند)</span>
+              </label>
+            </div>
+            {formError && <p className="text-[#9E2A4F] font-medium">{formError}</p>}
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#F1DBE4]">
+              <button type="button" onClick={() => setProductModalOpen(false)} className="px-4 py-2 rounded border cursor-pointer">لغو</button>
+              <button type="submit" disabled={formSaving} className="px-5 py-2 rounded bg-[#C62872] disabled:opacity-60 text-white font-semibold cursor-pointer">
+                {formSaving ? 'در حال ذخیره...' : 'ذخیره محصول'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MANUAL PRODUCT MERGE MODAL */}
+      {mergeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6 animate-fade-in"
+          onClick={() => setMergeModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleConfirmMerge}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] shadow-2xl p-6 space-y-5 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-[#F1DBE4] dark:border-[#3A2233] pb-3">
+              <div className="flex items-center gap-2">
+                <GitMerge className="w-4 h-4 text-[#C62872]" />
+                <h2 className="text-base font-bold text-[#2A1320] dark:text-white">
+                  ادغام {toPersianDigits(selectedMergeProducts.length)} محصول انتخاب‌شده
+                </h2>
+              </div>
+              <button type="button" onClick={() => setMergeModalOpen(false)} className="cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label
+                className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-1 ${
+                  mergeMode === 'variants'
+                    ? 'border-[#C62872] bg-[#FCEEF4] dark:bg-[#2F1627]'
+                    : 'border-[#F1DBE4] dark:border-[#3A2233]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="mergeMode"
+                    checked={mergeMode === 'variants'}
+                    onChange={() => setMergeMode('variants')}
+                    className="accent-[#C62872]"
+                  />
+                  <span className="font-bold text-[#2A1320] dark:text-white">تبدیل به تنوع‌های یک محصول</span>
+                </div>
+                <p className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] pr-5">
+                  مناسب محصولات مثل ۳۰ عددی و ۶۰ عددی؛ مشتری در صفحه محصول گزینه دلخواه را انتخاب می‌کند.
+                </p>
+              </label>
+
+              <label
+                className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-1 ${
+                  mergeMode === 'highest'
+                    ? 'border-[#C62872] bg-[#FCEEF4] dark:bg-[#2F1627]'
+                    : 'border-[#F1DBE4] dark:border-[#3A2233]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="mergeMode"
+                    checked={mergeMode === 'highest'}
+                    onChange={() => setMergeMode('highest')}
+                    className="accent-[#C62872]"
+                  />
+                  <span className="font-bold text-[#2A1320] dark:text-white">ادغام تکراری (بالاترین قیمت)</span>
+                </div>
+                <p className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] pr-5">
+                  مناسب کالاهای کاملاً یکسان؛ یک محصول با بالاترین قیمت باقی می‌ماند.
+                </p>
+              </label>
+            </div>
+
+            <label className="block space-y-1.5">
+              <span className="font-semibold text-[#2A1320] dark:text-white">نام محصول نهایی پس از ادغام</span>
+              <input
+                required
+                value={mergeName}
+                onChange={(e) => setMergeName(e.target.value)}
+                placeholder="مثلاً: جی سی قرمز (GC)"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823]"
+              />
+            </label>
+
+            <div className="space-y-2.5">
+              <p className="font-semibold text-[#2A1320] dark:text-white">
+                {mergeMode === 'variants'
+                  ? 'برچسب هر تنوع و انتخاب محصول اصلی (برای تصویر و توضیحات):'
+                  : 'انتخاب محصول اصلی (برای تصویر و توضیحات):'}
+              </p>
+              <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl overflow-hidden">
+                {selectedMergeProducts.map((p) => (
+                  <div key={p.id} className="p-3 bg-[#FFF7FA] dark:bg-[#261621] flex flex-wrap items-center gap-3">
+                    <input
+                      type="radio"
+                      name="mergePrimary"
+                      checked={mergePrimaryId === p.id}
+                      onChange={() => setMergePrimaryId(p.id)}
+                      aria-label={`انتخاب ${p.name} به عنوان محصول اصلی`}
+                      className="accent-[#C62872] cursor-pointer"
+                    />
+                    <div className="w-11 h-9 rounded overflow-hidden border border-[#F1DBE4] bg-white shrink-0">
+                      <StudioVessel theme={p.vesselTheme} imageUrl={p.imageUrl} alt={p.name} sku={p.sku} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-[#2A1320] dark:text-white truncate">{p.name}</p>
+                      <p className="text-[11px] text-[#8E6E7F] tabular-nums">
+                        {formatToman(p.price)} · موجودی: {toPersianDigits(p.stock)}
+                      </p>
+                    </div>
+                    {mergeMode === 'variants' && (
+                      <input
+                        required
+                        value={mergeVariantLabels[p.id] ?? ''}
+                        onChange={(e) =>
+                          setMergeVariantLabels((prev) => ({ ...prev, [p.id]: e.target.value }))
+                        }
+                        placeholder="برچسب (مثلاً ۳۰ عددی)"
+                        className="w-36 px-2.5 py-1.5 rounded-lg border border-[#E4C2D1] dark:border-[#4D2940] bg-white dark:bg-[#1E111A] text-xs font-medium"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+              <button
+                type="button"
+                onClick={() => setMergeModalOpen(false)}
+                className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                disabled={mergeSaving}
+                className="px-5 py-2 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {mergeSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <GitMerge className="w-4 h-4" />}
+                <span>{mergeSaving ? 'در حال ادغام...' : 'تایید و ادغام محصولات'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

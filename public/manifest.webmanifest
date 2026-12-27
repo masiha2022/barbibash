@@ -1,0 +1,23 @@
+{
+  "name": "باربی باش | فروشگاه تخصصی تناسب اندام",
+  "short_name": "باربی باش",
+  "description": "فروشگاه تخصصی مکمل‌های لاغری، مشاور هوشمند و پیگیری آنلاین سفارش باربی باش",
+  "start_url": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "fa",
+  "background_color": "#FAF7F6",
+  "theme_color": "#8E1F47",
+  "icons": [
+    {
+      "src": "/images/logo/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/logo/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

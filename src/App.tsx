@@ -1,0 +1,1364 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Heart,
+  Menu,
+  Moon,
+  Plus,
+  Scale,
+  Search,
+  ShoppingBag,
+  Star,
+  Sun,
+  X,
+} from 'lucide-react';
+import { api } from './api';
+import { AboutFaqModal } from './components/AboutFaqModal';
+import { AdminPanel } from './components/AdminPanel';
+import { ArticleModal } from './components/ArticleModal';
+import { AuthenticitySection } from './components/AuthenticitySection';
+import { CartDrawer } from './components/CartDrawer';
+import { CompareModal } from './components/CompareModal';
+import { HeroComposition } from './components/HeroComposition';
+import { OrderTrackModal } from './components/OrderTrackModal';
+import { ProductDetailModal } from './components/ProductDetailModal';
+import { RitualBuilderSection } from './components/RitualBuilderSection';
+import { StudioVessel } from './components/StudioVessel';
+import { WellnessAdvisorSection } from './components/WellnessAdvisorSection';
+import type {
+  Article,
+  CartItem,
+  CategoryId,
+  CategoryInfo,
+  Order,
+  Product,
+  Review,
+  StoreSettings,
+} from './types';
+import {
+  calcDiscountPercent,
+  formatDateFa,
+  formatToman,
+  getProductTags,
+  getTagBadgeClasses,
+  toPersianDigits,
+} from './utils/format';
+import { injectStoreSchema, injectVerificationMeta, updatePageMeta } from './utils/seo';
+
+const CART_STORAGE_KEY = 'barbibash_cart_v1';
+const THEME_STORAGE_KEY = 'barbibash_theme_v1';
+const WISHLIST_STORAGE_KEY = 'barbibash_wishlist_v1';
+
+export default function App() {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryInfo[]>([]);
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [settings, setSettings] = useState<StoreSettings | null>(null);
+
+  const [view, setView] = useState<'store' | 'admin'>('store');
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Dark mode state
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+  }, [darkMode]);
+
+  // Catalog filters
+  const [selectedCategory, setSelectedCategory] = useState<'all' | CategoryId>('all');
+  const [selectedTag, setSelectedTag] = useState<'all' | 'پرفروش' | 'محبوب' | 'تخفیف ویژه'>('all');
+  const [selectedOrigin, setSelectedOrigin] = useState<string>('all');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [onlyWishlist, setOnlyWishlist] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
+  const [visibleCount, setVisibleCount] = useState(15);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  // Wishlist (persisted locally)
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    } catch {
+      // ignore storage errors
+    }
+  }, [wishlistIds]);
+
+  // Compare selection (up to 3 products)
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  // Modals & drawers
+  const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+  const [activeArticle, setActiveArticle] = useState<Article | null>(null);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
+  const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy'>('faq');
+  const [cartOpen, setCartOpen] = useState(false);
+  const [trackOpen, setTrackOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const deepLinkHandledRef = useRef(false);
+
+  // Local cart state
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as CartItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart]);
+
+  // Close instant search dropdown on outside click
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, []);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === message ? null : prev));
+    }, 2800);
+  }, []);
+
+  const loadStore = useCallback(async () => {
+    try {
+      setLoadError(null);
+      const data = await api.bootstrap();
+      setProducts(data.products);
+      setCategories(data.categories);
+      setArticles(data.articles);
+      setReviews(data.reviews || []);
+      setSettings(data.settings);
+      injectStoreSchema(data.settings, data.products, data.articles, data.reviews || []);
+      injectVerificationMeta(data.settings);
+
+      // Handle deep-links from sitemap or shared URLs once
+      if (!deepLinkHandledRef.current) {
+        deepLinkHandledRef.current = true;
+        const params = new URLSearchParams(window.location.search);
+        const prodParam = params.get('product');
+        const artParam = params.get('article');
+        if (prodParam) {
+          const found = data.products.find((p) => p.id === prodParam);
+          if (found) setActiveProduct(found);
+        } else if (artParam) {
+          const found = data.articles.find((a) => a.id === artParam);
+          if (found) setActiveArticle(found);
+        }
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'دریافت اطلاعات فروشگاه ناموفق بود.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadStore();
+  }, [loadStore]);
+
+  // Dynamic SEO page title & meta description when viewing a product or article
+  useEffect(() => {
+    if (!settings) return;
+    if (activeProduct) {
+      updatePageMeta(
+        `${activeProduct.name} | ${settings.brandName}`,
+        activeProduct.seoMeta || activeProduct.shortDescription,
+        activeProduct.keywords
+      );
+    } else if (activeArticle) {
+      updatePageMeta(
+        `${activeArticle.title} | ${settings.brandName}`,
+        activeArticle.seoMeta || activeArticle.excerpt
+      );
+    } else {
+      updatePageMeta(
+        `${settings.brandName} | فروشگاه تخصصی مکمل‌های لاغری و تناسب اندام`,
+        settings.heroSubtitle
+      );
+    }
+  }, [activeProduct, activeArticle, settings]);
+
+  // Debounced search query analytics
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) return;
+    const timer = window.setTimeout(() => {
+      api.trackEvent('search', q);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Storefront displays only published products (drafts remain visible inside AdminPanel)
+  const publishedProducts = useMemo(
+    () => products.filter((p) => p.published !== false),
+    [products]
+  );
+
+  const availableOrigins = useMemo(() => {
+    const set = new Set<string>();
+    publishedProducts.forEach((p) => {
+      if (p.origin && p.origin.trim()) set.add(p.origin.trim());
+    });
+    return Array.from(set);
+  }, [publishedProducts]);
+
+  const instantMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return publishedProducts
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.shortDescription.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          (p.origin || '').toLowerCase().includes(q) ||
+          (p.keywords || []).some((k) => k.toLowerCase().includes(q))
+      )
+      .slice(0, 5);
+  }, [publishedProducts, searchQuery]);
+
+  const matchesTagFilter = (product: Product, tagFilter: typeof selectedTag) => {
+    if (tagFilter === 'all') return true;
+    const tags = getProductTags(product);
+    if (tagFilter === 'تخفیف ویژه') {
+      return tags.includes('تخفیف ویژه') || tags.includes('تخفیف');
+    }
+    return tags.includes(tagFilter);
+  };
+
+  const tagCounts = useMemo(
+    () => ({
+      'پرفروش': publishedProducts.filter((p) => getProductTags(p).includes('پرفروش')).length,
+      'محبوب': publishedProducts.filter((p) => getProductTags(p).includes('محبوب')).length,
+      'تخفیف ویژه': publishedProducts.filter((p) => {
+        const tags = getProductTags(p);
+        return tags.includes('تخفیف ویژه') || tags.includes('تخفیف');
+      }).length,
+    }),
+    [publishedProducts]
+  );
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = publishedProducts.filter((p) => {
+      if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
+      if (!matchesTagFilter(p, selectedTag)) return false;
+      if (selectedOrigin !== 'all' && (p.origin || '').trim() !== selectedOrigin) return false;
+      if (onlyInStock && (!p.inStock || p.stock <= 0)) return false;
+      if (onlyWishlist && !wishlistIds.includes(p.id)) return false;
+      if (q) {
+        const tags = getProductTags(p);
+        const match =
+          p.name.toLowerCase().includes(q) ||
+          p.shortDescription.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          (p.origin || '').toLowerCase().includes(q) ||
+          tags.some((t) => t.toLowerCase().includes(q)) ||
+          (p.keywords || []).some((k) => k.toLowerCase().includes(q));
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
+    if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
+    return [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
+  }, [publishedProducts, selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, wishlistIds, searchQuery, sortBy]);
+
+  useEffect(() => {
+    setVisibleCount(15);
+  }, [selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, searchQuery, sortBy]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  );
+
+  const flagshipProducts = useMemo(() => {
+    const preferred = ['diamond-slim', 'slim-boost', 'black-slim'];
+    const list = preferred
+      .map((id) => publishedProducts.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p));
+    return list.length >= 3 ? list : publishedProducts.slice(0, 3);
+  }, [publishedProducts]);
+
+  const ratingMap = useMemo(() => {
+    const map: Record<string, { avg: number; count: number }> = {};
+    reviews.forEach((r) => {
+      if (!map[r.productId]) map[r.productId] = { avg: 0, count: 0 };
+      map[r.productId].avg += r.rating;
+      map[r.productId].count += 1;
+    });
+    Object.keys(map).forEach((id) => {
+      map[id].avg = map[id].avg / map[id].count;
+    });
+    return map;
+  }, [reviews]);
+
+  const compareProducts = useMemo(
+    () => publishedProducts.filter((p) => compareIds.includes(p.id)),
+    [publishedProducts, compareIds]
+  );
+
+  const toggleWishlist = useCallback(
+    (id: string) => {
+      const product = products.find((p) => p.id === id);
+      setWishlistIds((prev) => {
+        if (prev.includes(id)) {
+          if (product) showToast(`«${product.name}» از علاقه‌مندی‌ها حذف شد.`);
+          return prev.filter((item) => item !== id);
+        }
+        if (product) showToast(`«${product.name}» به علاقه‌مندی‌ها اضافه شد.`);
+        return [...prev, id];
+      });
+    },
+    [products, showToast]
+  );
+
+  const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
+
+  const toggleCompareProduct = useCallback(
+    (id: string) => {
+      setCompareIds((prev) => {
+        if (prev.includes(id)) return prev.filter((item) => item !== id);
+        if (prev.length >= 3) {
+          showToast('حداکثر ۳ محصول را می‌توانید همزمان مقایسه کنید.');
+          return prev;
+        }
+        return [...prev, id];
+      });
+    },
+    [showToast]
+  );
+
+  const handleAddToCart = (productId: string, variantId: string | undefined, quantity: number) => {
+    const product = products.find((p) => p.id === productId);
+    if (!product || !product.inStock || product.stock <= 0) {
+      showToast('این محصول در حال حاضر ناموجود است.');
+      return;
+    }
+    const variant = product.variants?.find((v) => v.id === variantId);
+
+    setCart((prev) => {
+      const idx = prev.findIndex((i) => i.productId === productId && i.variantId === variantId);
+      if (idx > -1) {
+        const next = [...prev];
+        next[idx] = {
+          ...next[idx],
+          quantity: Math.min(product.stock, next[idx].quantity + quantity),
+        };
+        return next;
+      }
+      return [...prev, { productId, variantId, variantLabel: variant?.label, quantity }];
+    });
+    api.trackEvent('cart', productId);
+    showToast(`«${product.name}» به سبد خرید اضافه شد.`);
+  };
+
+  const handleAddMultiple = (itemsToAdd: Product[]) => {
+    const valid = itemsToAdd.filter((p) => p.inStock && p.stock > 0);
+    if (valid.length === 0) return;
+    setCart((prev) => {
+      let next = [...prev];
+      for (const product of valid) {
+        const variantId = product.variants?.[0]?.id;
+        const variantLabel = product.variants?.[0]?.label;
+        const idx = next.findIndex((i) => i.productId === product.id && i.variantId === variantId);
+        if (idx > -1) {
+          next[idx] = {
+            ...next[idx],
+            quantity: Math.min(product.stock, next[idx].quantity + 1),
+          };
+        } else {
+          next.push({ productId: product.id, variantId, variantLabel, quantity: 1 });
+        }
+      }
+      return next;
+    });
+    valid.forEach((p) => api.trackEvent('cart', p.id));
+    showToast(`${toPersianDigits(valid.length)} محصول برنامه پیشنهادی به سبد خرید اضافه شد.`);
+    setCartOpen(true);
+  };
+
+  const handleUpdateQty = (productId: string, variantId: string | undefined, nextQty: number) => {
+    if (nextQty <= 0) {
+      setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
+      return;
+    }
+    setCart((prev) =>
+      prev.map((i) =>
+        i.productId === productId && i.variantId === variantId ? { ...i, quantity: nextQty } : i
+      )
+    );
+  };
+
+  const handleRemoveItem = (productId: string, variantId: string | undefined) => {
+    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
+  };
+
+  const handleOrderCreated = (_order: Order) => {
+    void loadStore();
+  };
+
+  const openInfoModal = (tab: 'faq' | 'about' | 'policy') => {
+    setInfoModalTab(tab);
+    setInfoModalOpen(true);
+  };
+
+  const scrollToSection = (id: string) => {
+    setMobileMenuOpen(false);
+    if (view !== 'store') {
+      setView('store');
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setSelectedTag('all');
+    setSelectedOrigin('all');
+    setOnlyInStock(false);
+    setOnlyWishlist(false);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] flex items-center justify-center">
+        <p className="text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">در حال بارگذاری فروشگاه باربی باش...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !settings) {
+    return (
+      <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-[#1E111A] p-8 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] text-center space-y-4">
+          <h1 className="text-lg font-bold text-[#2A1320] dark:text-[#FDF2F6]">
+            امکان دریافت اطلاعات وجود ندارد
+          </h1>
+          <p className="text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">
+            {loadError || 'اتصال با سرور برقرار نشد.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadStore()}
+            className="px-5 py-2.5 rounded-lg bg-[#C62872] text-white text-sm font-semibold cursor-pointer"
+          >
+            تلاش مجدد
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] text-[#2A1320] dark:text-[#FDF2F6] flex flex-col transition-colors">
+      {/* Slim dismissible announcement strip */}
+      {settings.announcementEnabled && settings.announcementText && !announcementDismissed && view === 'store' && (
+        <div className="bg-[#281020] text-[#F5ECEF] h-9 px-4 flex items-center justify-between text-[12px] no-print">
+          <span className="w-6 shrink-0" />
+          <p className="truncate font-medium text-center">{settings.announcementText}</p>
+          <button
+            type="button"
+            onClick={() => setAnnouncementDismissed(true)}
+            aria-label="بستن اعلان"
+            className="w-6 h-6 flex items-center justify-center text-white/75 hover:text-white shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Strict 3-zone Top Bar Contract */}
+      <header className="sticky top-0 z-40 bg-[#FFF7FA]/95 dark:bg-[#150B13]/95 backdrop-blur-sm border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => {
+              setView('store');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="text-xl font-bold tracking-tight text-[#2A1320] dark:text-[#FDF2F6] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {settings.brandName}
+          </button>
+
+          {/* Zone 2: 5 clean single-line text nav links */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <button
+              type="button"
+              onClick={() => scrollToSection('catalog')}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              فروشگاه
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('advisor')}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              مشاور هوشمند
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('journal')}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              مجله سلامت
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrackOpen(true)}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              پیگیری سفارش
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setView(view === 'admin' ? 'store' : 'admin');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                view === 'admin'
+                  ? 'text-[#C62872] dark:text-[#F48FB1] font-semibold'
+                  : 'hover:text-[#2A1320] dark:hover:text-white'
+              }`}
+            >
+              مدیریت
+            </button>
+          </nav>
+
+          {/* Zone 3: 1 primary action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="px-4 py-2 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span className="tabular-nums">سبد خرید ({toPersianDigits(cartCount)})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="منو"
+              className="md:hidden w-10 h-10 flex items-center justify-center rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-[#2A1320] dark:text-[#FDF2F6] cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile menu dropdown */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] px-5 py-3 flex flex-col gap-1 text-sm font-medium text-[#473B41] dark:text-[#E0D5DA]">
+            <button
+              type="button"
+              onClick={() => scrollToSection('catalog')}
+              className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
+            >
+              فروشگاه
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('advisor')}
+              className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
+            >
+              مشاور هوشمند
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('journal')}
+              className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
+            >
+              مجله سلامت
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setTrackOpen(true);
+              }}
+              className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
+            >
+              پیگیری سفارش
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setView(view === 'admin' ? 'store' : 'admin');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-right py-2.5 text-[#C62872] dark:text-[#F48FB1] font-semibold cursor-pointer"
+            >
+              پنل مدیریت
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {view === 'admin' ? (
+          <AdminPanel
+            products={products}
+            categories={categories}
+            articles={articles}
+            settings={settings}
+            onDataChange={loadStore}
+            onExit={() => setView('store')}
+            onNotify={showToast}
+          />
+        ) : (
+          <>
+            {/* Section 1: Cinematic Full-Bleed Storefront Campaign Banner */}
+            <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pt-6 pb-12 lg:pt-8 lg:pb-16">
+              <div className="relative rounded-3xl overflow-hidden bg-[#1C0915] min-h-[420px] sm:min-h-[470px] lg:min-h-[520px] flex items-center shadow-2xl shadow-[#C62872]/15">
+                <HeroComposition />
+
+                <div className="relative z-10 w-full max-w-2xl p-7 sm:p-12 lg:p-16 flex flex-col items-start gap-5 sm:gap-6 animate-fade-up">
+                  <p className="text-xs sm:text-[13px] font-medium tracking-wide text-[#F9C6DC]">
+                    {settings.heroKicker}
+                  </p>
+                  <h1 className="text-[clamp(2rem,3.8vw,3.35rem)] font-bold text-white leading-[1.24] text-balance drop-shadow-xs">
+                    {settings.heroTitle}
+                  </h1>
+                  <p className="text-[14px] sm:text-[15.5px] text-[#F5E4EC] leading-[1.9] max-w-lg">
+                    {settings.heroSubtitle}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-6 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('catalog')}
+                      className="tag-shimmer px-7 py-3.5 rounded-xl bg-gradient-to-l from-[#C62872] to-[#EC4899] hover:from-[#A31D5C] hover:to-[#DB2777] text-white text-sm font-semibold inline-flex items-center gap-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#EC4899]/35 active:scale-[0.98] whitespace-nowrap shadow-lg shadow-black/25 cursor-pointer"
+                    >
+                      <span>مشاهده محصولات</span>
+                      <ArrowLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('advisor')}
+                      className="text-sm font-semibold text-[#FDE8F1] border-b border-[#F9C6DC]/70 hover:border-white hover:text-white pb-1 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      شروع مشاوره هوشمند
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean 4-column trust strip below the banner */}
+              <div className="mt-7 grid grid-cols-2 lg:grid-cols-4 border-y border-[#F1DBE4] dark:border-[#3A2233] divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#F1DBE4] dark:divide-[#3A2233]">
+                {[
+                  { title: 'ضمانت اصالت و پلمپ', sub: 'ارسال مستقیم با لیبل معتبر و راهنمای مصرف' },
+                  { title: 'مشاوره هوشمند رایگان', sub: 'پیشنهاد اختصاصی بر اساس BMI و هدف شما' },
+                  { title: 'ارسال سریع سراسری', sub: `رایگان برای سفارش بالای ${formatToman(settings.freeShippingThreshold)}` },
+                  { title: 'ثبت سفارش در واتساپ', sub: 'ارسال آماده جزئیات سبد خرید و هماهنگی سریع' },
+                ].map((item, idx) => (
+                  <div key={idx} className="py-5 px-4 sm:px-6 space-y-1">
+                    <p className="text-sm font-bold text-[#2A1320] dark:text-[#FDF2F6]">{item.title}</p>
+                    <p className="text-xs text-[#6C4F5E] dark:text-[#D7BCCB]">{item.sub}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Flagship Quick-Look Trio */}
+              {flagshipProducts.length > 0 && (
+                <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {flagshipProducts.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveProduct(item)}
+                      style={{ animationDelay: `${idx * 70}ms` }}
+                      className="animate-card-rise group flex items-center gap-4 p-3.5 rounded-2xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#EC4899]/60 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#C62872]/10 transition-all duration-200 text-right cursor-pointer"
+                    >
+                      <div className="w-24 h-20 rounded-xl overflow-hidden bg-white border border-[#F8E9F0] shrink-0 transition-transform duration-300 group-hover:scale-105">
+                        <StudioVessel
+                          theme={item.vesselTheme}
+                          imageUrl={item.imageUrl}
+                          alt={item.name}
+                          sku={item.sku}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-[11px] text-[#C62872] dark:text-[#F48FB1] font-semibold">
+                          {getProductTags(item)[0] || 'انتخاب ویژه'}
+                        </p>
+                        <p className="text-sm font-bold text-[#2A1320] dark:text-[#FDF2F6] truncate group-hover:text-[#C62872] transition-colors">
+                          {item.name}
+                        </p>
+                        <p className="text-xs font-semibold text-[#6C4F5E] dark:text-[#DFC5D4] tabular-nums">
+                          {formatToman(item.price)}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Section 2: Featured Catalog */}
+            <section id="catalog" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                    مجموعه منتخب باربی باش
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">
+                    محصولات سلامت و مراقبت
+                  </h2>
+                </div>
+
+                {/* Search (with instant dropdown), origin, stock, sort & compare */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div ref={searchContainerRef} className="relative flex-1 sm:flex-none sm:w-64">
+                    <Search className="w-4 h-4 text-[#8E6E7F] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      value={searchQuery}
+                      onFocus={() => setSearchFocused(true)}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setSearchFocused(true);
+                      }}
+                      placeholder="جستجوی محصول، کشور یا کد..."
+                      className="w-full pr-9 pl-8 py-2 text-xs rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="پاک کردن جستجو"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8E6E7F] hover:text-[#2A1320] dark:hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    {/* Instant Search Preview Dropdown */}
+                    {searchFocused && searchQuery.trim().length > 0 && (
+                      <div className="absolute right-0 left-0 top-full mt-1.5 z-30 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] shadow-xl overflow-hidden">
+                        {instantMatches.length === 0 ? (
+                          <p className="px-4 py-3 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+                            نتیجه‌ای برای «{searchQuery}» یافت نشد.
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-[#F8E9F0] dark:divide-[#3A2233]">
+                            {instantMatches.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  setActiveProduct(item);
+                                  setSearchFocused(false);
+                                }}
+                                className="w-full px-3 py-2.5 flex items-center gap-3 text-right hover:bg-[#FFF7FA] dark:hover:bg-[#241B21] transition-colors cursor-pointer"
+                              >
+                                <div className="w-11 h-9 rounded-md overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-[#FFFFFF] dark:bg-[#241B21]">
+                                  <StudioVessel
+                                    theme={item.vesselTheme}
+                                    imageUrl={item.imageUrl}
+                                    alt={item.name}
+                                    sku={item.sku}
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] truncate">
+                                    {item.name}
+                                  </p>
+                                  <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] tabular-nums">
+                                    {formatToman(item.price)}
+                                    {!item.inStock || item.stock <= 0 ? ' · ناموجود' : ''}
+                                  </p>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {availableOrigins.length > 0 && (
+                    <select
+                      value={selectedOrigin}
+                      onChange={(e) => setSelectedOrigin(e.target.value)}
+                      aria-label="فیلتر کشور سازنده"
+                      className="px-3 py-2 text-xs font-medium rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                    >
+                      <option value="all">همه کشورها</option>
+                      {availableOrigins.map((origin) => (
+                        <option key={origin} value={origin}>
+                          {origin}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                    aria-label="مرتب‌سازی محصولات"
+                    className="px-3 py-2 text-xs font-medium rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                  >
+                    <option value="featured">پیشنهاد ویژه</option>
+                    <option value="price-asc">ارزان‌ترین</option>
+                    <option value="price-desc">گران‌ترین</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => setCompareOpen(true)}
+                    className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] hover:border-[#C62872] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <Scale className="w-3.5 h-3.5 text-[#C62872] dark:text-[#F48FB1]" />
+                    <span className="tabular-nums">
+                      مقایسه{compareIds.length > 0 ? ` (${toPersianDigits(compareIds.length)})` : ''}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Curated collection tabs: پرفروش / محبوب / تخفیف ویژه */}
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-3">
+                <div className="flex items-center gap-6 overflow-x-auto max-w-full">
+                  {(
+                    [
+                      { id: 'all', label: 'همه مجموعه‌ها', count: publishedProducts.length },
+                      { id: 'پرفروش', label: 'پرفروش‌ها', count: tagCounts['پرفروش'] },
+                      { id: 'محبوب', label: 'محبوب مشتریان', count: tagCounts['محبوب'] },
+                      { id: 'تخفیف ویژه', label: 'تخفیف ویژه', count: tagCounts['تخفیف ویژه'] },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedTag(item.id)}
+                      className={`relative pb-2 -mb-[13px] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        selectedTag === item.id
+                          ? 'text-[#C62872] dark:text-[#F48FB1] border-b-2 border-[#C62872] dark:border-[#F48FB1]'
+                          : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white border-b-2 border-transparent'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      <span className="mr-1.5 text-[11px] font-normal opacity-75 tabular-nums">
+                        ({toPersianDigits(item.count)})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Category filter bar + In-stock toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-1.5 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto max-w-full">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('all')}
+                    className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      selectedCategory === 'all'
+                        ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
+                        : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white'
+                    }`}
+                  >
+                    همه محصولات
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedCategory === cat.id
+                          ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
+                          : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white'
+                      }`}
+                    >
+                      {cat.shortLabel}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={onlyInStock}
+                      onChange={(e) => setOnlyInStock(e.target.checked)}
+                      className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                    />
+                    <span>فقط کالاهای موجود</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyWishlist((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      onlyWishlist
+                        ? 'text-[#C62872] dark:text-[#F48FB1]'
+                        : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320]'
+                    }`}
+                  >
+                    <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-current' : ''}`} />
+                    <span className="tabular-nums">
+                      علاقه‌مندی‌ها{wishlistIds.length > 0 ? ` (${toPersianDigits(wishlistIds.length)})` : ''}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Uniform 3-column Product Grid */}
+              {filteredProducts.length === 0 ? (
+                <div className="py-16 text-center bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] space-y-2">
+                  <p className="text-sm font-semibold text-[#2A1320] dark:text-[#FDF2F6]">
+                    محصولی با این مشخصات پیدا نشد.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="text-xs font-medium text-[#C62872] dark:text-[#F48FB1] hover:underline cursor-pointer"
+                  >
+                    نمایش همه محصولات
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+                  {visibleProducts.map((product, idx) => {
+                    const catLabel =
+                      categories.find((c) => c.id === product.category)?.shortLabel || product.category;
+                    const discount = calcDiscountPercent(product.price, product.compareAtPrice);
+                    const available = product.inStock && product.stock > 0;
+                    const isCompared = compareIds.includes(product.id);
+                    const isWished = wishlistIds.includes(product.id);
+                    const rating = ratingMap[product.id];
+                    const productTags = getProductTags(product);
+
+                    return (
+                      <article
+                        key={product.id}
+                        style={{ animationDelay: `${Math.min(idx % 9, 8) * 45}ms` }}
+                        className="animate-card-rise group bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:border-[#EC4899]/55 hover:shadow-xl hover:shadow-[#C62872]/12"
+                      >
+                        <div className="relative aspect-[4/3] w-full bg-white border-b border-[#F8E9F0] dark:border-[#3A2233] overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => setActiveProduct(product)}
+                            className="w-full h-full block cursor-pointer transition-transform duration-500 ease-out group-hover:scale-105"
+                          >
+                            <StudioVessel
+                              theme={product.vesselTheme}
+                              imageUrl={product.imageUrl}
+                              alt={product.name}
+                              sku={product.sku}
+                            />
+                          </button>
+                          {productTags.length > 0 && (
+                            <div className="pointer-events-none absolute top-2.5 right-2.5 z-10 flex flex-col items-start gap-1.5 max-w-[72%]">
+                              {productTags.slice(0, 2).map((tag) => (
+                                <span
+                                  key={tag}
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight ${getTagBadgeClasses(tag)}`}
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                              {productTags.length > 2 && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2A1320]/85 text-white tabular-nums shadow-sm">
+                                  +{toPersianDigits(productTags.length - 2)}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleWishlist(product.id)}
+                            aria-label={isWished ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+                            className={`absolute top-2.5 left-2.5 z-10 w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer bg-white/95 shadow-xs ${
+                              isWished
+                                ? 'border-[#EC4899] text-[#D91B5C] animate-heart-pop'
+                                : 'border-[#F1DBE4] text-[#8E6E7F] hover:border-[#EC4899] hover:text-[#D91B5C]'
+                            }`}
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${isWished ? 'fill-current' : ''}`} />
+                          </button>
+                        </div>
+
+                        <div className="p-5 flex-1 flex flex-col gap-3">
+                          <div className="flex items-center justify-between gap-2 text-xs text-[#6C4F5E] dark:text-[#D7BCCB]">
+                            <span className="truncate">
+                              {catLabel}
+                              {product.origin ? ` · ${product.origin}` : ''}
+                              {product.packCount ? ` · ${product.packCount}` : ''}
+                            </span>
+                            {!available && (
+                              <span className="text-[#C62872] dark:text-[#FF85A8] font-medium shrink-0">
+                                ناموجود
+                              </span>
+                            )}
+                            {available && discount !== null && (
+                              <span className="text-[#D91B5C] dark:text-[#FF85A8] font-bold tabular-nums shrink-0">
+                                {toPersianDigits(discount)}٪ تخفیف
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveProduct(product)}
+                            className="text-right space-y-1.5 cursor-pointer"
+                          >
+                            <h3 className="text-base font-bold text-[#2A1320] dark:text-[#FDF2F6] group-hover:text-[#C62872] dark:group-hover:text-[#F48FB1] transition-colors leading-snug">
+                              {product.name}
+                            </h3>
+                            {rating && (
+                              <div className="flex items-center gap-1 text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8]">
+                                <Star className="w-3 h-3 fill-[#C99145] text-[#C99145]" />
+                                <span className="font-semibold text-[#2A1320] dark:text-[#FDF2F6] tabular-nums">
+                                  {toPersianDigits(rating.avg.toFixed(1))}
+                                </span>
+                                <span>({toPersianDigits(rating.count)})</span>
+                              </div>
+                            )}
+                            <p className="text-xs text-[#6C4F5E] dark:text-[#CFC2C8] leading-relaxed line-clamp-2">
+                              {product.shortDescription}
+                            </p>
+                          </button>
+
+                          <div className="mt-auto pt-4 border-t border-[#F8E9F0] dark:border-[#3A2233] flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-[15px] font-bold text-[#2A1320] dark:text-[#FDF2F6] tabular-nums">
+                                {product.variants && product.variants.length > 1
+                                  ? `از ${formatToman(Math.min(...product.variants.map((v) => v.price)))}`
+                                  : formatToman(product.price)}
+                              </p>
+                              {product.variants && product.variants.length > 1 ? (
+                                <p className="text-[11px] font-medium text-[#C62872] dark:text-[#F48FB1]">
+                                  {toPersianDigits(product.variants.length)} گزینه قابل انتخاب
+                                </p>
+                              ) : (
+                                product.compareAtPrice &&
+                                product.compareAtPrice > product.price && (
+                                  <p className="text-[11px] text-[#8E6E7F] line-through tabular-nums">
+                                    {formatToman(product.compareAtPrice)}
+                                  </p>
+                                )
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => toggleCompareProduct(product.id)}
+                                title={isCompared ? 'حذف از مقایسه' : 'افزودن به مقایسه'}
+                                aria-label={isCompared ? 'حذف از مقایسه' : 'افزودن به مقایسه'}
+                                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                                  isCompared
+                                    ? 'border-[#C62872] bg-[#C62872]/10 text-[#C62872] dark:text-[#F48FB1]'
+                                    : 'border-[#F1DBE4] dark:border-[#3A2233] text-[#8E6E7F] hover:border-[#C62872] hover:text-[#C62872]'
+                                }`}
+                              >
+                                <Scale className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!available}
+                                onClick={() =>
+                                  handleAddToCart(product.id, product.variants?.[0]?.id, 1)
+                                }
+                                className="px-4 py-2 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] hover:border-[#C62872] hover:bg-gradient-to-l hover:from-[#C62872] hover:to-[#EC4899] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>افزودن</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {filteredProducts.length > visibleProducts.length && (
+                <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 18)}
+                    className="px-6 py-2.5 rounded-lg border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] hover:bg-[#C62872] hover:text-white text-xs font-semibold transition-colors cursor-pointer tabular-nums"
+                  >
+                    نمایش محصولات بیشتر ({toPersianDigits(visibleProducts.length)} از {toPersianDigits(filteredProducts.length)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(filteredProducts.length)}
+                    className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white underline cursor-pointer"
+                  >
+                    نمایش همه {toPersianDigits(filteredProducts.length)} محصول
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Section 3: Interactive Luxury Curated Ritual Builder */}
+            <RitualBuilderSection
+              products={publishedProducts}
+              onOpenProduct={(p) => setActiveProduct(p)}
+              onAddMultiple={handleAddMultiple}
+            />
+
+            {/* Section 4: Editorial Authenticity & Transparency Story */}
+            <AuthenticitySection onOpenPolicy={openInfoModal} />
+
+            {/* Section 5: Smart BMI & AI Wellness Advisor */}
+            <WellnessAdvisorSection
+              products={publishedProducts}
+              settings={settings}
+              onOpenProduct={(p) => setActiveProduct(p)}
+              onAddToCart={handleAddToCart}
+            />
+
+            {/* Section 4: Editorial Journal for Organic Visitor Growth */}
+            <section id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-10">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                    مجله سلامت و سبک زندگی
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">
+                    راهنمای علمی و کاربردی
+                  </h2>
+                </div>
+                <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] max-w-sm leading-relaxed">
+                  مقالات آموزشی قابل مدیریت از پنل ادمین برای جذب بازدیدکننده ارگانیک و اعتمادسازی مشتریان.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {articles.map((article, index) => (
+                  <button
+                    key={article.id}
+                    type="button"
+                    onClick={() => setActiveArticle(article)}
+                    className="text-right rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#D6C6C2] dark:hover:border-[#4A3944] transition-colors flex flex-col overflow-hidden cursor-pointer group"
+                  >
+                    {article.imageUrl && (
+                      <div className="aspect-[16/10] w-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden border-b border-[#F1DBE4] dark:border-[#3A2233]">
+                        <img
+                          src={article.imageUrl}
+                          alt={article.title}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      </div>
+                    )}
+                    <div className="p-6 flex-1 flex flex-col gap-3.5">
+                      <div className="flex items-center justify-between text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+                        <span>{article.category} · {article.readTime}</span>
+                        <span className="font-serif text-lg text-[#8E6E7F]">
+                          {toPersianDigits(`0${index + 1}`)}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-[#2A1320] dark:text-[#FDF2F6] group-hover:text-[#C62872] dark:group-hover:text-[#F48FB1] leading-snug transition-colors">
+                        {article.title}
+                      </h3>
+                      <p className="text-xs text-[#6C4F5E] dark:text-[#CFC2C8] leading-relaxed line-clamp-3">
+                        {article.excerpt}
+                      </p>
+                      <div className="mt-auto pt-4 border-t border-[#F8E9F0] dark:border-[#3A2233] flex items-center justify-between text-xs font-semibold text-[#C62872] dark:text-[#F48FB1]">
+                        <span>مطالعه مقاله</span>
+                        <span className="font-normal text-[#8E6E7F]">{formatDateFa(article.publishedAt)}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+
+      {/* Quiet Editorial Footer */}
+      <footer className="border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] no-print">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-12 grid grid-cols-1 md:grid-cols-12 gap-8 text-sm">
+          <div className="md:col-span-4 space-y-3">
+            <p className="text-lg font-bold text-[#2A1320] dark:text-[#FDF2F6]">{settings.brandName}</p>
+            <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] leading-relaxed max-w-sm">
+              مرجع تخصصی مکمل‌های گیاهی، دمنوش‌ها و مراقبت بدن با رویکرد علمی، قیمت‌گذاری شفاف و مشاوره هوشمند پیش از خرید.
+            </p>
+            <button
+              type="button"
+              onClick={() => setDarkMode((prev) => !prev)}
+              className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-medium text-[#6C4F5E] dark:text-[#E0D5DA] hover:border-[#C62872] transition-colors cursor-pointer"
+            >
+              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{darkMode ? 'حالت روشن' : 'حالت تیره'}</span>
+            </button>
+          </div>
+          <div className="md:col-span-2 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">دسترسی سریع</p>
+            <button type="button" onClick={() => scrollToSection('catalog')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              فروشگاه محصولات
+            </button>
+            <button type="button" onClick={() => scrollToSection('advisor')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              مشاور هوشمند و BMI
+            </button>
+            <button type="button" onClick={() => setTrackOpen(true)} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              پیگیری سفارش
+            </button>
+            <button type="button" onClick={() => setView('admin')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              پنل مدیریت فروشگاه
+            </button>
+          </div>
+          <div className="md:col-span-2 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">راهنما و اعتماد</p>
+            <button type="button" onClick={() => openInfoModal('about')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              درباره باربی باش
+            </button>
+            <button type="button" onClick={() => openInfoModal('faq')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              سوالات متداول
+            </button>
+            <button type="button" onClick={() => openInfoModal('policy')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              شرایط ارسال و تعویض
+            </button>
+            <button type="button" onClick={() => setCompareOpen(true)} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
+              مقایسه محصولات
+            </button>
+          </div>
+          <div className="md:col-span-4 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">پشتیبانی و ارتباط</p>
+            <p dir="ltr" className="text-right font-mono">{settings.supportPhone}</p>
+            <p>{settings.workingHours}</p>
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <a
+                href={`https://wa.me/${settings.whatsappNumber || '989307167748'}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => api.trackEvent('whatsapp', 'footer')}
+                className="font-semibold text-[#C62872] dark:text-[#F48FB1] hover:underline"
+              >
+                واتساپ مشاور
+              </a>
+              <a
+                href={`https://t.me/${(settings.telegramHandle || 'barbibash2427').replace(/^@/, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => api.trackEvent('telegram', 'footer')}
+                className="font-semibold text-[#C62872] dark:text-[#F48FB1] hover:underline"
+              >
+                تلگرام ({settings.telegramHandle})
+              </a>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-[#F1DBE4] dark:border-[#3A2233] py-4 px-5 sm:px-8 lg:px-10 text-center text-xs text-[#8E6E7F]">
+          © {toPersianDigits(1405)} {settings.brandName} · تمامی حقوق محفوظ است.
+        </div>
+      </footer>
+
+      {/* Modals & Drawers */}
+      <ProductDetailModal
+        product={activeProduct}
+        allProducts={publishedProducts}
+        categories={categories}
+        reviews={reviews}
+        settings={settings}
+        onClose={() => setActiveProduct(null)}
+        onSelectProduct={(p) => setActiveProduct(p)}
+        onAddToCart={handleAddToCart}
+        onNotify={showToast}
+      />
+
+      <CompareModal
+        open={compareOpen}
+        products={compareProducts}
+        allProducts={publishedProducts}
+        categories={categories}
+        onClose={() => setCompareOpen(false)}
+        onToggleProduct={toggleCompareProduct}
+        onAddToCart={handleAddToCart}
+      />
+
+      <AboutFaqModal
+        key={infoModalTab}
+        open={infoModalOpen}
+        initialTab={infoModalTab}
+        settings={settings}
+        onClose={() => setInfoModalOpen(false)}
+      />
+
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        products={products}
+        settings={settings}
+        onUpdateQty={handleUpdateQty}
+        onRemoveItem={handleRemoveItem}
+        onClearCart={() => setCart([])}
+        onOrderCreated={handleOrderCreated}
+      />
+
+      <OrderTrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
+      <ArticleModal article={activeArticle} onClose={() => setActiveArticle(null)} />
+
+      {/* Subtle Toast */}
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

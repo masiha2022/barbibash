@@ -1,0 +1,6 @@
+{
+  "name": "Barbibash",
+  "description": "فروشگاه تخصصی تناسب اندام، مراقبت گیاهی و زیبایی باربی باش با مشاور هوشمند، محاسبه‌گر BMI و پنل مدیریت آسان محصولات و قیمت‌ها",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

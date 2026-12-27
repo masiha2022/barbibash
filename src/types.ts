@@ -1,0 +1,236 @@
+export type CategoryId = 'slim' | 'fatburn' | 'detox' | 'beauty' | 'body' | 'metabolism';
+
+export type VesselTheme =
+  | 'emerald-bottle'
+  | 'sage-tin'
+  | 'ivory-jar'
+  | 'blush-jar'
+  | 'amber-dropper'
+  | 'charcoal-bottle';
+
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  compareAtPrice?: number;
+}
+
+export interface ProductFaq {
+  question: string;
+  answer: string;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  category: CategoryId;
+  shortDescription: string;
+  description: string;
+  price: number;
+  compareAtPrice?: number;
+  stock: number;
+  inStock: boolean;
+  published?: boolean;
+  featured: boolean;
+  tag?: string;
+  tags?: string[];
+  keywords?: string[];
+  vesselTheme: VesselTheme;
+  imageUrl?: string;
+  gallery?: string[];
+  origin?: string;
+  packCount?: string;
+  benefits: string[];
+  ingredients: string[];
+  usage: string;
+  safetyNote: string;
+  seoMeta?: string;
+  faqs?: ProductFaq[];
+  variants?: ProductVariant[];
+  updatedAt: string;
+}
+
+export interface CategoryInfo {
+  id: CategoryId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  variantLabel?: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface Order {
+  id: string;
+  trackingCode: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  postalCode?: string;
+  postalTrackingNumber?: string;
+  referralSource?: string;
+  paymentMethod: 'cod' | 'card' | 'consult';
+  notes?: string;
+  internalNote?: string;
+  couponCode?: string;
+  discountAmount?: number;
+  items: OrderItem[];
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  status: OrderStatus;
+  createdAt: string;
+}
+
+export interface Review {
+  id: string;
+  productId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  approved: boolean;
+  createdAt: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  percent: number;
+  maxUses: number;
+  usedCount: number;
+  active: boolean;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+export interface RestockAlert {
+  id: string;
+  productId: string;
+  productName: string;
+  phone: string;
+  notified: boolean;
+  createdAt: string;
+}
+
+export interface PriceLogEntry {
+  id: string;
+  productId: string;
+  productName: string;
+  oldPrice: number;
+  newPrice: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface AnalyticsData {
+  productViews: Record<string, number>;
+  whatsappClicks: Record<string, number>;
+  telegramClicks: Record<string, number>;
+  addToCartCount: Record<string, number>;
+  searchQueries: Record<string, number>;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  category: string;
+  readTime: string;
+  publishedAt: string;
+  excerpt: string;
+  content: string[];
+  imageUrl?: string;
+  seoMeta?: string;
+  accentTheme: 'emerald' | 'stone' | 'rosewood';
+}
+
+export interface StoreSettings {
+  brandName: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  heroKicker: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  globalDiscount: number;
+  freeShippingThreshold: number;
+  shippingFee: number;
+  supportPhone: string;
+  whatsappNumber: string;
+  instagramHandle: string;
+  telegramHandle: string;
+  workingHours: string;
+  gaMeasurementId?: string;
+  gscVerification?: string;
+  telegramNotifyConfigured?: boolean;
+}
+
+export interface BootstrapPayload {
+  products: Product[];
+  categories: CategoryInfo[];
+  articles: Article[];
+  reviews: Review[];
+  settings: StoreSettings;
+}
+
+export interface CartItem {
+  productId: string;
+  variantId?: string;
+  variantLabel?: string;
+  quantity: number;
+}
+
+export interface AdvisorRecommendation {
+  productId: string;
+  reason: string;
+}
+
+export interface AdvisorResponse {
+  summary: string;
+  dailyHabits: string[];
+  recommendations: AdvisorRecommendation[];
+  safetyDisclaimer: string;
+}
+
+export interface ProductCopyDraft {
+  shortDescription: string;
+  description: string;
+  benefits: string[];
+  usage: string;
+  seoMeta: string;
+  keywords?: string[];
+}
+
+export interface ArticleDraft {
+  title: string;
+  category: string;
+  readTime: string;
+  excerpt: string;
+  content: string[];
+  seoMeta: string;
+}
+
+export interface AdminHealthSummary {
+  productsCount: number;
+  publishedProductsCount: number;
+  ordersCount: number;
+  articlesCount: number;
+  reviewsCount: number;
+  pendingReviewsCount: number;
+  restockAlertsCount: number;
+  storeSizeBytes: number;
+  uploadsCount: number;
+  uptimeSeconds: number;
+}
