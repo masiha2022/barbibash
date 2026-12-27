@@ -58,6 +58,15 @@ import {
   formatBandRange,
   type PricePosition,
 } from '../utils/marketPricing';
+import {
+  COMPETITOR_CATALOG,
+  loadWatchlist,
+  saveWatchlist,
+  suggestCompetitors,
+  tierLabel,
+  scoreUnknownDomain,
+  type CompetitorProfile,
+} from '../utils/competitorIntel';
 
 interface AdminPanelProps {
   products: Product[];
@@ -201,6 +210,11 @@ export function AdminPanel({
   const [artTopicsLoading, setArtTopicsLoading] = useState(false);
   const [artImageAiLoading, setArtImageAiLoading] = useState(false);
   const [showImageAudit, setShowImageAudit] = useState(false);
+  const [competitorWatchIds, setCompetitorWatchIds] = useState<string[]>(() =>
+    typeof window !== 'undefined' ? loadWatchlist() : ['doctorsalamat']
+  );
+  const [competitorDomainDraft, setCompetitorDomainDraft] = useState('');
+  const [competitorDomainHint, setCompetitorDomainHint] = useState<string | null>(null);
   const [uploadWatermark, setUploadWatermark] = useState(false);
   const [lastOptimizePreview, setLastOptimizePreview] = useState<{
     before?: string;
@@ -694,6 +708,15 @@ export function AdminPanel({
   }, [products]);
 
   const activeAlerts = alerts.filter((a) => !a.notified).length;
+
+
+  useEffect(() => {
+    try {
+      saveWatchlist(competitorWatchIds);
+    } catch {
+      /* ignore */
+    }
+  }, [competitorWatchIds]);
 
   if (!authChecked) {
     return (
@@ -2021,6 +2044,146 @@ export function AdminPanel({
           <p className="text-[10px] text-[#8E6E7F]">
             روی «ویرایش قیمت» بزنید تا محصول در مودال باز شود. راهنمای هر ردیف با نگه داشتن نشانگر روی دکمه دیده می‌شود.
           </p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+          <div>
+            <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">رصد هوشمند رقبا</h2>
+            <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed">
+              فقط رقبای هم‌تراز را برای استعلام قیمت نگه دارید. مرجع اول پیشنهادی:
+              <a href="https://www.doctorsalamat.top/" target="_blank" rel="noreferrer" className="text-[#C62872] font-semibold mx-1">doctorsalamat.top</a>
+              رصد فروشگاه ورزشی یا آگهی‌های پرت در ترب، خطای کف/سقف را بزرگ می‌کند.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#2A1320] dark:text-white">لیست رصد فعال</p>
+            <div className="flex flex-wrap gap-2">
+              {competitorWatchIds.length === 0 && (
+                <span className="text-[11px] text-[#8E6E7F]">هنوز رقیبی انتخاب نشده است.</span>
+              )}
+              {competitorWatchIds.map((id) => {
+                const c = COMPETITOR_CATALOG.find((x) => x.id === id);
+                if (!c) return null;
+                return (
+                  <span
+                    key={id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] bg-[#FFF7FA] dark:bg-[#241B21]"
+                  >
+                    <span className="font-semibold">{c.name}</span>
+                    <span className="text-[#8E6E7F]">{tierLabel(c.tier)}</span>
+                    <button
+                      type="button"
+                      className="text-[#9E2A4F] cursor-pointer"
+                      onClick={() => setCompetitorWatchIds((prev) => prev.filter((x) => x !== id))}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold">پیشنهاد افزودن به رصد (بر اساس تناسب سبد)</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {suggestCompetitors(competitorWatchIds).slice(0, 6).map((c) => (
+                <div
+                  key={c.id}
+                  className={`p-3 rounded-xl border text-xs space-y-1.5 ${
+                    c.tier === 'risky'
+                      ? 'border-amber-300/80 bg-amber-50/50 dark:bg-amber-950/20'
+                      : 'border-[#F1DBE4] dark:border-[#3A2233]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-[#2A1320] dark:text-white">{c.name}</p>
+                    <span className="text-[10px] text-[#C62872] tabular-nums">تناسب {toPersianDigits(c.fitScore)}</span>
+                  </div>
+                  <p className="text-[11px] text-[#6C4F5E]">{c.why}</p>
+                  <p className="text-[10px] text-amber-800 dark:text-amber-200">{c.priceCaution}</p>
+                  <div className="flex items-center gap-2 pt-1">
+                    {c.url ? (
+                      <a href={c.url} target="_blank" rel="noreferrer" className="text-[10px] text-[#C62872] underline">
+                        {c.domain}
+                      </a>
+                    ) : (
+                      <span className="text-[10px] text-[#8E6E7F]">{c.domain}</span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={c.tier === 'avoid'}
+                      onClick={() => setCompetitorWatchIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]))}
+                      className="mr-auto px-2 py-1 rounded bg-[#C62872] text-white text-[10px] disabled:opacity-40 cursor-pointer"
+                    >
+                      افزودن به رصد
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-2 pt-1 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+            <label className="flex-1 min-w-[200px] space-y-1 text-xs">
+              <span className="font-semibold">بررسی دامنه جدید</span>
+              <input
+                value={competitorDomainDraft}
+                onChange={(e) => {
+                  setCompetitorDomainDraft(e.target.value);
+                  setCompetitorDomainHint(null);
+                }}
+                placeholder="مثلاً www.doctorsalamat.top"
+                className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#241B21]"
+                dir="ltr"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                const scored = scoreUnknownDomain(competitorDomainDraft);
+                if (!scored.domain) {
+                  setCompetitorDomainHint('دامنه معتبر وارد کنید.');
+                  return;
+                }
+                setCompetitorDomainHint(
+                  `تناسب حدودی ${toPersianDigits(scored.fitScore)} · سطح: ${tierLabel(scored.tier)} — ${scored.why}`
+                );
+                if (scored.tier === 'avoid' || scored.fitScore < 40) return;
+                const existing = COMPETITOR_CATALOG.find(
+                  (c) => c.domain === scored.domain || scored.domain.endsWith(c.domain)
+                );
+                if (existing) {
+                  setCompetitorWatchIds((prev) => (prev.includes(existing.id) ? prev : [...prev, existing.id]));
+                  return;
+                }
+                // custom id from domain
+                const id = `custom-${scored.domain.replace(/\W/g, '-')}`;
+                if (!COMPETITOR_CATALOG.some((c) => c.id === id)) {
+                  COMPETITOR_CATALOG.push({
+                    id,
+                    domain: scored.domain,
+                    name: scored.domain,
+                    url: `https://${scored.domain}/`,
+                    fitScore: scored.fitScore,
+                    tier: scored.tier,
+                    segments: ['weight_loss'],
+                    why: scored.why,
+                    priceCaution: 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.',
+                    suggested: false,
+                  });
+                }
+                setCompetitorWatchIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+              }}
+              className="px-3 py-2 rounded-lg bg-[#2A1320] text-white text-xs font-semibold cursor-pointer"
+            >
+              ارزیابی و افزودن
+            </button>
+          </div>
+          {competitorDomainHint && (
+            <p className="text-[11px] text-[#6C4F5E]">{competitorDomainHint}</p>
+          )}
         </div>
 
         <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
