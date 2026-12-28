@@ -1,4 +1,5 @@
-// محاسبه cartLines برای پیام واتساپ (کنار cartCount و cartTotal)
+// این بخش را در App.tsx اضافه/جایگزین کنید
+
 const cartLines = useMemo(() => {
   return cart.map((item) => {
     const product = products.find((p) => p.id === item.productId);
@@ -11,7 +12,7 @@ const cartLines = useMemo(() => {
   });
 }, [cart, products]);
 
-// استفاده در JSX:
+// در JSX:
 {settings?.whatsappNumber ? (
   <FloatingWhatsApp
     phone={settings.whatsappNumber.replace(/\D/g, '')}

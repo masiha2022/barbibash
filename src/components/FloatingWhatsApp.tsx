@@ -14,13 +14,21 @@ interface FloatingWhatsAppProps {
   brandName?: string;
   cartCount?: number;
   cartTotal?: number;
-  /** لیست محصولات سبد برای نمایش نام و تعداد در پیام */
   cartLines?: CartLine[];
+}
+
+function toPersianDigits(n: number | string): string {
+  return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+}
+
+function quantityText(q: number): string {
+  if (q === 1) return 'یک عدد';
+  return `${toPersianDigits(q)} عدد`;
 }
 
 /**
  * دکمه شناور واتساپ
- * پیام محاوره‌ای + نام و تعداد محصولات سبد
+ * پیام محاوره‌ای با نام، تعداد و درخواست کارت + هزینه ارسال
  */
 export function FloatingWhatsApp({
   phone,
@@ -53,19 +61,31 @@ export function FloatingWhatsApp({
     let message = defaultMessage;
 
     if (cartCount > 0 && cartLines.length > 0) {
-      const lines = cartLines
-        .map((l) => {
-          const label = l.variantLabel ? `${l.name} (${l.variantLabel})` : l.name;
-          return l.quantity > 1 ? `${label} × ${l.quantity}` : label;
-        })
-        .join('\n• ');
+      const items = cartLines.map((l) => {
+        const name = l.variantLabel ? `${l.name} (${l.variantLabel})` : l.name;
+        return `${quantityText(l.quantity)} ${name}`;
+      });
+
+      let itemsText = '';
+      if (items.length === 1) {
+        itemsText = items[0];
+      } else if (items.length === 2) {
+        itemsText = `${items[0]}\nو ${items[1]}`;
+      } else {
+        itemsText =
+          items.slice(0, -1).join('\n') +
+          '\nو ' +
+          items[items.length - 1];
+      }
 
       const totalText =
-        cartTotal > 0 ? `\nجمع حدودی: ${cartTotal.toLocaleString('fa-IR')} تومان` : '';
+        cartTotal > 0
+          ? `\nقابل پرداخت: ${toPersianDigits(cartTotal.toLocaleString('fa-IR'))} تومان`
+          : '';
 
-      message = `سلام، اینارو می‌خوام سفارش بدم:\n• ${lines}${totalText}\nلطفاً راهنمایی کنید.`;
+      message = `سلام، اینارو می‌خوام سفارش بدم:\n${itemsText}${totalText}\nلطفاً شماره کارت بدید و با هزینه ارسال چقدر واریز کنم.`;
     } else if (cartCount > 0) {
-      message = `سلام، سبدم ${cartCount} تا محصول داره. می‌خوام سفارش بدم.`;
+      message = `سلام، سبدم ${toPersianDigits(cartCount)} تا محصول داره. می‌خوام سفارش بدم.\nلطفاً شماره کارت بدید و با هزینه ارسال چقدر واریز کنم.`;
     }
 
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
@@ -93,11 +113,11 @@ export function FloatingWhatsApp({
     >
       <MessageCircle className="w-6 h-6" strokeWidth={2} />
       <span className="hidden sm:inline text-sm">
-        {cartCount > 0 ? `سفارش (${cartCount})` : 'مشاوره رایگان'}
+        {cartCount > 0 ? `سفارش (${toPersianDigits(cartCount)})` : 'مشاوره رایگان'}
       </span>
       {cartCount > 0 && (
         <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-          {cartCount}
+          {toPersianDigits(cartCount)}
         </span>
       )}
     </button>
