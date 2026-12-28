@@ -1,97 +1,113 @@
 /**
- * لایه ردیابی استاندارد برای GA4 و رویدادهای داخلی
- * با حفظ سازگاری با دامنه فعلی و خرید واتساپ
+ * ردیابی رویدادها — GA4 + سفارشی
+ * پوشش پیشنهادات: 76, 91, 92, 98
  */
 
 declare global {
   interface Window {
-    gtag?: (...args: any[]) => void;
-    dataLayer?: any[];
+    gtag?: (...args: unknown[]) => void;
+    dataLayer?: unknown[];
   }
 }
 
-export function trackEvent(
-  eventName: string,
-  params: Record<string, string | number | boolean | undefined> = {}
-) {
-  // Google Analytics 4
-  if (typeof window !== 'undefined' && window.gtag) {
-    window.gtag('event', eventName, {
-      ...params,
-      send_to: 'default',
-    });
-  }
+type EventParams = Record<string, string | number | boolean | undefined>;
 
-  // dataLayer (برای GTM در صورت استفاده)
-  if (typeof window !== 'undefined' && window.dataLayer) {
-    window.dataLayer.push({
-      event: eventName,
-      ...params,
-    });
-  }
+export function trackEvent(eventName: string, params?: EventParams) {
+  try {
+    // Google Analytics 4
+    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      window.gtag('event', eventName, params);
+    }
 
-  // لاگ توسعه
-  if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development') {
-    console.log('[Track]', eventName, params);
+    // dataLayer (GTM)
+    if (typeof window !== 'undefined' && Array.isArray(window.dataLayer)) {
+      window.dataLayer.push({
+        event: eventName,
+        ...params,
+      });
+    }
+
+    // Console در حالت توسعه
+    if (import.meta.env?.DEV) {
+      console.debug('[track]', eventName, params);
+    }
+  } catch {
+    // silent fail
   }
 }
 
-/** رویدادهای استاندارد پیشنهادی برای funnel کامل */
-export const Events = {
-  VIEW_PRODUCT: 'view_item',
-  VIEW_ITEM_LIST: 'view_item_list',
-  ADD_TO_CART: 'add_to_cart',
-  REMOVE_FROM_CART: 'remove_from_cart',
-  VIEW_CART: 'view_cart',
-  BEGIN_CHECKOUT: 'begin_checkout',
-  GENERATE_LEAD: 'generate_lead', // کلیک واتساپ / ثبت سفارش
-  SEARCH: 'search',
-  SHARE: 'share',
-  SELECT_ITEM: 'select_item',
-  ADD_TO_WISHLIST: 'add_to_wishlist',
-  VIEW_PROMOTION: 'view_promotion',
-  SELECT_PROMOTION: 'select_promotion',
+/** رویدادهای استاندارد فروشگاه */
+export const ShopEvents = {
+  viewProduct: (id: string, name: string, price?: number) =>
+    trackEvent('view_item', {
+      item_id: id,
+      item_name: name,
+      price,
+      currency: 'IRR',
+    }),
+
+  addToCart: (id: string, name: string, quantity = 1, price?: number) =>
+    trackEvent('add_to_cart', {
+      item_id: id,
+      item_name: name,
+      quantity,
+      price,
+      currency: 'IRR',
+    }),
+
+  beginCheckout: (value: number, itemsCount: number) =>
+    trackEvent('begin_checkout', {
+      value,
+      currency: 'IRR',
+      items_count: itemsCount,
+    }),
+
+  generateLead: (source: string, extra?: EventParams) =>
+    trackEvent('generate_lead', { source, ...extra }),
+
+  search: (query: string) => trackEvent('search', { search_term: query }),
+
+  viewArticle: (id: string, title: string) =>
+    trackEvent('view_article', { article_id: id, article_title: title }),
+
+  compareProducts: (ids: string[]) =>
+    trackEvent('compare_products', { product_ids: ids.join(',') }),
+
+  useAdvisor: (bmi?: number, goal?: string) =>
+    trackEvent('use_advisor', { bmi, goal }),
 } as const;
 
-/** ردیابی مشاهده محصول با جزئیات */
-export function trackViewProduct(product: {
-  id: string;
-  name: string;
-  price: number;
-  category?: string;
-}) {
-  trackEvent(Events.VIEW_PRODUCT, {
-    item_id: product.id,
-    item_name: product.name,
-    price: product.price,
-    item_category: product.category,
-    currency: 'IRR',
-  });
+/** UTM helper */
+export function getUtmParams(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const params = new URLSearchParams(window.location.search);
+  const utm: Record<string, string> = {};
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(
+    (key) => {
+      const val = params.get(key);
+      if (val) utm[key] = val;
+    }
+  );
+  return utm;
 }
 
-/** ردیابی افزودن به سبد */
-export function trackAddToCart(product: {
-  id: string;
-  name: string;
-  price: number;
-  quantity?: number;
-  category?: string;
-}) {
-  trackEvent(Events.ADD_TO_CART, {
-    item_id: product.id,
-    item_name: product.name,
-    price: product.price,
-    quantity: product.quantity || 1,
-    item_category: product.category,
-    currency: 'IRR',
-  });
+export function storeUtmOnce() {
+  if (typeof window === 'undefined') return;
+  const utm = getUtmParams();
+  if (Object.keys(utm).length > 0) {
+    try {
+      localStorage.setItem('bb_utm', JSON.stringify(utm));
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
-/** ردیابی شروع چک‌اوت واتساپ */
-export function trackBeginCheckout(value: number, itemsCount: number) {
-  trackEvent(Events.BEGIN_CHECKOUT, {
-    currency: 'IRR',
-    value,
-    items_count: itemsCount,
-  });
+export function getStoredUtm(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem('bb_utm');
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
 }

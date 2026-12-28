@@ -1,12 +1,11 @@
 /**
- * تولید Schema.org کامل برای محصولات، مقالات، سازمان و Breadcrumb
- * کمک به Rich Results گوگل و سئو
+ * Schema.org کامل برای Rich Results
+ * پوشش پیشنهادات: 21, 24, 25, 28
  */
-
 export function productSchema(product: {
   name: string;
   description: string;
-  imageUrl?: string;
+  imageUrl?: string | string[];
   price: number;
   compareAtPrice?: number;
   sku?: string;
@@ -15,13 +14,20 @@ export function productSchema(product: {
   ratingValue?: number;
   reviewCount?: number;
   category?: string;
+  url?: string;
 }) {
-  const schema: any = {
+  const images = Array.isArray(product.imageUrl)
+    ? product.imageUrl
+    : product.imageUrl
+      ? [product.imageUrl]
+      : undefined;
+
+  const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
     description: product.description,
-    image: product.imageUrl,
+    image: images,
     sku: product.sku,
     brand: {
       '@type': 'Brand',
@@ -29,7 +35,7 @@ export function productSchema(product: {
     },
     offers: {
       '@type': 'Offer',
-      url: typeof window !== 'undefined' ? window.location.href : undefined,
+      url: product.url || (typeof window !== 'undefined' ? window.location.href : undefined),
       priceCurrency: 'IRR',
       price: product.price,
       priceValidUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
@@ -63,41 +69,32 @@ export function productSchema(product: {
   return schema;
 }
 
-export function faqSchema(faqs: Array<{ question: string; answer: string }>) {
-  if (!faqs?.length) return null;
-
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map((f) => ({
-      '@type': 'Question',
-      name: f.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: f.answer,
-      },
-    })),
-  };
-}
-
-export function organizationSchema() {
+export function organizationSchema(opts?: {
+  name?: string;
+  url?: string;
+  logo?: string;
+  phone?: string;
+  sameAs?: string[];
+}) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'باربی باش',
-    url: typeof window !== 'undefined' ? window.location.origin : 'https://barbibash.bashbarbi10.workers.dev',
-    logo: typeof window !== 'undefined' ? `${window.location.origin}/images/logo/logo.png` : undefined,
-    description: 'فروشگاه تخصصی مکمل‌های لاغری و تناسب اندام با ضمانت اصالت و مشاوره هوشمند',
+    name: opts?.name || 'باربی باش',
+    url: opts?.url || 'https://barbibash.bashbarbi10.workers.dev',
+    logo: opts?.logo,
     contactPoint: {
       '@type': 'ContactPoint',
+      telephone: opts?.phone,
       contactType: 'customer service',
       availableLanguage: 'Persian',
     },
-    sameAs: [], // اینستاگرام و تلگرام را اینجا اضافه کنید
+    sameAs: opts?.sameAs || [],
   };
 }
 
-export function breadcrumbSchema(items: Array<{ name: string; url: string }>) {
+export function breadcrumbSchema(
+  items: { name: string; url: string }[]
+) {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -110,37 +107,67 @@ export function breadcrumbSchema(items: Array<{ name: string; url: string }>) {
   };
 }
 
-export function websiteSchema() {
+export function articleSchema(article: {
+  title: string;
+  description: string;
+  imageUrl?: string;
+  publishedAt: string;
+  modifiedAt?: string;
+  authorName?: string;
+  url?: string;
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.description,
+    image: article.imageUrl,
+    datePublished: article.publishedAt,
+    dateModified: article.modifiedAt || article.publishedAt,
+    author: {
+      '@type': 'Person',
+      name: article.authorName || 'تیم باربی باش',
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'باربی باش',
+    },
+    mainEntityOfPage: article.url,
+  };
+}
+
+export function faqSchema(
+  questions: { question: string; answer: string }[]
+) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: questions.map((q) => ({
+      '@type': 'Question',
+      name: q.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: q.answer,
+      },
+    })),
+  };
+}
+
+export function websiteSchema(opts?: { url?: string; name?: string }) {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'باربی باش',
-    url: typeof window !== 'undefined' ? window.location.origin : 'https://barbibash.bashbarbi10.workers.dev',
+    name: opts?.name || 'باربی باش',
+    url: opts?.url || 'https://barbibash.bashbarbi10.workers.dev',
     potentialAction: {
       '@type': 'SearchAction',
       target: {
         '@type': 'EntryPoint',
-        urlTemplate: typeof window !== 'undefined' ? `${window.location.origin}/?q={search_term_string}` : undefined,
+        urlTemplate:
+          (opts?.url || 'https://barbibash.bashbarbi10.workers.dev') +
+          '/?q={search_term_string}',
       },
       'query-input': 'required name=search_term_string',
     },
   };
-}
-
-export function injectJsonLd(data: object | null) {
-  if (!data || typeof document === 'undefined') return;
-
-  // جلوگیری از اسکریپت‌های تکراری
-  const existing = document.querySelector(`script[data-schema="${(data as any)['@type'] || 'custom'}"]`);
-  if (existing) existing.remove();
-
-  const script = document.createElement('script');
-  script.type = 'application/ld+json';
-  script.setAttribute('data-schema', (data as any)['@type'] || 'custom');
-  script.text = JSON.stringify(data);
-  document.head.appendChild(script);
-}
-
-export function injectMultipleSchemas(schemas: Array<object | null>) {
-  schemas.filter(Boolean).forEach((s) => injectJsonLd(s));
 }

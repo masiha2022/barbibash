@@ -1,12 +1,23 @@
+# باربی باش — robots.txt بهینه
+# پوشش پیشنهاد: 23
+
 User-agent: *
 Allow: /
+
+# پنل ادمین نباید ایندکس شود
+Disallow: /admin
+Disallow: /api/
+
+# فایل‌های استاتیک و دارایی‌ها آزاد
+Allow: /assets/
+Allow: /images/
+Allow: /*.webp$
+Allow: /*.js$
+Allow: /*.css$
 
 # Sitemap
 Sitemap: https://barbibash.bashbarbi10.workers.dev/sitemap.xml
 
-# Disallow admin and internal
-Disallow: /admin
-Disallow: /api/
-
-# Crawl-delay (optional)
+# Crawl-delay ملایم برای ربات‌های ناشناس
+User-agent: *
 Crawl-delay: 1
