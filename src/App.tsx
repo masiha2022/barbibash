@@ -193,45 +193,68 @@ export default function App() {
   // Modals & drawers
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
+  /** مسیر فعلی — برای رندر اجباری صفحات /advisor و /journal */
+  const [locationPath, setLocationPath] = useState(
+    () => (typeof window !== 'undefined' ? window.location.pathname : '/')
+  );
+
+  const syncLocationPath = useCallback(() => {
+    setLocationPath(window.location.pathname);
+  }, []);
+
+  const [trackOpen, setTrackOpen] = useState(false);
 
   const openProductPage = useCallback((product: Product) => {
+    setMobileMenuOpen(false);
+    setTrackOpen(false);
     setActiveArticle(null);
     setActiveProduct(product);
     pushRecent(product.id);
     navigateTo(productPath(product.id));
+    setLocationPath(productPath(product.id));
   }, [pushRecent]);
 
   const openArticlePage = useCallback((article: Article) => {
+    setMobileMenuOpen(false);
+    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(article);
     navigateTo(articlePath(article.id));
+    setLocationPath(articlePath(article.id));
   }, []);
 
   const openJournalPage = useCallback(() => {
+    setMobileMenuOpen(false);
+    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
     navigateTo(journalPath());
+    setLocationPath(journalPath());
   }, []);
 
   const openAdvisorPage = useCallback(() => {
+    setMobileMenuOpen(false);
+    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
     navigateTo(advisorPath());
+    setLocationPath(advisorPath());
   }, []);
 
   const goHome = useCallback(() => {
+    setMobileMenuOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
     if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
       window.history.replaceState(null, '', '/');
     }
     navigateTo(homePath());
+    setLocationPath(homePath());
   }, []);
 
   const [infoModalOpen, setInfoModalOpen] = useState(false);
-  const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy' | 'privacy' | 'privacy'>('faq');
+  const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy' | 'privacy'>('faq');
   const [cartOpen, setCartOpen] = useState(false);
-  const [trackOpen, setTrackOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const deepLinkHandledRef = useRef(false);
 
@@ -389,7 +412,9 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       redirectLegacyQueryToPath();
-      const route = parsePathname(window.location.pathname);
+      const path = window.location.pathname;
+      setLocationPath(path);
+      const route = parsePathname(path);
       if (route.name === 'admin') {
         setView('admin');
         setActiveProduct(null);
@@ -413,6 +438,7 @@ export default function App() {
         setActiveProduct(null);
         return;
       }
+      // home | journal | advisor
       setActiveProduct(null);
       setActiveArticle(null);
     };
@@ -702,6 +728,22 @@ export default function App() {
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
+    const route = parsePathname(locationPath);
+    const onExtraPage =
+      route.name === 'product' ||
+      route.name === 'article' ||
+      route.name === 'journal' ||
+      route.name === 'advisor';
+    if (onExtraPage) {
+      setActiveProduct(null);
+      setActiveArticle(null);
+      navigateTo(homePath());
+      setLocationPath(homePath());
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }, 80);
+      return;
+    }
     if (view !== 'store') {
       setView('store');
       window.setTimeout(() => {
@@ -761,7 +803,7 @@ export default function App() {
     );
   }
 
-  const pathRoute = parsePathname(window.location.pathname);
+  const pathRoute = parsePathname(locationPath);
   const isIndependentPage =
     view === 'store' &&
     (pathRoute.name === 'product' || pathRoute.name === 'article' || pathRoute.name === 'journal' || pathRoute.name === 'advisor');
@@ -846,6 +888,8 @@ export default function App() {
             productName={activeProduct?.name}
           />
         ) : null}
+        <OrderTrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
+
         {toast && (
           <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
             {toast}
