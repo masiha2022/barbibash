@@ -122,7 +122,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'discount-desc' | 'newest'>('featured');
-  const [visibleCount, setVisibleCount] = useState(8);
+  const [visibleCount, setVisibleCount] = useState(6);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Wishlist (persisted locally)
@@ -776,18 +776,6 @@ export default function App() {
 
       
       {/* Main Content */}
-      {/* Trust signals bar */}
-      <div className="bg-white/80 dark:bg-[#1E111A]/80 border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-2 flex flex-wrap items-center justify-between gap-2">
-          <TrustCounter ordersToday={12} viewersOnline={7} />
-          {settings.globalDiscount && settings.globalDiscount > 0 ? (
-            <CountdownTimer
-              endsAt={Date.now() + 6 * 60 * 60 * 1000}
-              label={`تخفیف ${settings.globalDiscount}٪ تا`}
-            />
-          ) : null}
-        </div>
-      </div>
 
       <main className="flex-1">
         {view === 'admin' ? (
@@ -845,22 +833,8 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Clean 4-column trust strip below the banner */}
-              <div className="mt-7 grid grid-cols-2 lg:grid-cols-4 border-y border-[#F1DBE4] dark:border-[#3A2233] divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#F1DBE4] dark:divide-[#3A2233]">
-                {[
-                  { title: 'ضمانت اصالت و پلمپ', sub: 'ارسال مستقیم با لیبل معتبر و راهنمای مصرف' },
-                  { title: 'مشاوره هوشمند رایگان', sub: 'پیشنهاد اختصاصی بر اساس BMI و هدف شما' },
-                  { title: 'ارسال سریع سراسری', sub: `رایگان برای سفارش بالای ${formatToman(settings.freeShippingThreshold)}` },
-                  { title: 'ثبت سفارش در واتساپ', sub: 'ارسال آماده جزئیات سبد خرید و هماهنگی سریع' },
-                ].map((item, idx) => (
-                  <div key={idx} className="py-3 px-3 sm:px-5 space-y-0.5">
-                    <p className="text-sm font-bold text-[#2A1320] dark:text-[#FDF2F6]">{item.title}</p>
-                    <p className="text-xs text-[#6C4F5E] dark:text-[#D7BCCB]">{item.sub}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Flagship Quick-Look Trio */}
+              {/* trust strip hidden */}
+{/* Flagship Quick-Look Trio */}
               {false && flagshipProducts.length > 0 && (
                 <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
                   {flagshipProducts.map((item, idx) => (
@@ -1326,14 +1300,10 @@ export default function App() {
             </section>
 
             {/* Section 3: Interactive Luxury Curated Ritual Builder */}
-            <RitualBuilderSection
-              products={publishedProducts}
-              onOpenProduct={(p) => setActiveProduct(p)}
-              onAddMultiple={handleAddMultiple}
-            />
+            {/* RitualBuilder hidden for shorter homepage */}
 
             {/* Section 4: Editorial Authenticity & Transparency Story */}
-            <AuthenticitySection onOpenPolicy={openInfoModal} />
+            {/* AuthenticitySection moved off homepage */}
 
             {/* Section 5: Smart BMI & AI Wellness Advisor */}
             <section id="advisor" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6">
@@ -1356,7 +1326,7 @@ export default function App() {
 
             {/* Section 4: Editorial Journal for Organic Visitor Growth */}
             
-            {recentIds.length > 0 && (
+            {false && recentIds.length > 0 && (
               <section className="space-y-4 no-print" aria-label="بازدیدهای اخیر">
                 <div className="flex items-end justify-between gap-3">
                   <div>
@@ -1410,7 +1380,7 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {articles.slice(0, 3).map((article, index) => (
+                {articles.slice(0, 2).map((article, index) => (
                   <button
                     key={article.id}
                     type="button"

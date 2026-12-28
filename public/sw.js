@@ -1,5 +1,5 @@
 /* BarbiBash lightweight PWA service worker */
-const CACHE = 'barbibash-shell-v2';
+const CACHE = 'barbibash-shell-v3';
 const PRECACHE = ['/', '/manifest.webmanifest', '/images/logo/logo.png', '/images/logo/favicon.png'];
 
 self.addEventListener('install', (event) => {
