@@ -1,6 +1,8 @@
 /**
  * یک سطر:
  * [آیکون+عدد سفارش] · [آیکون+عدد بازدید] · [برچسب] [HH][MM][SS] جعبه‌ای و خوانا
+ *
+ * Fix: باکس اعداد تایمر با dir="ltr" تا در صفحه RTL ترتیب ساعت:دقیقه:ثانیه معکوس نشود.
  */
 import { memo, useEffect, useState } from 'react';
 import { Eye, ShoppingBag } from 'lucide-react';
@@ -122,13 +124,16 @@ export const MobileStatsBar = memo(function MobileStatsBar({
           |
         </span>
 
-        {/* تایمر برجسته جعبه‌ای */}
-        <div className="inline-flex items-center gap-1.5" aria-label={`${discountLabel} ${hFa}:${mFa}:${sFa}`}>
+        {/* تایمر برجسته جعبه‌ای — dir=ltr تا ترتیب HH:MM:SS حفظ شود */}
+        <div
+          className="inline-flex items-center gap-1.5"
+          aria-label={`${discountLabel} ${hFa}:${mFa}:${sFa}`}
+        >
           <span className="text-[10px] sm:text-xs font-semibold text-[#C62872] whitespace-nowrap">
             {discountLabel}
           </span>
           {remaining > 0 ? (
-            <span className="inline-flex items-center gap-0.5">
+            <span className="inline-flex items-center gap-0.5" dir="ltr">
               <TimeBox value={hFa} />
               <span className="text-[#C62872] font-bold text-xs px-0.5">:</span>
               <TimeBox value={mFa} />
