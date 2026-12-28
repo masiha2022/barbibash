@@ -1,9 +1,11 @@
 /**
- * موبایل: مارquee از حالت پُر شروع می‌شود — بدون فضای خالی
- * تکنیک: دو کپی یکسان + انیمیشن 0 → -50% (حلقه بی‌نقص)
- * دسکتاپ: گرید ثابت بدون انیمیشن
+ * موبایل: مارquee مطابق عرض واقعی ویوپورت
+ * - آن‌قدر از ۵ عبارت تکرار می‌شود تا حداقل ۲ برابر عرض صفحه پر شود
+ * - حرکت پیکسلی (نه درصدی) → بدون فضای خالی
+ * - از همان ابتدا نوار پُر است
+ * دسکتاپ: گرید ثابت
  */
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { BadgeCheck, RotateCcw, ShieldCheck, Truck, Sparkles } from 'lucide-react';
 
 const CLAIMS = [
@@ -41,14 +43,94 @@ function Pill({
   );
 }
 
-function MarqueeTrack() {
-  // دقیقاً ۲ کپی یکسان → وقتی -50% جابه‌جا شد، کپی دوم جای کپی اول را می‌گیرد
-  const items = [...CLAIMS, ...CLAIMS];
-  return (
-    <div className="bb-marquee-track flex w-max gap-2" dir="ltr" aria-hidden={false}>
-      {items.map(({ icon: Icon, title }, i) => (
-        <Pill key={`${title}-${i}`} Icon={Icon} title={title} />
+function MobileMarquee() {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [repeat, setRepeat] = useState(4);
+  const offsetRef = useRef(0);
+  const rafRef = useRef(0);
+  const groupWidthRef = useRef(0);
+  const pausedRef = useRef(false);
+
+  // اندازه‌گیری: چند بار ۵تایی لازم است تا ≥ ۲× عرض صفحه؟
+  useEffect(() => {
+    const measure = () => {
+      const viewport = viewportRef.current;
+      const group = groupRef.current;
+      if (!viewport || !group) return;
+      const vw = viewport.clientWidth;
+      const gw = group.scrollWidth;
+      if (gw <= 0 || vw <= 0) return;
+      // حداقل ۲ گروه کامل، و مجموعاً ≥ ۲.۵ برابر عرض صفحه
+      const need = Math.max(2, Math.ceil((vw * 2.5) / gw) + 1);
+      setRepeat(need);
+      groupWidthRef.current = gw;
+    };
+
+    measure();
+    // بعد از رندر تکرارها دوباره اندازه بگیر
+    const t = window.setTimeout(measure, 50);
+    window.addEventListener('resize', measure);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', measure);
+    };
+  }, [repeat]);
+
+  // حرکت پیوسته با پیکسل — سرعت ثابت (~۳۵px/s)
+  useEffect(() => {
+    const SPEED = 32; // px per second
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      const gw = groupWidthRef.current;
+      const track = trackRef.current;
+      if (track && gw > 0 && !pausedRef.current) {
+        offsetRef.current += SPEED * dt;
+        // وقتی یک گروه کامل رد شد، بدون پرش برگرد
+        if (offsetRef.current >= gw) {
+          offsetRef.current -= gw;
+        }
+        track.style.transform = `translate3d(${-offsetRef.current}px,0,0)`;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [repeat]);
+
+  const groups = Array.from({ length: repeat }, (_, g) => (
+    <div
+      key={g}
+      ref={g === 0 ? groupRef : undefined}
+      data-group={g}
+      className="flex gap-2 shrink-0"
+    >
+      {CLAIMS.map(({ icon: Icon, title }) => (
+        <Pill key={`${g}-${title}`} Icon={Icon} title={title} />
       ))}
+    </div>
+  ));
+
+  return (
+    <div
+      ref={viewportRef}
+      className="relative overflow-hidden py-2.5 w-full"
+      onTouchStart={() => {
+        pausedRef.current = true;
+      }}
+      onTouchEnd={() => {
+        pausedRef.current = false;
+      }}
+    >
+      <div ref={trackRef} className="flex w-max gap-2 will-change-transform" dir="ltr">
+        {groups}
+      </div>
     </div>
   );
 }
@@ -59,47 +141,10 @@ export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }:
       className={`border-y border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] ${className}`}
       aria-label="مزایای خرید از باربی باش"
     >
-      {/* موبایل: شروع از حالت پُر، حرکت پیوسته، بدون گپ */}
-      <div className="sm:hidden relative overflow-hidden py-2.5">
-        <div className="bb-marquee-viewport">
-          <MarqueeTrack />
-        </div>
-
-        <style>{`
-          .bb-marquee-viewport {
-            overflow: hidden;
-            width: 100%;
-          }
-          /* از 0 شروع می‌شود (محتوا همین حالا دیده می‌شود)
-             تا -50% (نیمهٔ اول خارج، نیمهٔ دوم دقیقاً جای آن) */
-          @keyframes bb-marquee-seamless {
-            from { transform: translate3d(0, 0, 0); }
-            to   { transform: translate3d(-50%, 0, 0); }
-          }
-          .bb-marquee-track {
-            animation: bb-marquee-seamless 18s linear infinite;
-            will-change: transform;
-            backface-visibility: hidden;
-          }
-          /* مکث کوتاه روی لمس/هاور اختیاری */
-          .bb-marquee-viewport:active .bb-marquee-track {
-            animation-play-state: paused;
-          }
-          @media (prefers-reduced-motion: reduce) {
-            .bb-marquee-track {
-              animation: none;
-              flex-wrap: wrap;
-              justify-content: center;
-              width: 100%;
-              max-width: 100%;
-              padding: 0 0.5rem;
-              row-gap: 0.35rem;
-            }
-          }
-        `}</style>
+      <div className="sm:hidden">
+        <MobileMarquee />
       </div>
 
-      {/* دسکتاپ: ثابت */}
       <div className="hidden sm:block max-w-7xl mx-auto px-6 lg:px-10 py-5">
         <div className="grid grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-4">
           {CLAIMS_DESKTOP.map(({ icon: Icon, title, sub }) => (
