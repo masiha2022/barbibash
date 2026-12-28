@@ -1,0 +1,136 @@
+# پاکسازی فایل‌های اضافی ریپو — فقط با اجرای دستی (workflow_dispatch)
+# مسیر: .github/workflows/cleanup-extra-files.yml
+#
+# استفاده:
+#   Actions → Cleanup extra repository files → Run workflow
+#   dry_run=true  → فقط گزارش
+#   dry_run=false → branch + PR با حذف‌ها
+
+name: Cleanup extra repository files
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "فقط گزارش (true) یا اعمال و ساخت PR (false)"
+        required: true
+        type: boolean
+        default: true
+      include_optional:
+        description: "حذف مستندات فرآیند اختیاری (docs/HOW-TO-APPLY و ...)"
+        required: false
+        type: boolean
+        default: false
+      include_review:
+        description: "شامل data/store.json و sessions.json (با احتیاط)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: cleanup-extra-files
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: pip install pyyaml
+
+      - name: Verify manifest exists
+        run: |
+          test -f scripts/cleanup/cleanup-extra-files.yaml
+          test -f scripts/cleanup/apply-cleanup.py
+
+      - name: List targets (always)
+        run: |
+          ARGS=(--list)
+          if [ "${{ inputs.include_optional }}" = "true" ]; then
+            ARGS+=(--include-optional)
+          fi
+          if [ "${{ inputs.include_review }}" = "true" ]; then
+            ARGS+=(--include-review)
+          fi
+          python3 scripts/cleanup/apply-cleanup.py "${ARGS[@]}"
+
+      - name: Dry-run git rm plan
+        if: ${{ inputs.dry_run }}
+        run: |
+          ARGS=()
+          if [ "${{ inputs.include_optional }}" = "true" ]; then
+            ARGS+=(--include-optional)
+          fi
+          if [ "${{ inputs.include_review }}" = "true" ]; then
+            ARGS+=(--include-review)
+          fi
+          python3 scripts/cleanup/apply-cleanup.py "${ARGS[@]}"
+          echo "::notice::Dry-run کامل شد. برای اعمال، workflow را با dry_run=false دوباره اجرا کنید."
+
+      - name: Apply cleanup on branch
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/cleanup-extra-files-$(date -u +%Y%m%d-%H%M)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+
+          ARGS=(--execute)
+          if [ "${{ inputs.include_optional }}" = "true" ]; then
+            ARGS+=(--include-optional)
+          fi
+          if [ "${{ inputs.include_review }}" = "true" ]; then
+            ARGS+=(--include-review)
+          fi
+          python3 scripts/cleanup/apply-cleanup.py "${ARGS[@]}"
+
+          if git diff --cached --quiet && git diff --quiet; then
+            echo "Nothing to commit (paths already absent)."
+            echo "BRANCH=" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          git add -A
+          git commit -m "chore: remove staging folders, duplicate root images, temp docs"
+          git push -u origin "$BRANCH"
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+
+      - name: Open Pull Request
+        if: ${{ !inputs.dry_run && env.BRANCH != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr create \
+            --base "${{ github.event.repository.default_branch }}" \
+            --head "$BRANCH" \
+            --title "chore: پاکسازی فایل‌های اضافی ریپو" \
+            --body "$(cat <<'BODY'
+          ## پاکسازی خودکار
+
+          این PR توسط workflow **Cleanup extra repository files** ساخته شده است.
+
+          ### حذف‌ها (مانیفست)
+          - پوشه‌های staging: \`01-ui-ux\` … \`10-content-ops/\` و \`upgrades/\`
+          - تصاویر تکراری \`*.webp\` در ریشه (نسخه رسمی: \`public/images/products/\`)
+          - مستندات موقت دیپلوی
+
+          مانیفست: \`scripts/cleanup/cleanup-extra-files.yaml\`
+
+          لطفاً پس از merge یک‌بار \`npm run build\` را چک کنید.
+          BODY
+          )"
