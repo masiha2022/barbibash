@@ -2,12 +2,19 @@ import { ArrowRight, X } from 'lucide-react';
 import type { Article, Product } from '../types';
 import { formatDateFa, formatToman } from '../utils/format';
 import { articlePath, productPath } from '../utils/routes';
+import {
+  findProductLinksInText,
+  findRelatedArticles,
+  linkifyParagraph,
+} from '../utils/internalLinks';
 
 interface ArticleModalProps {
   article: Article | null;
   products?: Product[];
+  articles?: Article[];
   onClose: () => void;
   onOpenProduct?: (product: Product) => void;
+  onOpenArticle?: (article: Article) => void;
   /** modal = لایه | page = صفحه مستقل */
   presentation?: 'modal' | 'page';
 }
@@ -43,12 +50,19 @@ function pickRelatedProducts(article: Article, products: Product[], limit = 3): 
 export function ArticleModal({
   article,
   products = [],
+  articles = [],
   onClose,
   onOpenProduct,
+  onOpenArticle,
   presentation = 'modal',
 }: ArticleModalProps) {
   if (!article) return null;
   const related = pickRelatedProducts(article, products, 3);
+  const fullText = `${article.title} ${article.excerpt} ${(article.content || []).join(' ')}`;
+  const textProductHits = findProductLinksInText(fullText, products, 5);
+  const relatedArticles = findRelatedArticles(article, articles, 4);
+  const linkedIds = new Set<string>();
+
   const isPage = presentation === 'page';
   const shareUrl =
     typeof window !== 'undefined'
@@ -109,10 +123,50 @@ export function ArticleModal({
         </p>
 
         <div className="space-y-4 text-[15px] leading-[1.9] text-[#473B41] dark:text-[#C0B1B8]">
-          {(article.content || []).map((para, idx) => (
-            <p key={idx}>{para}</p>
-          ))}
+          {(article.content || []).map((para, idx) => {
+            const parts = linkifyParagraph(para, products, linkedIds);
+            return (
+              <p key={idx}>
+                {parts.map((part, i) =>
+                  part.href ? (
+                    <button
+                      key={i}
+                      type="button"
+                      className="text-[#C62872] font-semibold underline-offset-2 hover:underline cursor-pointer"
+                      onClick={() => {
+                        const p = products.find((x) => productPath(x.id) === part.href);
+                        if (p) onOpenProduct?.(p);
+                      }}
+                    >
+                      {part.text}
+                    </button>
+                  ) : (
+                    <span key={i}>{part.text}</span>
+                  )
+                )}
+              </p>
+            );
+          })}
         </div>
+
+        {textProductHits.length > 0 && (
+          <div className="pt-2 flex flex-wrap gap-2">
+            <span className="text-[11px] text-[#8E6E7F] w-full">محصولات اشاره‌شده در مطلب:</span>
+            {textProductHits.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => {
+                  const p = products.find((x) => x.id === h.id);
+                  if (p) onOpenProduct?.(p);
+                }}
+                className="px-3 py-1.5 rounded-full text-[11px] font-semibold border border-[#F1DBE4] dark:border-[#3A2233] text-[#C62872] hover:bg-[#FFF7FA] cursor-pointer"
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {related.length > 0 && (
           <div className="pt-4 border-t border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
@@ -130,6 +184,28 @@ export function ArticleModal({
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {relatedArticles.length > 0 && (
+          <div className="pt-4 border-t border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+            <p className="text-sm font-bold text-[#2A1320] dark:text-white">مقالات مرتبط</p>
+            <ul className="space-y-2">
+              {relatedArticles.map((h) => (
+                <li key={h.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const a = articles.find((x) => x.id === h.id);
+                      if (a) onOpenArticle?.(a);
+                    }}
+                    className="text-right text-sm text-[#C62872] hover:underline cursor-pointer"
+                  >
+                    {h.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

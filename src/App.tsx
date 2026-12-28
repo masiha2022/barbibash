@@ -837,7 +837,9 @@ export default function App() {
           <ArticleModal
             article={activeArticle}
             products={publishedProducts}
+            articles={articles}
             presentation="page"
+            onOpenArticle={openArticlePage}
             onClose={() => {
               navigateTo(journalPath());
               setActiveArticle(null);

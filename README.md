@@ -32,3 +32,11 @@ worker/index.ts
 ```bash
 npm run build && npx wrangler deploy
 ```
+
+
+## لینک داخلی + استخراج doctorsalamat
+- گزارش: `docs/DOCTORSALAMAT-EXTRACT.md`
+- راهنما: `docs/INTERNAL-LINKS.md`
+- کد: `src/utils/internalLinks.ts` (در ArticleModal فعال است)
+
+سایت doctorsalamat.top در زمان استخراج کاتالوگ فنی قابل‌خواندن نداد؛ ادعای تبلیغاتی کپی نشده است.
