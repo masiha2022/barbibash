@@ -28,6 +28,13 @@ import { RitualBuilderSection } from './components/RitualBuilderSection';
 import { StudioVessel } from './components/StudioVessel';
 import { WellnessAdvisorSection } from './components/WellnessAdvisorSection';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+import { SkeletonGrid } from './components/SkeletonCard';
+import { MedicalDisclaimer } from './components/MedicalDisclaimer';
+import { CountdownTimer } from './components/CountdownTimer';
+import { ExitIntentPopup } from './components/ExitIntentPopup';
+import { TrustCounter } from './components/TrustCounter';
+import { captureReferralFromUrl } from './utils/referral';
+import { storeUtmOnce } from './utils/tracking';
 import type {
   Article,
   CartItem,
@@ -84,6 +91,12 @@ export default function App() {
       // ignore storage errors
     }
   }, [darkMode]);
+
+  // Capture UTM and referral code on first load
+  useEffect(() => {
+    storeUtmOnce();
+    captureReferralFromUrl();
+  }, []);
 
   // Catalog filters
   const [selectedCategory, setSelectedCategory] = useState<'all' | CategoryId>('all');
@@ -465,6 +478,18 @@ export default function App() {
     }, 0);
   }, [cart, products]);
 
+  const cartLines = useMemo(() => {
+    return cart.map((item) => {
+      const product = products.find((p) => p.id === item.productId);
+      return {
+        name: product?.name || 'محصول',
+        quantity: item.quantity,
+        variantLabel: item.variantLabel,
+        price: product?.price,
+      };
+    });
+  }, [cart, products]);
+
   const toggleCompareProduct = useCallback(
     (id: string) => {
       setCompareIds((prev) => {
@@ -577,8 +602,17 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] flex items-center justify-center">
-        <p className="text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">در حال بارگذاری فروشگاه باربی باش...</p>
+      <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] flex flex-col">
+        <div className="flex-1 max-w-7xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-10">
+          <div className="mb-8 space-y-3">
+            <div className="h-8 w-48 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse" />
+            <div className="h-4 w-72 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
+          </div>
+          <SkeletonGrid count={8} />
+          <p className="mt-8 text-center text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">
+            در حال بارگذاری فروشگاه باربی باش...
+          </p>
+        </div>
       </div>
     );
   }
@@ -755,6 +789,19 @@ export default function App() {
       </header>
 
       {/* Main Content */}
+      {/* Trust signals bar */}
+      <div className="bg-white/80 dark:bg-[#1E111A]/80 border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-2 flex flex-wrap items-center justify-between gap-2">
+          <TrustCounter ordersToday={12} viewersOnline={7} />
+          {settings.globalDiscount && settings.globalDiscount > 0 ? (
+            <CountdownTimer
+              endsAt={Date.now() + 6 * 60 * 60 * 1000}
+              label={`تخفیف ${settings.globalDiscount}٪ تا`}
+            />
+          ) : null}
+        </div>
+      </div>
+
       <main className="flex-1">
         {view === 'admin' ? (
           <Suspense
@@ -1485,8 +1532,11 @@ export default function App() {
             </div>
           </div>
         </div>
-        <div className="border-t border-[#F1DBE4] dark:border-[#3A2233] py-4 px-5 sm:px-8 lg:px-10 text-center text-xs text-[#8E6E7F]">
-          © {toPersianDigits(1405)} {settings.brandName} · تمامی حقوق محفوظ است.
+        <div className="border-t border-[#F1DBE4] dark:border-[#3A2233] py-4 px-5 sm:px-8 lg:px-10 space-y-3">
+          <MedicalDisclaimer variant="footer" className="text-center max-w-3xl mx-auto" />
+          <p className="text-center text-xs text-[#8E6E7F]">
+            © {toPersianDigits(1405)} {settings.brandName} · تمامی حقوق محفوظ است.
+          </p>
         </div>
       </footer>
 
@@ -1549,7 +1599,19 @@ export default function App() {
           phone={settings.whatsappNumber.replace(/\D/g, '')}
           cartCount={cartCount}
           cartTotal={cartTotal}
-          brandName="باربی باش"
+          cartLines={cartLines}
+          brandName={settings.brandName || 'باربی باش'}
+          currentPage={activeProduct ? 'product' : activeArticle ? 'article' : cartOpen ? 'cart' : 'home'}
+          productName={activeProduct?.name}
+        />
+      ) : null}
+
+      {/* Exit-intent popup for desktop */}
+      {settings?.whatsappNumber ? (
+        <ExitIntentPopup
+          phone={settings.whatsappNumber.replace(/\D/g, '')}
+          enabled={view === 'store' && !cartOpen}
+          discountText={settings.globalDiscount ? `${settings.globalDiscount}٪ تخفیف ویژه برای سفارش امروز` : '۵٪ تخفیف ویژه برای سفارش امروز'}
         />
       ) : null}
 
