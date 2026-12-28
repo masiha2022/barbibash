@@ -10,6 +10,11 @@ import {
   getTagBadgeClasses,
   toPersianDigits,
 } from '../utils/format';
+import {
+  extractPreservedClaims,
+  extractWeightClaims,
+  fullProductCopy,
+} from '../utils/productClaims';
 import { StudioVessel } from './StudioVessel';
 
 interface ProductDetailModalProps {
@@ -292,6 +297,35 @@ export function ProductDetailModal({
               <p className="text-sm sm:text-[15px] leading-7 text-[#6C4F5E] dark:text-[#CFC2C8] whitespace-pre-line">
                 {product.shortDescription || product.description}
               </p>
+
+                {/* ادعاهای فروش استخراج‌شده از متن — حذف نمی‌شوند */}
+                {(() => {
+                  const copy = fullProductCopy(product);
+                  const claims = extractPreservedClaims(copy);
+                  const weights = extractWeightClaims(copy);
+                  if (!claims.length && !weights.length) return null;
+                  return (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {claims.map((c) => (
+                        <span
+                          key={c}
+                          className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#C62872]/10 text-[#C62872] border border-[#C62872]/25"
+                        >
+                          {c}
+                        </span>
+                      ))}
+                      {weights.map((w, i) => (
+                        <span
+                          key={`w-${i}`}
+                          className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                        >
+                          {w}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
+
             </div>
 
             {/* Variant selector (e.g. 30-count / 60-count) */}

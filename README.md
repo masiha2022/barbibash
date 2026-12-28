@@ -40,3 +40,9 @@ npm run build && npx wrangler deploy
 - کد: `src/utils/internalLinks.ts` (در ArticleModal فعال است)
 
 سایت doctorsalamat.top در زمان استخراج کاتالوگ فنی قابل‌خواندن نداد؛ ادعای تبلیغاتی کپی نشده است.
+
+
+## ادعاهای بازاریابی (درخواست شما)
+- `ClaimTrustStrip`: بدون عوارض، بدون بازگشت وزن، ضمانت اصالت، تضمین بهترین قیمت، ارسال سراسر کشور
+- `SuccessStories`: نظرات نمونه با اعداد کاهش وزن (۳۰ / ۱۵ / ۱۲ کیلو)
+- متن پیشنهادی پنل: `docs/MARKETING-CLAIMS.md`

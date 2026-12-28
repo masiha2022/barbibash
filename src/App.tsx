@@ -34,6 +34,8 @@ import { CountdownTimer } from './components/CountdownTimer';
 import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
+import { ClaimTrustStrip } from './components/ClaimTrustStrip';
+import { SuccessStories } from './components/SuccessStories';
 import { TrustCounter } from './components/TrustCounter';
 import { captureReferralFromUrl } from './utils/referral';
 import { storeUtmOnce } from './utils/tracking';
@@ -941,7 +943,7 @@ export default function App() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
             <button
               type="button"
-              onClick={() => scrollToSection('catalog')}
+              onClick={() => scrollToSection('products')}
               className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               فروشگاه
@@ -995,7 +997,7 @@ export default function App() {
           <div className="md:hidden border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] px-5 py-3 flex flex-col gap-1 text-sm font-medium text-[#473B41] dark:text-[#E0D5DA]">
             <button
               type="button"
-              onClick={() => scrollToSection('catalog')}
+              onClick={() => scrollToSection('products')}
               className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
             >
               فروشگاه
@@ -1042,6 +1044,7 @@ export default function App() {
         </div>
       </div>
 
+      <ClaimTrustStrip />
       <main className="flex-1">
         {view === 'admin' ? (
           <Suspense
@@ -1081,7 +1084,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-6 pt-2">
                     <button
                       type="button"
-                      onClick={() => scrollToSection('catalog')}
+                      onClick={() => scrollToSection('products')}
                       className="tag-shimmer px-7 py-3.5 rounded-xl bg-gradient-to-l from-[#C62872] to-[#EC4899] hover:from-[#A31D5C] hover:to-[#DB2777] text-white text-sm font-semibold inline-flex items-center gap-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#EC4899]/35 active:scale-[0.98] whitespace-nowrap shadow-lg shadow-black/25 cursor-pointer"
                     >
                       <span>مشاهده محصولات</span>
@@ -1571,6 +1574,8 @@ export default function App() {
             {/* AuthenticitySection moved off homepage */}
 
             {/* Section 5: Smart BMI & AI Wellness Advisor */}
+            <SuccessStories brandName={settings.brandName || 'باربی باش'} />
+
             <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <button
@@ -1721,11 +1726,11 @@ export default function App() {
             <div className="space-y-1">
               <p className="text-sm font-bold text-[#2A1320] dark:text-[#FDF2F6]">{settings.brandName}</p>
               <p className="text-[11px] text-[#8E6E7F] leading-relaxed max-w-md">
-                مکمل غذایی است؛ جایگزین مشاوره پزشکی نیست.
+                بدون عوارض آزاردهنده · بدون بازگشت وزن با مصرف منظم · تضمین بهترین قیمت · مکمل غذایی است.
               </p>
             </div>
             <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
-              <button type="button" onClick={() => scrollToSection('catalog')} className="hover:text-[#C62872] cursor-pointer">فروشگاه</button>
+              <button type="button" onClick={() => scrollToSection('products')} className="hover:text-[#C62872] cursor-pointer">فروشگاه</button>
               <button type="button" onClick={openAdvisorPage} className="hover:text-[#C62872] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[#C62872] cursor-pointer">مجله</button>
               <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[#C62872] cursor-pointer">پیگیری سفارش</button>
