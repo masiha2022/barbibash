@@ -1,0 +1,37 @@
+/* الحاق به انتهای src/index.css یا import در main */
+
+/* رندر تنبل سکشن‌های خارج از ویوپورت */
+.content-visibility-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 320px;
+}
+
+/* اسکرول افقی بدون نوار */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* کاهش motion برای کاربرانی که درخواست می‌کنند */
+@media (prefers-reduced-motion: reduce) {
+  .animate-slow-zoom,
+  .animate-ambient-glow,
+  .animate-bounce,
+  .animate-fade-up,
+  .animate-card-rise {
+    animation: none !important;
+  }
+  .group:hover .group-hover\:scale-\[1\.04\] {
+    transform: none !important;
+  }
+}
+
+/* دسکتاپ: گرید محصولات ۴ ستونه در صفحات خیلی عریض */
+@media (min-width: 1280px) {
+  .products-grid-responsive {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

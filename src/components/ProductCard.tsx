@@ -1,32 +1,37 @@
 /**
- * کارت محصول بهینه‌شده با hover سه‌بعدی ملایم + micro-interaction
- * مسیر پیشنهادی: src/components/ProductCard.tsx
- * (می‌تواند جایگزین یا تکمیل‌کننده کارت فعلی باشد)
+ * کارت محصول — memo + تصویر lazy + هاور دسکتاپ بدون layout thrash
  */
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { ShoppingCart, Heart, Scale } from 'lucide-react';
-import { OptimizedImage } from './OptimizedImage'; // یا مسیر واقعی
-import { Badge } from './Badge';
+import { OptimizedImage } from './OptimizedImage';
+
+export interface ProductCardProduct {
+  id: string;
+  name: string;
+  price: number;
+  compareAtPrice?: number;
+  imageUrl?: string;
+  tag?: string;
+  tags?: string[];
+  stock: number;
+  origin?: string;
+  packCount?: string;
+}
 
 interface ProductCardProps {
-  product: {
-    id: string;
-    name: string;
-    price: number;
-    compareAtPrice?: number;
-    imageUrl?: string;
-    tag?: string;
-    tags?: string[];
-    stock: number;
-    origin?: string;
-    packCount?: string;
-  };
+  product: ProductCardProduct;
   onAdd: (id: string) => void;
   onOpen: (id: string) => void;
   onToggleWishlist?: (id: string) => void;
   onCompare?: (id: string) => void;
   isWishlisted?: boolean;
   formatToman: (n: number) => string;
+  /** اولویت تصویر (۲–۳ کارت اول) */
+  priority?: boolean;
+}
+
+function toPersianDigits(n: number | string): string {
+  return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 }
 
 function ProductCardInner({
@@ -37,107 +42,125 @@ function ProductCardInner({
   onCompare,
   isWishlisted,
   formatToman,
+  priority = false,
 }: ProductCardProps) {
   const discount =
     product.compareAtPrice && product.compareAtPrice > product.price
       ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
       : 0;
+  const available = product.stock > 0;
+  const isLowStock = available && product.stock <= 5;
 
-  const isLowStock = product.stock > 0 && product.stock <= 5;
+  const open = useCallback(() => onOpen(product.id), [onOpen, product.id]);
+  const add = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (available) onAdd(product.id);
+    },
+    [onAdd, product.id, available]
+  );
 
   return (
     <article
-      className="group relative bg-white rounded-2xl border border-[#F1DBE4] overflow-hidden
-                 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-[#E8B4C8]
-                 transition-all duration-300 ease-out cursor-pointer"
-      onClick={() => onOpen(product.id)}
+      className="
+        group relative bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233]
+        overflow-hidden shadow-sm
+        transition-[transform,box-shadow,border-color] duration-300 ease-out
+        hover:shadow-xl hover:-translate-y-1 hover:border-[#E8B4C8]
+        cursor-pointer content-visibility-auto
+        will-change-transform
+      "
+      style={{ containIntrinsicSize: '280px 380px' }}
+      onClick={open}
     >
-      {/* Image */}
-      <div className="relative aspect-square overflow-hidden">
+      <div className="relative aspect-square overflow-hidden bg-[#FFF7FA] dark:bg-[#190E16]">
         <OptimizedImage
-          src={product.imageUrl || '/placeholder.webp'}
+          src={product.imageUrl || '/images/logo/logo.png'}
           alt={product.name}
-          className="group-hover:scale-105 transition-transform duration-500"
           aspectRatio="1/1"
+          priority={priority}
+          className="w-full h-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         />
 
-        {/* Badges */}
-        <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
-          {product.tag === 'پرفروش' && <Badge variant="bestseller">پرفروش</Badge>}
-          {product.tag === 'جدید' && <Badge variant="new">جدید</Badge>}
-          {product.tag === 'محبوب' && <Badge variant="popular">محبوب</Badge>}
-          {discount > 0 && <Badge variant="discount">{discount}٪</Badge>}
+        <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5 items-end max-w-[70%]">
+          {discount > 0 && (
+            <span className="px-2 py-0.5 rounded-md bg-[#C62872] text-white text-[10px] font-bold">
+              {toPersianDigits(discount)}٪
+            </span>
+          )}
           {isLowStock && (
-            <Badge variant="lowstock" pulse>
-              فقط {product.stock} عدد
-            </Badge>
+            <span className="px-2 py-0.5 rounded-md bg-amber-500/90 text-white text-[10px] font-bold">
+              موجودی کم
+            </span>
+          )}
+          {!available && (
+            <span className="px-2 py-0.5 rounded-md bg-[#2A1320]/75 text-white text-[10px] font-bold">
+              ناموجود
+            </span>
           )}
         </div>
 
-        {/* Quick actions */}
-        <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+        <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           {onToggleWishlist && (
             <button
               type="button"
+              aria-label="علاقه‌مندی"
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleWishlist(product.id);
               }}
-              className="w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:bg-white"
+              className="w-9 h-9 rounded-full bg-white/95 dark:bg-[#2A1A24]/95 border border-[#F1DBE4] flex items-center justify-center shadow-sm"
             >
               <Heart
-                size={14}
-                className={isWishlisted ? 'fill-[#C62872] text-[#C62872]' : 'text-[#6C4F5E]'}
+                className={`w-4 h-4 ${isWishlisted ? 'fill-[#C62872] text-[#C62872]' : 'text-[#6C4F5E]'}`}
               />
             </button>
           )}
           {onCompare && (
             <button
               type="button"
+              aria-label="مقایسه"
               onClick={(e) => {
                 e.stopPropagation();
                 onCompare(product.id);
               }}
-              className="w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:bg-white"
+              className="w-9 h-9 rounded-full bg-white/95 dark:bg-[#2A1A24]/95 border border-[#F1DBE4] flex items-center justify-center shadow-sm"
             >
-              <Scale size={14} className="text-[#6C4F5E]" />
+              <Scale className="w-4 h-4 text-[#6C4F5E]" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Content */}
-      <div className="p-3 space-y-2">
-        <div className="text-[10px] text-[#9A7A88] flex gap-1">
-          {product.origin && <span>{product.origin}</span>}
-          {product.packCount && <span>· {product.packCount}</span>}
-        </div>
-
-        <h3 className="text-sm font-semibold text-[#2A1320] line-clamp-2 leading-snug min-h-[2.5rem]">
+      <div className="p-3.5 sm:p-4 space-y-2">
+        <h3 className="text-sm sm:text-[15px] font-bold text-[#2A1320] dark:text-white leading-snug line-clamp-2 min-h-[2.5rem]">
           {product.name}
         </h3>
-
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <div className="text-base font-bold text-[#C62872]">{formatToman(product.price)}</div>
+        {(product.origin || product.packCount) && (
+          <p className="text-[11px] text-[#8E6E7F] line-clamp-1">
+            {[product.origin, product.packCount].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        <div className="flex items-end justify-between gap-2 pt-1">
+          <div className="min-w-0">
+            <p className="text-base sm:text-lg font-extrabold text-[#C62872] tabular-nums">
+              {formatToman(product.price)}
+            </p>
             {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <div className="text-[11px] text-[#9A7A88] line-through">
+              <p className="text-[11px] text-[#9A7A88] line-through tabular-nums">
                 {formatToman(product.compareAtPrice)}
-              </div>
+              </p>
             )}
           </div>
-
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAdd(product.id);
-            }}
-            className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#C62872] text-white
-                       hover:bg-[#A91E5C] active:scale-90 transition-all shadow-md shadow-[#C62872]/30"
+            disabled={!available}
+            onClick={add}
+            className="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#C62872] disabled:bg-[#C62872]/40 text-white flex items-center justify-center hover:bg-[#A31D5C] active:scale-95 transition-transform"
             aria-label="افزودن به سبد"
           >
-            <ShoppingCart size={16} />
+            <ShoppingCart className="w-4 h-4" />
           </button>
         </div>
       </div>
