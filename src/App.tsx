@@ -55,7 +55,15 @@ import {
   getTagBadgeClasses,
   toPersianDigits,
 } from './utils/format';
-import { injectStoreSchema, injectVerificationMeta, updatePageMeta, trackGaEvent } from './utils/seo';
+import {
+  injectStoreSchema,
+  injectVerificationMeta,
+  updatePageMeta,
+  trackGaEvent,
+  injectProductPageSchema,
+  clearProductPageSchema,
+  buildProductSeoDescription,
+} from './utils/seo';
 import {
   articlePath,
   homePath,
@@ -327,21 +335,33 @@ export default function App() {
     if (!settings) return;
     const origin = window.location.origin;
     if (activeProduct) {
-      updatePageMeta(
-        `${activeProduct.name} | ${settings.brandName}`,
-        activeProduct.seoMeta || activeProduct.shortDescription,
-        {
-          image: activeProduct.imageUrl || activeProduct.gallery?.[0],
-          url: `${origin}${productPath(activeProduct.id)}`,
-          type: 'product',
-        }
-      );
+      const catLabel =
+        categories.find((c) => c.id === activeProduct.category)?.label || activeProduct.category;
+      const desc = buildProductSeoDescription(activeProduct);
+      const titleBits = [
+        activeProduct.name,
+        activeProduct.origin ? activeProduct.origin : null,
+        activeProduct.packCount ? activeProduct.packCount : null,
+        settings.brandName,
+      ].filter(Boolean);
+      updatePageMeta(titleBits.join(' | '), desc, {
+        image: activeProduct.imageUrl || activeProduct.gallery?.[0],
+        url: `${origin}${productPath(activeProduct.id)}`,
+        type: 'product',
+      });
+      injectProductPageSchema({
+        product: activeProduct,
+        settings,
+        reviews,
+        categoryLabel: catLabel,
+      });
       trackGaEvent('view_item', {
         item_id: activeProduct.id,
         item_name: activeProduct.name,
         value: activeProduct.price,
       });
     } else if (activeArticle) {
+      clearProductPageSchema();
       updatePageMeta(
         `${activeArticle.title} | ${settings.brandName}`,
         activeArticle.seoMeta || activeArticle.excerpt,
@@ -352,6 +372,7 @@ export default function App() {
         }
       );
     } else {
+      clearProductPageSchema();
       updatePageMeta(
         `${settings.brandName} | فروشگاه تخصصی مکمل‌های لاغری و تناسب اندام`,
         settings.heroSubtitle,
@@ -362,7 +383,7 @@ export default function App() {
         }
       );
     }
-  }, [activeProduct, activeArticle, settings]);
+  }, [activeProduct, activeArticle, settings, categories, reviews]);
 
   // Back/forward مرورگر برای صفحات مستقل
   useEffect(() => {

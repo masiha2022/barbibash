@@ -144,7 +144,7 @@ export function ProductDetailModal({
       <div
         className={
           isPage
-            ? 'relative w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 space-y-8'
+            ? 'relative w-full max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-10 lg:py-12 space-y-6 sm:space-y-8 pb-28 sm:pb-12'
             : 'relative w-full max-w-5xl max-h-[94vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl shadow-2xl border border-[#F1DBE4] dark:border-[#3A2233] animate-panel-rise'
         }
         onClick={isPage ? undefined : (e) => e.stopPropagation()}
@@ -178,7 +178,7 @@ export function ProductDetailModal({
           </button>
         ) : null}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-0 lg:gap-0">
           {/* Multi-angle studio gallery column */}
           <div className="bg-[#FFF7FA] dark:bg-[#190E16] p-4 sm:p-6 flex flex-col gap-3 border-b lg:border-b-0 lg:border-l border-[#F1DBE4] dark:border-[#3A2233]">
             <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] group bg-white">
@@ -618,6 +618,67 @@ export function ProductDetailModal({
         )}
 
 
+
+        {isPage && (
+          <section className="mt-2 space-y-4 border-t border-[#F1DBE4] dark:border-[#3A2233] pt-6 sm:pt-8">
+            <h2 className="text-base sm:text-lg font-bold text-[#2A1320] dark:text-white">مشخصات فنی</h2>
+            <div className="overflow-x-auto rounded-xl border border-[#F1DBE4] dark:border-[#3A2233]">
+              <table className="w-full text-sm text-right min-w-[280px]">
+                <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+                  <tr className="bg-white dark:bg-[#1E111A]">
+                    <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8] w-[40%]">نام محصول</th>
+                    <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white font-medium">{product.name}</td>
+                  </tr>
+                  <tr className="bg-[#FFF7FA]/70 dark:bg-[#190E16]/50">
+                    <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">کد / SKU</th>
+                    <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white font-mono text-xs sm:text-sm" dir="ltr">{product.sku}</td>
+                  </tr>
+                  {product.origin ? (
+                    <tr className="bg-white dark:bg-[#1E111A]">
+                      <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">کشور / مبدأ ساخت</th>
+                      <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white">{product.origin}</td>
+                    </tr>
+                  ) : null}
+                  {product.packCount ? (
+                    <tr className="bg-[#FFF7FA]/70 dark:bg-[#190E16]/50">
+                      <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">تعداد در بسته</th>
+                      <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white">{product.packCount}</td>
+                    </tr>
+                  ) : null}
+                  <tr className="bg-white dark:bg-[#1E111A]">
+                    <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">دسته‌بندی</th>
+                    <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white">{categoryLabel}</td>
+                  </tr>
+                  <tr className="bg-[#FFF7FA]/70 dark:bg-[#190E16]/50">
+                    <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">قیمت واحد</th>
+                    <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white font-bold tabular-nums">{formatToman(activePrice)}</td>
+                  </tr>
+                  {activeCompare && activeCompare > activePrice ? (
+                    <tr className="bg-white dark:bg-[#1E111A]">
+                      <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">قیمت قبل از تخفیف</th>
+                      <td className="px-3 sm:px-4 py-2.5 text-[#8E6E7F] line-through tabular-nums">{formatToman(activeCompare)}</td>
+                    </tr>
+                  ) : null}
+                  <tr className="bg-[#FFF7FA]/70 dark:bg-[#190E16]/50">
+                    <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">موجودی انبار</th>
+                    <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white tabular-nums">
+                      {available ? `${toPersianDigits(product.stock)} عدد` : 'ناموجود'}
+                    </td>
+                  </tr>
+                  {product.ingredients?.length ? (
+                    <tr className="bg-white dark:bg-[#1E111A]">
+                      <th className="px-3 sm:px-4 py-2.5 font-semibold text-[#6C4F5E] dark:text-[#C0B1B8] align-top">ترکیبات فعال / مواد</th>
+                      <td className="px-3 sm:px-4 py-2.5 text-[#2A1320] dark:text-white leading-7">
+                        {product.ingredients.join('، ')}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {/* صفحه مستقل: بلوک محتوای کامل برای مطالب بیشتر */}
         {isPage && (
           <section className="mt-2 space-y-6 border-t border-[#F1DBE4] dark:border-[#3A2233] pt-8">
@@ -665,12 +726,12 @@ export function ProductDetailModal({
               </div>
             )}
             {product.safetyNote && (
-              <div className="space-y-2 rounded-xl border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-4 sm:p-5">
-                <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4" aria-hidden />
-                  نکات ایمنی
+              <div className="space-y-2 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] p-4 sm:p-5">
+                <h2 className="text-lg font-bold text-[#2A1320] dark:text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#C62872]" aria-hidden />
+                  شرایط مصرف و تداخل‌ها
                 </h2>
-                <p className="text-sm leading-7 text-amber-950/80 dark:text-amber-100/80 whitespace-pre-line">{product.safetyNote}</p>
+                <p className="text-sm leading-7 text-[#473B41] dark:text-[#C0B1B8] whitespace-pre-line">{product.safetyNote}</p>
               </div>
             )}
             {product.faqs && product.faqs.length > 0 && (
@@ -697,7 +758,7 @@ export function ProductDetailModal({
 
         {/* Mobile sticky bottom buy bar */}
         {available && (
-          <div className="sm:hidden sticky bottom-0 left-0 right-0 p-3 bg-white dark:bg-[#1E111A] border-t border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between gap-3">
+          <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white/95 dark:bg-[#1E111A]/95 backdrop-blur-md border-t border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
             <span className="text-sm font-bold text-[#2A1320] dark:text-white tabular-nums">
               {formatToman(activePrice)}
             </span>
@@ -707,7 +768,7 @@ export function ProductDetailModal({
                 onAddToCart(product.id, selectedVariantId, quantity);
                 onClose();
               }}
-              className="px-5 py-2.5 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer"
+              className="px-5 py-3 rounded-xl bg-[#C62872] text-white text-sm font-bold cursor-pointer min-h-[44px] flex-1 max-w-[55%]"
             >
               افزودن به سبد خرید
             </button>

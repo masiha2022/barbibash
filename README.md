@@ -1,36 +1,34 @@
-# ارتقا: صفحات مستقل + صفحه محصول حرفه‌ای + فوتر مینیمال
+# ارتقا: سئوی صفحه محصول + موبایل + مشخصات فنی
 
-## مسیرها
-| مسیر | نقش |
-|------|-----|
-| `/` | فروشگاه (خلوت) |
-| `/product/:id` | صفحه محصول با فضای بیشتر برای محتوا |
-| `/article/:id` | صفحه مقاله |
-| `/journal` | **همه مقالات** |
-| `/advisor` | **مشاور هوشمند (صفحه جدا)** |
-| `/admin` | پنل |
+## سئوی صفحه محصول
+- JSON-LD اختصاصی: Product + Offer + AggregateRating + Review + Breadcrumb + FAQPage
+- Title غنی: نام | مبدأ | بسته‌بندی | برند
+- Description از `seoMeta` یا ترکیب توضیح کوتاه + مبدأ + بسته + ترکیبات + SKU
+- URL تمیز `/product/:id` در schema فروشگاه و sitemap
 
-## فایل‌های جایگزین
+## موبایل
+- پدینگ و فاصله مناسب صفحه محصول
+- نوار خرید ثابت پایین با safe-area و دکمه لمسی بزرگ‌تر
+- جدول مشخصات با اسکرول افقی در عرض کم
+
+## مشخصات فنی در صفحه
+جدول: نام، SKU، مبدأ، تعداد در بسته، دسته، قیمت، موجودی، ترکیبات کامل  
+بخش‌های معرفی، مزایا، ترکیبات، مصرف، شرایط مصرف، FAQ — بدون کوتاه‌سازی محافظه‌کارانه در قالب UI
+
+## فایل‌ها
 ```
 src/App.tsx
+src/utils/seo.ts
 src/utils/routes.ts
 src/utils/format.ts
 src/components/ProductDetailModal.tsx
 src/components/ArticleModal.tsx
 src/components/JournalPage.tsx
-src/components/AdvisorPage.tsx          ← جدید
-src/tag-fancy.css                       ← محتوا را به index.css اضافه کنید
+src/components/AdvisorPage.tsx
+src/tag-fancy.css  → به index.css اضافه شود
 worker/index.ts
 ```
 
-### استایل برچسب
-محتوای `src/tag-fancy.css` را در انتهای `src/index.css` پیست کنید (یا `@import './tag-fancy.css';`).
-
-## بعد از آپلود
 ```bash
 npm run build && npx wrangler deploy
 ```
-Purge کش Cloudflare + Unregister سرویس‌ورکر.
-
-## مدیریت محتوا / AI
-محصول و مقاله همچنان از پنل/API؛ صفحه جدید با `id` جدید خودکار در دسترس است.

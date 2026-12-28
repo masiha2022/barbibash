@@ -143,8 +143,9 @@ export function injectStoreSchema(
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'خانه', item: origin },
-          { '@type': 'ListItem', position: 2, name: 'محصولات', item: `${origin}/#products` },
-          { '@type': 'ListItem', position: 3, name: 'مجله', item: `${origin}/#magazine` },
+          { '@type': 'ListItem', position: 2, name: 'محصولات', item: `${origin}/` },
+          { '@type': 'ListItem', position: 3, name: 'مجله', item: `${origin}/journal` },
+          { '@type': 'ListItem', position: 4, name: 'مشاور', item: `${origin}/advisor` },
         ],
       },
       ...products.slice(0, 24).map((p) => {
@@ -153,7 +154,7 @@ export function injectStoreSchema(
           '@type': 'Product',
           name: p.name,
           sku: p.sku,
-          url: `${origin}/?product=${encodeURIComponent(p.id)}`,
+          url: `${origin}/product/${encodeURIComponent(p.id)}`,
           category: p.category,
           brand: {
             '@type': 'Brand',
@@ -175,7 +176,7 @@ export function injectStoreSchema(
             : {}),
           offers: {
             '@type': 'Offer',
-            url: `${origin}/?product=${encodeURIComponent(p.id)}`,
+            url: `${origin}/product/${encodeURIComponent(p.id)}`,
             priceCurrency: 'IRR',
             price: p.price * 10,
             availability:
@@ -196,7 +197,7 @@ export function injectStoreSchema(
         datePublished: a.publishedAt,
         inLanguage: 'fa-IR',
         image: a.imageUrl ? absoluteUrl(a.imageUrl) : undefined,
-        url: `${origin}/?article=${encodeURIComponent(a.id)}`,
+        url: `${origin}/article/${encodeURIComponent(a.id)}`,
         author: { '@type': 'Organization', name: settings.brandName },
         publisher: {
           '@type': 'Organization',
@@ -227,4 +228,143 @@ export function injectStoreSchema(
   script.type = 'application/ld+json';
   script.textContent = JSON.stringify(schema);
   document.head.appendChild(script);
+}
+
+
+/** Schema اختصاصی صفحه محصول + FAQ + Breadcrumb برای Rich Results */
+export function injectProductPageSchema(opts: {
+  product: Product;
+  settings: StoreSettings;
+  reviews?: Review[];
+  categoryLabel?: string;
+}) {
+  const { product, settings, reviews = [], categoryLabel } = opts;
+  const id = 'barbibash-product-jsonld';
+  const existing = document.getElementById(id);
+  if (existing) existing.remove();
+
+  const origin = window.location.origin;
+  const url = `${origin}/product/${encodeURIComponent(product.id)}`;
+  const images = [
+    ...(product.gallery || []),
+    ...(product.imageUrl ? [product.imageUrl] : []),
+  ]
+    .filter(Boolean)
+    .map((u) => absoluteUrl(u as string))
+    .filter(Boolean) as string[];
+
+  const approved = reviews.filter((r) => r.approved && r.productId === product.id);
+  const graph: Record<string, unknown>[] = [];
+
+  const productNode: Record<string, unknown> = {
+    '@type': 'Product',
+    '@id': `${url}#product`,
+    name: product.name,
+    sku: product.sku,
+    mpn: product.sku,
+    description: product.seoMeta || product.shortDescription || product.description,
+    image: images.length ? images : undefined,
+    category: categoryLabel || product.category,
+    brand: {
+      '@type': 'Brand',
+      name: product.origin ? `${settings.brandName}` : settings.brandName,
+    },
+    material: product.ingredients?.length ? product.ingredients.join('، ') : undefined,
+    countryOfOrigin: product.origin || undefined,
+    offers: {
+      '@type': 'Offer',
+      url,
+      priceCurrency: 'IRR',
+      price: product.price * 10,
+      priceValidUntil: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      availability:
+        product.inStock && product.stock > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@type': 'Organization', name: settings.brandName },
+    },
+  };
+
+  if (approved.length > 0) {
+    const sum = approved.reduce((s, r) => s + r.rating, 0);
+    productNode.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number((sum / approved.length).toFixed(1)),
+      reviewCount: approved.length,
+      bestRating: 5,
+      worstRating: 1,
+    };
+    productNode.review = approved.slice(0, 8).map((r) => ({
+      '@type': 'Review',
+      author: { '@type': 'Person', name: r.authorName },
+      datePublished: r.createdAt,
+      reviewRating: {
+        '@type': 'Rating',
+        ratingValue: r.rating,
+        bestRating: 5,
+        worstRating: 1,
+      },
+      reviewBody: r.comment,
+    }));
+  }
+
+  if (Array.isArray(product.keywords) && product.keywords.length) {
+    productNode.keywords = product.keywords.join(', ');
+  }
+
+  graph.push(productNode);
+
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'فروشگاه', item: origin + '/' },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: categoryLabel || 'محصولات',
+        item: origin + '/',
+      },
+      { '@type': 'ListItem', position: 3, name: product.name, item: url },
+    ],
+  });
+
+  if (product.faqs && product.faqs.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      mainEntity: product.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      })),
+    });
+  }
+
+  const script = document.createElement('script');
+  script.type = 'application/ld+json';
+  script.id = id;
+  script.textContent = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': graph,
+  });
+  document.head.appendChild(script);
+}
+
+export function clearProductPageSchema() {
+  document.getElementById('barbibash-product-jsonld')?.remove();
+}
+
+/** ساخت meta description فنی و پر از سیگنال برای صفحه محصول */
+export function buildProductSeoDescription(product: Product): string {
+  const parts: string[] = [];
+  if (product.seoMeta?.trim()) return product.seoMeta.trim().slice(0, 320);
+  if (product.shortDescription) parts.push(product.shortDescription.trim());
+  if (product.origin) parts.push(`ساخت ${product.origin}`);
+  if (product.packCount) parts.push(`بسته ${product.packCount}`);
+  if (product.ingredients?.length) {
+    parts.push(`ترکیبات: ${product.ingredients.slice(0, 4).join('، ')}`);
+  }
+  if (product.sku) parts.push(`کد ${product.sku}`);
+  const text = parts.filter(Boolean).join(' | ');
+  return text.slice(0, 320);
 }
