@@ -11,15 +11,12 @@ interface FloatingWhatsAppProps {
 }
 
 /**
- * دکمه شناور واتساپ پیشرفته
- * - ردیابی generate_lead
- * - پیام پیش‌فرض هوشمند بر اساس صفحه و سبد
- * - انیمیشن ملایم + pulse
- * - پشتیبانی از safe-area
+ * دکمه شناور واتساپ
+ * پیام کوتاه و کاربردی + نمایش تعداد سبد
  */
 export function FloatingWhatsApp({
   phone,
-  defaultMessage = 'سلام، می‌خوام در مورد محصولات باربی باش مشاوره بگیرم',
+  defaultMessage = 'سلام، می‌خوام در مورد محصولات مشاوره بگیرم',
   brandName = 'باربی باش',
   cartCount = 0,
   cartTotal = 0,
@@ -44,19 +41,16 @@ export function FloatingWhatsApp({
       cart_value: cartTotal,
     });
 
-    const source = new URLSearchParams(window.location.search).get('utm_source') || 'website';
-    const pageTitle = document.title || brandName;
-
     let message = defaultMessage;
+
     if (cartCount > 0) {
-      message = `سلام، سبد خرید من شامل ${cartCount} محصول به ارزش تقریبی ${cartTotal.toLocaleString('fa-IR')} تومان است. لطفاً برای نهایی کردن سفارش راهنمایی کنید.`;
+      const priceText = cartTotal > 0
+        ? ` (${cartTotal.toLocaleString('fa-IR')} تومان)`
+        : '';
+      message = `سلام، سبدم ${cartCount} محصوله${priceText}. می‌خوام سفارش بدم.`;
     }
 
-    const fullMessage = encodeURIComponent(
-      `${message}\n\n📄 صفحه: ${pageTitle}\n🔗 منبع: ${source}\n🌐 دامنه: ${window.location.hostname}`
-    );
-
-    const url = `https://wa.me/${phone}?text=${fullMessage}`;
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
