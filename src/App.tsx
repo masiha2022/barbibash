@@ -70,7 +70,12 @@ export default function App() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
 
-  const [view, setView] = useState<'store' | 'admin'>('store');
+  const [view, setView] = useState<'store' | 'admin'>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/admin') {
+      return 'admin';
+    }
+    return 'store';
+  });
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -98,6 +103,15 @@ export default function App() {
     captureReferralFromUrl();
   }, []);
 
+  // Keep URL in sync with admin vs store (no admin button on storefront)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const target = view === 'admin' ? '/admin' : '/';
+    if (window.location.pathname.replace(/\/+$/, '') !== target.replace(/\/+$/, '')) {
+      window.history.replaceState(null, '', target + window.location.search + window.location.hash);
+    }
+  }, [view]);
+
   // Catalog filters
   const [selectedCategory, setSelectedCategory] = useState<'all' | CategoryId>('all');
   const [selectedTag, setSelectedTag] = useState<'all' | 'پرفروش' | 'محبوب' | 'تخفیف ویژه'>('all');
@@ -108,7 +122,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'discount-desc' | 'newest'>('featured');
-  const [visibleCount, setVisibleCount] = useState(15);
+  const [visibleCount, setVisibleCount] = useState(8);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Wishlist (persisted locally)
@@ -665,6 +679,9 @@ export default function App() {
             type="button"
             onClick={() => {
               setView('store');
+              if (window.location.pathname !== '/') {
+                window.history.replaceState(null, '', '/');
+              }
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="text-xl font-bold tracking-tight text-[#2A1320] dark:text-[#FDF2F6] whitespace-nowrap shrink-0 cursor-pointer"
@@ -674,48 +691,6 @@ export default function App() {
 
           {/* Zone 2: 5 clean single-line text nav links */}
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
-            <button
-              type="button"
-              onClick={() => scrollToSection('catalog')}
-              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              فروشگاه
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('advisor')}
-              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              مشاور هوشمند
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('journal')}
-              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              مجله سلامت
-            </button>
-            <button
-              type="button"
-              onClick={() => setTrackOpen(true)}
-              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              پیگیری سفارش
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setView(view === 'admin' ? 'store' : 'admin');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                view === 'admin'
-                  ? 'text-[#C62872] dark:text-[#F48FB1] font-semibold'
-                  : 'hover:text-[#2A1320] dark:hover:text-white'
-              }`}
-            >
-              مدیریت
-            </button>
           </nav>
 
           {/* Zone 3: 1 primary action */}
@@ -773,21 +748,11 @@ export default function App() {
             >
               پیگیری سفارش
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setView(view === 'admin' ? 'store' : 'admin');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="text-right py-2.5 text-[#C62872] dark:text-[#F48FB1] font-semibold cursor-pointer"
-            >
-              پنل مدیریت
-            </button>
           </div>
         )}
       </header>
 
+      
       {/* Main Content */}
       {/* Trust signals bar */}
       <div className="bg-white/80 dark:bg-[#1E111A]/80 border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
@@ -817,15 +782,15 @@ export default function App() {
               articles={articles}
               settings={settings!}
               onDataChange={loadStore}
-              onExit={() => setView('store')}
+              onExit={() => { setView('store'); window.history.replaceState(null, '', '/'); }}
               onNotify={showToast}
             />
           </Suspense>
         ) : (
           <>
             {/* Section 1: Cinematic Full-Bleed Storefront Campaign Banner */}
-            <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pt-6 pb-12 lg:pt-8 lg:pb-16">
-              <div className="relative rounded-3xl overflow-hidden bg-[#1C0915] min-h-[420px] sm:min-h-[470px] lg:min-h-[520px] flex items-center shadow-2xl shadow-[#C62872]/15">
+            <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pt-4 pb-6 lg:pt-6 lg:pb-8">
+              <div className="relative rounded-3xl overflow-hidden bg-[#1C0915] min-h-[280px] sm:min-h-[320px] lg:min-h-[360px] flex items-center shadow-2xl shadow-[#C62872]/15">
                 <HeroComposition />
 
                 <div className="relative z-10 w-full max-w-2xl p-7 sm:p-12 lg:p-16 flex flex-col items-start gap-5 sm:gap-6 animate-fade-up">
@@ -866,7 +831,7 @@ export default function App() {
                   { title: 'ارسال سریع سراسری', sub: `رایگان برای سفارش بالای ${formatToman(settings.freeShippingThreshold)}` },
                   { title: 'ثبت سفارش در واتساپ', sub: 'ارسال آماده جزئیات سبد خرید و هماهنگی سریع' },
                 ].map((item, idx) => (
-                  <div key={idx} className="py-5 px-4 sm:px-6 space-y-1">
+                  <div key={idx} className="py-3 px-3 sm:px-5 space-y-0.5">
                     <p className="text-sm font-bold text-[#2A1320] dark:text-[#FDF2F6]">{item.title}</p>
                     <p className="text-xs text-[#6C4F5E] dark:text-[#D7BCCB]">{item.sub}</p>
                   </div>
@@ -874,7 +839,7 @@ export default function App() {
               </div>
 
               {/* Flagship Quick-Look Trio */}
-              {flagshipProducts.length > 0 && (
+              {false && flagshipProducts.length > 0 && (
                 <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
                   {flagshipProducts.map((item, idx) => (
                     <button
@@ -1349,12 +1314,23 @@ export default function App() {
             <AuthenticitySection onOpenPolicy={openInfoModal} />
 
             {/* Section 5: Smart BMI & AI Wellness Advisor */}
-            <WellnessAdvisorSection
+            <section id="advisor" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6">
+              <details className="group rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] overflow-hidden">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-5 py-4 sm:px-6 sm:py-5 text-sm sm:text-base font-bold text-[#2A1320] dark:text-[#FDF2F6] hover:bg-[#FFF7FA] dark:hover:bg-[#241B21] transition-colors">
+                  <span>مشاور هوشمند تناسب اندام و محاسبه BMI</span>
+                  <span className="text-xs font-medium text-[#C62872] dark:text-[#F48FB1] group-open:hidden">باز کردن</span>
+                  <span className="text-xs font-medium text-[#8E6E7F] hidden group-open:inline">بستن</span>
+                </summary>
+                <div className="border-t border-[#F1DBE4] dark:border-[#3A2233] px-2 sm:px-4 pb-4">
+                  <WellnessAdvisorSection
               products={publishedProducts}
               settings={settings}
               onOpenProduct={(p) => setActiveProduct(p)}
               onAddToCart={handleAddToCart}
             />
+                </div>
+              </details>
+            </section>
 
             {/* Section 4: Editorial Journal for Organic Visitor Growth */}
             
@@ -1396,7 +1372,7 @@ export default function App() {
               </section>
             )}
 
-            <section id="magazine" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-10">
+            <section id="magazine" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 lg:py-10 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
@@ -1412,7 +1388,7 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {articles.map((article, index) => (
+                {articles.slice(0, 3).map((article, index) => (
                   <button
                     key={article.id}
                     type="button"
@@ -1458,7 +1434,7 @@ export default function App() {
 
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] no-print">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-12 grid grid-cols-1 md:grid-cols-12 gap-8 text-sm">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 grid grid-cols-1 md:grid-cols-12 gap-6 text-sm">
           <div className="md:col-span-4 space-y-3">
             <p className="text-lg font-bold text-[#2A1320] dark:text-[#FDF2F6]">{settings.brandName}</p>
             <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] leading-relaxed max-w-sm">
@@ -1484,9 +1460,7 @@ export default function App() {
             <button type="button" onClick={() => setTrackOpen(true)} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
               پیگیری سفارش
             </button>
-            <button type="button" onClick={() => setView('admin')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              پنل مدیریت فروشگاه
-            </button>
+
           </div>
           <div className="md:col-span-2 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
             <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">راهنما و اعتماد</p>
