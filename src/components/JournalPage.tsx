@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import type { Article } from '../types';
-import { formatDateFa } from '../utils/format';
+import { formatDateFa, toPersianDigits } from '../utils/format';
 
 interface JournalPageProps {
   articles: Article[];
@@ -23,15 +23,14 @@ export function JournalPage({ articles, onOpenArticle, onBack }: JournalPageProp
               بازگشت به فروشگاه
             </button>
             <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">مجله سلامت و سبک زندگی</p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">
-              همه مقالات
-            </h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">همه مقالات</h1>
             <p className="text-sm text-[#6C4F5E] dark:text-[#C0B1B8] max-w-xl leading-relaxed">
-              راهنمای علمی و کاربردی تناسب اندام. مقالات از پنل ادمین مدیریت می‌شوند و با افزودن مقاله جدید
-              همین‌جا نمایش داده می‌شوند.
+              آرشیو کامل مطالب آموزشی. مقالات از پنل ادمین مدیریت می‌شوند؛ با انتشار مطلب جدید، همین‌جا ظاهر می‌شود.
             </p>
           </div>
-          <p className="text-xs text-[#8E6E7F] tabular-nums">{articles.length} مطلب</p>
+          <p className="text-xs text-[#8E6E7F] tabular-nums shrink-0">
+            {toPersianDigits(articles.length)} مطلب
+          </p>
         </div>
 
         {articles.length === 0 ? (

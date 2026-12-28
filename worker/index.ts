@@ -562,6 +562,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     const urls = [
       { loc: `${url.origin}/`, priority: '1.0' },
       { loc: `${url.origin}/journal`, priority: '0.85' },
+      { loc: `${url.origin}/advisor`, priority: '0.85' },
       ...store.products
         .filter((p) => p.published !== false)
         .map((p) => ({ loc: `${url.origin}/product/${encodeURIComponent(p.id)}`, priority: '0.9' })),

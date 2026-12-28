@@ -1,12 +1,13 @@
 /**
- * مسیرهای تمیز صفحه مستقل محصول / مقاله / مجله
- * داده همچنان از API/KV می‌آید — افزودن و حذف محصول و مقاله از پنل ادمین بدون تغییر کد.
+ * مسیرهای تمیز صفحه مستقل
+ * داده از API/KV — افزودن محصول/مقاله از ادمین بدون تغییر کد
  */
 
 export type AppRoute =
   | { name: 'home' }
   | { name: 'admin' }
   | { name: 'journal' }
+  | { name: 'advisor' }
   | { name: 'product'; id: string }
   | { name: 'article'; id: string };
 
@@ -22,34 +23,30 @@ export function journalPath(): string {
   return '/journal';
 }
 
+export function advisorPath(): string {
+  return '/advisor';
+}
+
 export function homePath(): string {
   return '/';
 }
 
-/** پارس pathname فعلی (بدون query) */
 export function parsePathname(pathname: string): AppRoute {
   const path = (pathname || '/').replace(/\/+$/, '') || '/';
 
   if (path === '/admin') return { name: 'admin' };
   if (path === '/journal') return { name: 'journal' };
+  if (path === '/advisor') return { name: 'advisor' };
 
   const productMatch = path.match(/^\/product\/([^/]+)$/);
-  if (productMatch) {
-    return { name: 'product', id: decodeURIComponent(productMatch[1]) };
-  }
+  if (productMatch) return { name: 'product', id: decodeURIComponent(productMatch[1]) };
 
   const articleMatch = path.match(/^\/article\/([^/]+)$/);
-  if (articleMatch) {
-    return { name: 'article', id: decodeURIComponent(articleMatch[1]) };
-  }
+  if (articleMatch) return { name: 'article', id: decodeURIComponent(articleMatch[1]) };
 
   return { name: 'home' };
 }
 
-/**
- * اگر لینک قدیمی ?product= یا ?article= باشد، به مسیر تمیز ریدایرکت می‌کند.
- * true = ریدایرکت انجام شد.
- */
 export function redirectLegacyQueryToPath(): boolean {
   if (typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
@@ -69,10 +66,7 @@ export function redirectLegacyQueryToPath(): boolean {
 
 export function navigateTo(path: string, replace = false): void {
   if (typeof window === 'undefined') return;
-  if (replace) {
-    window.history.replaceState({}, '', path);
-  } else {
-    window.history.pushState({}, '', path);
-  }
+  if (replace) window.history.replaceState({}, '', path);
+  else window.history.pushState({}, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

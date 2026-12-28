@@ -33,6 +33,7 @@ import { MedicalDisclaimer } from './components/MedicalDisclaimer';
 import { CountdownTimer } from './components/CountdownTimer';
 import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
+import { AdvisorPage } from './components/AdvisorPage';
 import { TrustCounter } from './components/TrustCounter';
 import { captureReferralFromUrl } from './utils/referral';
 import { storeUtmOnce } from './utils/tracking';
@@ -59,6 +60,7 @@ import {
   articlePath,
   homePath,
   journalPath,
+  advisorPath,
   navigateTo,
   parsePathname,
   productPath,
@@ -201,6 +203,12 @@ export default function App() {
     setActiveProduct(null);
     setActiveArticle(null);
     navigateTo(journalPath());
+  }, []);
+
+  const openAdvisorPage = useCallback(() => {
+    setActiveProduct(null);
+    setActiveArticle(null);
+    navigateTo(advisorPath());
   }, []);
 
   const goHome = useCallback(() => {
@@ -391,15 +399,22 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [products, articles]);
 
-  // متای صفحه مجله
+  // متای صفحات مجله و مشاور
   useEffect(() => {
     if (!settings) return;
     const route = parsePathname(window.location.pathname);
-    if (route.name === 'journal' && !activeProduct && !activeArticle) {
+    if (activeProduct || activeArticle) return;
+    if (route.name === 'journal') {
       updatePageMeta(
         `مجله سلامت | ${settings.brandName}`,
         'مقالات علمی و کاربردی تناسب اندام، لاغری و انتخاب مکمل در مجله باربی باش.',
         { url: `${window.location.origin}${journalPath()}`, type: 'website' }
+      );
+    } else if (route.name === 'advisor') {
+      updatePageMeta(
+        `مشاور هوشمند تناسب اندام | ${settings.brandName}`,
+        'محاسبه BMI، کالری، پروتئین و پیشنهاد مکمل مناسب بر اساس هدف شما.',
+        { url: `${window.location.origin}${advisorPath()}`, type: 'website' }
       );
     }
   }, [settings, activeProduct, activeArticle]);
@@ -728,7 +743,7 @@ export default function App() {
   const pathRoute = parsePathname(window.location.pathname);
   const isIndependentPage =
     view === 'store' &&
-    (pathRoute.name === 'product' || pathRoute.name === 'article' || pathRoute.name === 'journal');
+    (pathRoute.name === 'product' || pathRoute.name === 'article' || pathRoute.name === 'journal' || pathRoute.name === 'advisor');
 
   if (isIndependentPage) {
     return (
@@ -777,6 +792,15 @@ export default function App() {
         ) : null}
         {pathRoute.name === 'journal' ? (
           <JournalPage articles={articles} onOpenArticle={openArticlePage} onBack={goHome} />
+        ) : null}
+        {pathRoute.name === 'advisor' ? (
+          <AdvisorPage
+            products={publishedProducts}
+            settings={settings}
+            onOpenProduct={openProductPage}
+            onAddToCart={handleAddToCart}
+            onBack={goHome}
+          />
         ) : null}
 
         <CartDrawer
@@ -857,14 +881,14 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('advisor')}
+              onClick={openAdvisorPage}
               className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               مشاور هوشمند
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('journal')}
+              onClick={openJournalPage}
               className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               مجله سلامت
@@ -911,14 +935,14 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('advisor')}
+              onClick={openAdvisorPage}
               className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
             >
               مشاور هوشمند
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('journal')}
+              onClick={openJournalPage}
               className="text-right py-2.5 border-b border-[#FBEBF2] dark:border-[#3A2233] cursor-pointer"
             >
               مجله سلامت
@@ -998,7 +1022,7 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => scrollToSection('advisor')}
+                      onClick={openAdvisorPage}
                       className="text-sm font-semibold text-[#FDE8F1] border-b border-[#F9C6DC]/70 hover:border-white hover:text-white pb-1 transition-colors whitespace-nowrap cursor-pointer"
                     >
                       شروع مشاوره هوشمند
@@ -1326,7 +1350,7 @@ export default function App() {
                               {productTags.slice(0, 2).map((tag) => (
                                 <span
                                   key={tag}
-                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight ${getTagBadgeClasses(tag)}`}
+                                  className={getTagBadgeClasses(tag)}
                                 >
                                   {tag}
                                 </span>
@@ -1480,23 +1504,39 @@ export default function App() {
             {/* AuthenticitySection moved off homepage */}
 
             {/* Section 5: Smart BMI & AI Wellness Advisor */}
-            <section id="advisor" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6">
-              <details className="group rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] overflow-hidden">
-                <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-5 py-4 sm:px-6 sm:py-5 text-sm sm:text-base font-bold text-[#2A1320] dark:text-[#FDF2F6] hover:bg-[#FFF7FA] dark:hover:bg-[#241B21] transition-colors">
-                  <span>مشاور هوشمند تناسب اندام و محاسبه BMI</span>
-                  <span className="text-xs font-medium text-[#C62872] dark:text-[#F48FB1] group-open:hidden">باز کردن</span>
-                  <span className="text-xs font-medium text-[#8E6E7F] hidden group-open:inline">بستن</span>
-                </summary>
-                <div className="border-t border-[#F1DBE4] dark:border-[#3A2233] px-2 sm:px-4 pb-4">
-                  <WellnessAdvisorSection
-              products={publishedProducts}
-              settings={settings}
-              onOpenProduct={(p) => openProductPage(p)}
-              onAddToCart={handleAddToCart}
-            />
-                </div>
-              </details>
+            <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={openAdvisorPage}
+                  className="text-right rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] p-5 sm:p-6 hover:border-[#C62872]/50 transition-colors cursor-pointer group"
+                >
+                  <p className="text-xs font-medium text-[#C62872] mb-1">ابزار تخصصی</p>
+                  <p className="text-base font-bold text-[#2A1320] dark:text-white group-hover:text-[#C62872] transition-colors">
+                    مشاور هوشمند تناسب اندام
+                  </p>
+                  <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] mt-2 leading-relaxed">
+                    محاسبه BMI، کالری و پیشنهاد محصول مناسب — در صفحه اختصاصی
+                  </p>
+                  <span className="inline-block mt-3 text-xs font-semibold text-[#C62872]">ورود به مشاور ←</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openJournalPage}
+                  className="text-right rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] p-5 sm:p-6 hover:border-[#C62872]/50 transition-colors cursor-pointer group"
+                >
+                  <p className="text-xs font-medium text-[#C62872] mb-1">محتوا و آموزش</p>
+                  <p className="text-base font-bold text-[#2A1320] dark:text-white group-hover:text-[#C62872] transition-colors">
+                    مجله سلامت
+                  </p>
+                  <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] mt-2 leading-relaxed">
+                    همه مقالات علمی و کاربردی در یک صفحه — بدون شلوغی صفحه اصلی
+                  </p>
+                  <span className="inline-block mt-3 text-xs font-semibold text-[#C62872]">مشاهده مقالات ←</span>
+                </button>
+              </div>
             </section>
+
 
             {/* Section 4: Editorial Journal for Organic Visitor Growth */}
             
@@ -1608,85 +1648,68 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Editorial Footer */}
       <footer className="border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] no-print">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 grid grid-cols-1 md:grid-cols-12 gap-6 text-sm">
-          <div className="md:col-span-4 space-y-3">
-            <p className="text-lg font-bold text-[#2A1320] dark:text-[#FDF2F6]">{settings.brandName}</p>
-            <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] leading-relaxed max-w-sm">
-              مرجع تخصصی مکمل‌های گیاهی، دمنوش‌ها و مراقبت بدن با رویکرد علمی، قیمت‌گذاری شفاف و مشاوره هوشمند پیش از خرید.
-            </p>
-            <button
-              type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-medium text-[#6C4F5E] dark:text-[#E0D5DA] hover:border-[#C62872] transition-colors cursor-pointer"
-            >
-              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{darkMode ? 'حالت روشن' : 'حالت تیره'}</span>
-            </button>
-          </div>
-          <div className="md:col-span-2 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
-            <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">دسترسی سریع</p>
-            <button type="button" onClick={() => scrollToSection('catalog')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              فروشگاه محصولات
-            </button>
-            <button type="button" onClick={() => scrollToSection('advisor')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              مشاور هوشمند و BMI
-            </button>
-            <button type="button" onClick={() => setTrackOpen(true)} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              پیگیری سفارش
-            </button>
-
-          </div>
-          <div className="md:col-span-2 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
-            <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">راهنما و اعتماد</p>
-            <button type="button" onClick={() => openInfoModal('about')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              درباره باربی باش
-            </button>
-            <button type="button" onClick={() => openInfoModal('faq')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              سوالات متداول
-            </button>
-            <button type="button" onClick={() => openInfoModal('policy')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              شرایط ارسال و تعویض
-            </button>
-            <button type="button" onClick={() => openInfoModal('privacy')} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              حریم خصوصی
-            </button>
-            <button type="button" onClick={() => setCompareOpen(true)} className="block hover:text-[#2A1320] dark:hover:text-white cursor-pointer">
-              مقایسه محصولات
-            </button>
-          </div>
-          <div className="md:col-span-4 space-y-2.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
-            <p className="font-bold text-[#2A1320] dark:text-[#FDF2F6]">پشتیبانی و ارتباط</p>
-            <p dir="ltr" className="text-right font-mono">{settings.supportPhone}</p>
-            <p>{settings.workingHours}</p>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <a
-                href={`https://wa.me/${settings.whatsappNumber || '989307167748'}`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => api.trackEvent('whatsapp', 'footer')}
-                className="font-semibold text-[#C62872] dark:text-[#F48FB1] hover:underline"
-              >
-                واتساپ مشاور
-              </a>
-              <a
-                href={`https://t.me/${(settings.telegramHandle || 'barbibash2427').replace(/^@/, '')}`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => api.trackEvent('telegram', 'footer')}
-                className="font-semibold text-[#C62872] dark:text-[#F48FB1] hover:underline"
-              >
-                تلگرام ({settings.telegramHandle})
-              </a>
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 flex flex-col gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-[#2A1320] dark:text-[#FDF2F6]">{settings.brandName}</p>
+              <p className="text-[11px] text-[#8E6E7F] leading-relaxed max-w-md">
+                مکمل غذایی است؛ جایگزین مشاوره پزشکی نیست.
+              </p>
             </div>
+            <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+              <button type="button" onClick={() => scrollToSection('catalog')} className="hover:text-[#C62872] cursor-pointer">فروشگاه</button>
+              <button type="button" onClick={openAdvisorPage} className="hover:text-[#C62872] cursor-pointer">مشاور هوشمند</button>
+              <button type="button" onClick={openJournalPage} className="hover:text-[#C62872] cursor-pointer">مجله</button>
+              <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[#C62872] cursor-pointer">پیگیری سفارش</button>
+              <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[#C62872] cursor-pointer">سوالات متداول</button>
+            </nav>
           </div>
-        </div>
-        <div className="border-t border-[#F1DBE4] dark:border-[#3A2233] py-4 px-5 sm:px-8 lg:px-10 space-y-3">
-          <MedicalDisclaimer variant="footer" className="text-center max-w-3xl mx-auto" />
-          <p className="text-center text-xs text-[#8E6E7F]">
-            © {toPersianDigits(1405)} {settings.brandName} · تمامی حقوق محفوظ است.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#F1DBE4] dark:border-[#3A2233] pt-4">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              {settings.whatsappNumber ? (
+                <a
+                  href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#C62872] hover:underline"
+                >
+                  واتساپ
+                </a>
+              ) : null}
+              {settings.instagramHandle ? (
+                <a
+                  href={`https://instagram.com/${settings.instagramHandle.replace(/^@/, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#C62872] text-[#6C4F5E] dark:text-[#C0B1B8]"
+                >
+                  اینستاگرام
+                </a>
+              ) : null}
+              {settings.telegramHandle ? (
+                <a
+                  href={`https://t.me/${settings.telegramHandle.replace(/^@/, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#C62872] text-[#6C4F5E] dark:text-[#C0B1B8]"
+                >
+                  تلگرام
+                </a>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                className="inline-flex items-center gap-1 text-[#8E6E7F] hover:text-[#C62872] cursor-pointer"
+                aria-label="تغییر تم"
+              >
+                {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+            <p className="text-[11px] text-[#8E6E7F]">
+              © {toPersianDigits(1405)} {settings.brandName}
+            </p>
+          </div>
         </div>
       </footer>
 

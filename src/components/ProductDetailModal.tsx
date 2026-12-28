@@ -144,7 +144,7 @@ export function ProductDetailModal({
       <div
         className={
           isPage
-            ? 'relative w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10'
+            ? 'relative w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 space-y-8'
             : 'relative w-full max-w-5xl max-h-[94vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl shadow-2xl border border-[#F1DBE4] dark:border-[#3A2233] animate-panel-rise'
         }
         onClick={isPage ? undefined : (e) => e.stopPropagation()}
@@ -195,7 +195,7 @@ export function ProductDetailModal({
                   {productTags.map((tag) => (
                     <span
                       key={tag}
-                      className={`px-3 py-0.5 rounded-full text-[11px] font-bold ${getTagBadgeClasses(tag)}`}
+                      className={`${getTagBadgeClasses(tag)}`}
                     >
                       {tag}
                     </span>
@@ -275,9 +275,9 @@ export function ProductDetailModal({
                 </span>
               </div>
 
-              <h2 id="pdp-title" className="text-2xl font-bold text-[#2A1320] dark:text-white leading-snug text-balance">
+              <h1 id="pdp-title" className="text-2xl sm:text-3xl lg:text-[2rem] font-bold text-[#2A1320] dark:text-white leading-snug text-balance tracking-tight">
                 {product.name}
-              </h2>
+              </h1>
 
               {avgRating !== null && (
                 <div className="flex items-center gap-1.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
@@ -289,8 +289,8 @@ export function ProductDetailModal({
                 </div>
               )}
 
-              <p className="text-sm leading-relaxed text-[#6C4F5E] dark:text-[#CFC2C8] whitespace-pre-line">
-                {product.description}
+              <p className="text-sm sm:text-[15px] leading-7 text-[#6C4F5E] dark:text-[#CFC2C8] whitespace-pre-line">
+                {product.shortDescription || product.description}
               </p>
             </div>
 
@@ -615,6 +615,84 @@ export function ProductDetailModal({
               ))}
             </div>
           </div>
+        )}
+
+
+        {/* صفحه مستقل: بلوک محتوای کامل برای مطالب بیشتر */}
+        {isPage && (
+          <section className="mt-2 space-y-6 border-t border-[#F1DBE4] dark:border-[#3A2233] pt-8">
+            <div className="space-y-3">
+              <h2 className="text-lg font-bold text-[#2A1320] dark:text-white">معرفی کامل محصول</h2>
+              <p className="text-sm sm:text-[15px] leading-8 text-[#473B41] dark:text-[#C0B1B8] whitespace-pre-line">
+                {product.description}
+              </p>
+            </div>
+            {product.benefits?.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-lg font-bold text-[#2A1320] dark:text-white">مزایای کلیدی</h2>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {product.benefits.map((item, idx) => (
+                    <li
+                      key={idx}
+                      className="flex gap-2.5 text-sm text-[#473B41] dark:text-[#C0B1B8] leading-relaxed rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA]/80 dark:bg-[#190E16]/60 px-3.5 py-3"
+                    >
+                      <Check className="w-4 h-4 text-[#C62872] shrink-0 mt-0.5" aria-hidden />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {product.ingredients?.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-lg font-bold text-[#2A1320] dark:text-white">ترکیبات</h2>
+                <div className="flex flex-wrap gap-2">
+                  {product.ingredients.map((ing, idx) => (
+                    <span
+                      key={idx}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#F8E9F0] dark:bg-[#2A1824] text-[#6C4F5E] dark:text-[#E0D5DA] border border-[#F1DBE4] dark:border-[#3A2233]"
+                    >
+                      {ing}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {product.usage && (
+              <div className="space-y-2 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] p-4 sm:p-5 bg-white dark:bg-[#1E111A]">
+                <h2 className="text-lg font-bold text-[#2A1320] dark:text-white">نحوه مصرف</h2>
+                <p className="text-sm leading-7 text-[#473B41] dark:text-[#C0B1B8] whitespace-pre-line">{product.usage}</p>
+              </div>
+            )}
+            {product.safetyNote && (
+              <div className="space-y-2 rounded-xl border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-4 sm:p-5">
+                <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4" aria-hidden />
+                  نکات ایمنی
+                </h2>
+                <p className="text-sm leading-7 text-amber-950/80 dark:text-amber-100/80 whitespace-pre-line">{product.safetyNote}</p>
+              </div>
+            )}
+            {product.faqs && product.faqs.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-lg font-bold text-[#2A1320] dark:text-white">سوالات متداول</h2>
+                <div className="space-y-2">
+                  {product.faqs.map((f, idx) => (
+                    <details
+                      key={idx}
+                      className="group rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] open:shadow-sm"
+                    >
+                      <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-[#2A1320] dark:text-white flex justify-between gap-3">
+                        <span>{f.question}</span>
+                        <ChevronDown className="w-4 h-4 shrink-0 text-[#8E6E7F] group-open:rotate-180 transition-transform" />
+                      </summary>
+                      <p className="px-4 pb-4 text-sm leading-7 text-[#6C4F5E] dark:text-[#C0B1B8]">{f.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         {/* Mobile sticky bottom buy bar */}

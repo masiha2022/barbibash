@@ -1,44 +1,36 @@
-# ارتقا: صفحات مستقل محصول و مقاله
+# ارتقا: صفحات مستقل + صفحه محصول حرفه‌ای + فوتر مینیمال
 
-## چه چیزی تغییر کرد؟
-
+## مسیرها
 | مسیر | نقش |
 |------|-----|
-| `/` | صفحه اصلی فروشگاه (خلوت؛ ۲ مقاله) |
-| `/product/:id` | صفحه مستقل محصول |
-| `/article/:id` | صفحه مستقل مقاله |
-| `/journal` | آرشیو همه مقالات |
-| `/admin` | پنل مدیریت (بدون تغییر) |
+| `/` | فروشگاه (خلوت) |
+| `/product/:id` | صفحه محصول با فضای بیشتر برای محتوا |
+| `/article/:id` | صفحه مقاله |
+| `/journal` | **همه مقالات** |
+| `/advisor` | **مشاور هوشمند (صفحه جدا)** |
+| `/admin` | پنل |
 
-- لینک‌های قدیمی `?product=` و `?article=` به‌صورت خودکار به مسیر تمیز ریدایرکت می‌شوند.
-- **مدیریت محتوا و AI:** محصولات و مقالات همچنان فقط از API/KV و پنل ادمین می‌آیند. افزودن/حذف/ویرایش در ادمین همان‌طور کار می‌کند؛ صفحه جدید برای id جدید بدون تغییر کد ساخته می‌شود.
-- خرید نهایی همچنان واتساپ است.
-
-## فایل‌هایی که باید جایگزین شوند
-
+## فایل‌های جایگزین
 ```
 src/App.tsx
-src/utils/routes.ts          ← جدید
+src/utils/routes.ts
+src/utils/format.ts
 src/components/ProductDetailModal.tsx
 src/components/ArticleModal.tsx
-src/components/JournalPage.tsx   ← جدید
-worker/index.ts              ← sitemap با URLهای /product و /article + پشتیبانی HEAD
+src/components/JournalPage.tsx
+src/components/AdvisorPage.tsx          ← جدید
+src/tag-fancy.css                       ← محتوا را به index.css اضافه کنید
+worker/index.ts
 ```
+
+### استایل برچسب
+محتوای `src/tag-fancy.css` را در انتهای `src/index.css` پیست کنید (یا `@import './tag-fancy.css';`).
 
 ## بعد از آپلود
-
 ```bash
-npm run build
-npx wrangler deploy
+npm run build && npx wrangler deploy
 ```
+Purge کش Cloudflare + Unregister سرویس‌ورکر.
 
-سپس در Cloudflare: Caching → Purge Everything  
-و Service Worker مرورگر را Unregister کنید.
-
-## تست
-
-1. از صفحه اصلی روی یک محصول کلیک کنید → URL باید `/product/...` شود.
-2. «مشاهده همه مقالات» → `/journal`
-3. یک مقاله → `/article/...`
-4. لینک قدیمی: `/?product=slim-boost` باید به `/product/slim-boost` برود.
-5. در ادمین یک محصول/مقاله جدید بسازید → بدون دیپلوی مجدد کد، صفحه آن با id جدید در دسترس است.
+## مدیریت محتوا / AI
+محصول و مقاله همچنان از پنل/API؛ صفحه جدید با `id` جدید خودکار در دسترس است.

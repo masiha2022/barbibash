@@ -54,21 +54,26 @@ export function getProductTags(product: { tag?: string; tags?: string[] }): stri
   return Array.from(set);
 }
 
+/** کلاس پایه برچسب فانتزی و درشت‌تر */
+export const TAG_BADGE_BASE =
+  'inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] sm:text-[13px] font-extrabold tracking-wide ring-1 ring-white/25 backdrop-blur-[2px] tag-fancy';
+
 export function getTagBadgeClasses(tag: string): string {
+  const base = TAG_BADGE_BASE;
   switch (tag.trim()) {
     case 'پرفروش':
-      return 'bg-gradient-to-l from-[#C62872] to-[#F04E98] text-white shadow-sm shadow-[#C62872]/35 tag-shimmer';
+      return `${base} bg-gradient-to-l from-[#9D174D] via-[#C62872] to-[#F472B6] text-white shadow-md shadow-[#C62872]/45`;
     case 'تخفیف ویژه':
     case 'تخفیف':
-      return 'bg-gradient-to-l from-[#D91B5C] to-[#FF6B93] text-white shadow-sm shadow-[#D91B5C]/40 tag-shimmer';
+      return `${base} bg-gradient-to-l from-[#BE123C] via-[#E11D48] to-[#FB7185] text-white shadow-md shadow-[#E11D48]/45`;
     case 'محبوب':
-      return 'bg-gradient-to-l from-[#7C3AED] to-[#C061CB] text-white shadow-sm shadow-[#7C3AED]/30';
+      return `${base} bg-gradient-to-l from-[#6D28D9] via-[#7C3AED] to-[#C084FC] text-white shadow-md shadow-[#7C3AED]/40`;
     case 'جدید':
-      return 'bg-gradient-to-l from-[#D88FA8] to-[#F2C3AC] text-[#2A0E1B] shadow-sm shadow-[#D88FA8]/35';
+      return `${base} bg-gradient-to-l from-[#F9A8D4] via-[#FBCFE8] to-[#FDE68A] text-[#831843] shadow-md shadow-[#F9A8D4]/50`;
     case 'چربی‌سوز':
-      return 'bg-gradient-to-l from-[#831843] to-[#C02670] text-white shadow-sm shadow-[#831843]/30';
+      return `${base} bg-gradient-to-l from-[#701A3A] via-[#9F1239] to-[#E11D48] text-white shadow-md shadow-[#9F1239]/40`;
     default:
-      return 'bg-gradient-to-l from-[#5B2A48] to-[#8C426B] text-white shadow-sm';
+      return `${base} bg-gradient-to-l from-[#4C1D3D] via-[#6B2D5B] to-[#9D4E87] text-white shadow-md`;
   }
 }
 
