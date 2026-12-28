@@ -1,0 +1,215 @@
+# پاکسازی فایل‌های اضافی ریپوزیتوری barbibash
+# تاریخ: 2026-12-28
+# هدف: حذف فایل‌های staging، تکراری و مستندات موقت که در بیلد production استفاده نمی‌شوند
+#
+# اجرا با git (پیشنهادی):
+#   python3 scripts/apply-cleanup.py cleanup-extra-files.yaml
+# یا دستی:
+#   git rm -r -- paths...
+
+version: 1
+repository: masiha2022/barbibash
+branch: main
+dry_run_default: true
+
+# مسیرهایی که هرگز نباید حذف شوند
+protect:
+  - src/**
+  - public/**
+  - worker/**
+  - package.json
+  - package-lock.json
+  - pnpm-lock.yaml
+  - yarn.lock
+  - vite.config.ts
+  - tsconfig.json
+  - wrangler.jsonc
+  - index.html
+  - .env.example
+  - .gitignore
+  - README.md
+  - server.ts          # سرور/API اصلی پروژه — نگه دارید مگر جایگزین کامل worker باشد
+
+categories:
+
+  # ─────────────────────────────────────────────
+  # 1) پوشه‌های ارتقای شماره‌دار در ریشه (staging)
+  # بعد از ادغام در src/ دیگر نیاز نیستند
+  # ─────────────────────────────────────────────
+  - id: root-numbered-upgrade-folders
+    action: delete
+    reason: "بسته‌های ارتقای موقت (01–10) که قبلاً در src ادغام شده‌اند؛ نگه‌داشتن‌شان باعث سردرگمی و دوباره کاری می‌شود."
+    paths:
+      - 01-ui-ux/
+      - 02-performance/
+      - 03-seo/
+      - 04-cro/
+      - 05-trust/
+      - 06-mobile-pwa/
+      - 07-admin/
+      - 08-marketing/
+      - 09-security/
+      - 10-content-ops/
+
+  # ─────────────────────────────────────────────
+  # 2) پوشه upgrades/ (نسخه دوم staging)
+  # ─────────────────────────────────────────────
+  - id: upgrades-staging-folder
+    action: delete
+    reason: "پوشه staging موازی با 01–10؛ فایل‌ها یا در src ادغام شده‌اند یا منسوخ‌اند."
+    paths:
+      - upgrades/
+
+  # ─────────────────────────────────────────────
+  # 3) تصاویر محصول تکراری در ریشه ریپو
+  # نسخه رسمی: public/images/products/
+  # ─────────────────────────────────────────────
+  - id: root-duplicate-product-images
+    action: delete
+    reason: "۶۱ فایل webp در ریشه که با public/images/products/<همان‌نام> تکراری‌اند و Vite از public سرو می‌کند."
+    paths:
+      - alpha-plus-black.webp
+      - alpha-slim-pouch.webp
+      - alpha-slim.webp
+      - black-angel.webp
+      - black-cumin.webp
+      - black-panther.webp
+      - black-slim-blister.webp
+      - black-slim-plus.webp
+      - black-slim-power-black.webp
+      - black-slim-power.webp
+      - black-slim.webp
+      - blueberry-60.webp
+      - burn-factory.webp
+      - burn-my-fat.webp
+      - chia-seed.webp
+      - choline-fit.webp
+      - cobitek.webp
+      - colon-detox.webp
+      - diamond-pouch.webp
+      - diamond-slim.webp
+      - easy-slim.webp
+      - feijoa-blister.webp
+      - feijoa-fruit.webp
+      - five-s.webp
+      - floria.webp
+      - gac-fruit.webp
+      - gc-black.webp
+      - gc-blister.webp
+      - gc-red-30.webp
+      - gc-red-60.webp
+      - gloria-purple.webp
+      - gloria.webp
+      - goji-berry.webp
+      - gold-angel.webp
+      - golden-limb.webp
+      - green-gold.webp
+      - guava-slim.webp
+      - hermus.webp
+      - lipo-black.webp
+      - lotus-slim.webp
+      - mannequin-slim.webp
+      - night-bullets.webp
+      - papaya-slim.webp
+      - passion-fruit-blister.webp
+      - passion-fruit.webp
+      - phenq.webp
+      - platin-classic.webp
+      - platin-gold-new.webp
+      - platin-gold.webp
+      - raspberry-ketone.webp
+      - reductil.webp
+      - rio-slim.webp
+      - slender-slim.webp
+      - slim-boost.webp
+      - slim-coffee.webp
+      - tenuate-retard.webp
+      - triple-burn.webp
+      - victoria-30.webp
+      - victoria-50.webp
+      - victoria-collagen.webp
+      - vita-strong.webp
+
+  # ─────────────────────────────────────────────
+  # 4) مستندات موقت دیپلوی / مشاهده تغییرات
+  # ─────────────────────────────────────────────
+  - id: temporary-deploy-docs
+    action: delete
+    reason: "راهنماهای موقت دیپلوی و مشاهده تغییرات؛ برای production لازم نیستند. README اصلی کافی است."
+    paths:
+      - HOW-TO-SEE-CHANGES.md
+      - IMPORTANT-DEPLOY.md
+
+  # ─────────────────────────────────────────────
+  # 5) مستندات فرآیند ارتقا (اختیاری)
+  # اگر هنوز به changelog نیاز دارید action را به keep تغییر دهید
+  # ─────────────────────────────────────────────
+  - id: process-docs-optional
+    action: delete
+    optional: true
+    reason: "یادداشت‌های فاز ارتقا و ادغام؛ پس از تکمیل کار توسعه قابل حذف‌اند."
+    paths:
+      - docs/HOW-TO-APPLY.md
+      - docs/INTEGRATION-GUIDE.md
+      - docs/PHASE1-CHANGELOG.md
+      - docs/PRIORITY-APPLY.md
+      - docs/DOCTORSALAMAT-EXTRACT.md
+
+  # ─────────────────────────────────────────────
+  # 6) داده محلی — با احتیاط
+  # اگر KV تنها منبع حقیقت است و data/ فقط برای dev است
+  # ─────────────────────────────────────────────
+  - id: local-data-files
+    action: review
+    reason: "data/store.json حجم بالاست (~322KB) و ممکن است فقط برای حالت static/local باشد. اگر منبع اصلی KV است، حذف از git و gitignore پیشنهاد می‌شود. sessions.json معمولاً runtime است."
+    paths:
+      - data/store.json
+      - data/sessions.json
+    recommendation: |
+      - اگر store از KV/API لود می‌شود: این دو را از git حذف کنید و به .gitignore اضافه کنید.
+      - اگر بدون KV از data/store.json بوت می‌شوید: نگه دارید.
+
+# ─────────────────────────────────────────────
+# خلاصه دستورات پیشنهادی (پس از تأیید)
+# ─────────────────────────────────────────────
+git_commands: |
+  # فقط دسته‌های action: delete قطعی (نه optional و نه review)
+  git rm -r \
+    01-ui-ux 02-performance 03-seo 04-cro 05-trust \
+    06-mobile-pwa 07-admin 08-marketing 09-security 10-content-ops \
+    upgrades
+
+  git rm \
+    HOW-TO-SEE-CHANGES.md IMPORTANT-DEPLOY.md \
+    alpha-plus-black.webp alpha-slim-pouch.webp alpha-slim.webp \
+    black-angel.webp black-cumin.webp black-panther.webp \
+    black-slim-blister.webp black-slim-plus.webp black-slim-power-black.webp \
+    black-slim-power.webp black-slim.webp blueberry-60.webp \
+    burn-factory.webp burn-my-fat.webp chia-seed.webp choline-fit.webp \
+    cobitek.webp colon-detox.webp diamond-pouch.webp diamond-slim.webp \
+    easy-slim.webp feijoa-blister.webp feijoa-fruit.webp five-s.webp \
+    floria.webp gac-fruit.webp gc-black.webp gc-blister.webp \
+    gc-red-30.webp gc-red-60.webp gloria-purple.webp gloria.webp \
+    goji-berry.webp gold-angel.webp golden-limb.webp green-gold.webp \
+    guava-slim.webp hermus.webp lipo-black.webp lotus-slim.webp \
+    mannequin-slim.webp night-bullets.webp papaya-slim.webp \
+    passion-fruit-blister.webp passion-fruit.webp phenq.webp \
+    platin-classic.webp platin-gold-new.webp platin-gold.webp \
+    raspberry-ketone.webp reductil.webp rio-slim.webp slender-slim.webp \
+    slim-boost.webp slim-coffee.webp tenuate-retard.webp triple-burn.webp \
+    victoria-30.webp victoria-50.webp victoria-collagen.webp vita-strong.webp
+
+  # اختیاری:
+  # git rm docs/HOW-TO-APPLY.md docs/INTEGRATION-GUIDE.md docs/PHASE1-CHANGELOG.md docs/PRIORITY-APPLY.md docs/DOCTORSALAMAT-EXTRACT.md
+
+  # بررسی data:
+  # git rm data/store.json data/sessions.json
+  # echo 'data/' >> .gitignore
+
+  git commit -m "chore: remove staging upgrade folders, duplicate root product images, and temp deploy docs"
+
+summary:
+  delete_definite_count: ~75+ paths
+  estimated_space_saved: "حدود ۱–۲ مگابایت تصویر تکراری + چند ده کیلوبایت کد/مستند staging"
+  safe_for_build: true
+  note: "پس از پاکسازی، npm run build را یک‌بار اجرا کنید تا مطمئن شوید چیزی به مسیر ریشه یا upgrades وابسته نیست."
