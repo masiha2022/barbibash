@@ -1,9 +1,8 @@
 /**
- * نوار آمار ریسپانسیو: موبایل فشرده | دسکتاپ بازتر و وسط‌چین
- * memo + تایمر فقط وقتی تب فعال است (Page Visibility)
+ * نوار آمار موبایل: فقط آیکون + عدد | تایمر تخفیف — همه در یک سطر
  */
 import { memo, useEffect, useState } from 'react';
-import { Eye, ShoppingBag, Timer } from 'lucide-react';
+import { Eye, ShoppingBag } from 'lucide-react';
 
 interface MobileStatsBarProps {
   ordersToday?: number;
@@ -25,7 +24,7 @@ export const MobileStatsBar = memo(function MobileStatsBar({
   ordersToday = 0,
   viewersOnline = 0,
   endsAt,
-  discountLabel = 'تخفیف',
+  discountLabel = 'تخفیف ۲۵٪ تا',
   className = '',
 }: MobileStatsBarProps) {
   const [orders, setOrders] = useState(ordersToday);
@@ -52,11 +51,10 @@ export const MobileStatsBar = memo(function MobileStatsBar({
     };
     tick();
     const id = window.setInterval(tick, 1000);
-    const onVis = () => tick();
-    document.addEventListener('visibilitychange', onVis);
+    document.addEventListener('visibilitychange', tick);
     return () => {
       clearInterval(id);
-      document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('visibilitychange', tick);
     };
   }, [endsAt]);
 
@@ -68,56 +66,43 @@ export const MobileStatsBar = memo(function MobileStatsBar({
 
   return (
     <div
-      className={`border-b border-[#F1DBE4] dark:border-[#3A2233] bg-white/90 dark:bg-[#1E111A]/90 backdrop-blur-sm ${className}`}
+      className={`border-b border-[#F1DBE4] dark:border-[#3A2233] bg-white/95 dark:bg-[#1E111A]/95 ${className}`}
       dir="rtl"
     >
-      <div
-        className="
-          max-w-7xl mx-auto
-          px-2 sm:px-6 lg:px-10
-          py-1.5 sm:py-2.5
-          flex items-center justify-between sm:justify-center
-          gap-1 sm:gap-6 lg:gap-10
-          text-[10px] sm:text-sm
-          text-[#6C4F5E] dark:text-[#C0B1B8]
-        "
-      >
-        <span className="inline-flex items-center gap-1 sm:gap-1.5 min-w-0">
-          <ShoppingBag className="w-3 h-3 sm:w-4 sm:h-4 text-[#C62872] shrink-0" aria-hidden />
-          <span className="truncate">
-            <strong className="text-[#2A1320] dark:text-white tabular-nums font-bold">
-              {toPersianDigits(orders)}
-            </strong>
-            <span className="hidden xs:inline sm:inline"> سفارش امروز</span>
-            <span className="sm:hidden"> سفارش</span>
-          </span>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-9 sm:h-10 flex items-center justify-center gap-3 sm:gap-5 text-[11px] sm:text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">
+        {/* فقط آیکون + عدد */}
+        <span
+          className="inline-flex items-center gap-1 tabular-nums"
+          title={`${toPersianDigits(orders)} سفارش امروز`}
+          aria-label={`${toPersianDigits(orders)} سفارش امروز`}
+        >
+          <ShoppingBag className="w-3.5 h-3.5 text-[#C62872]" aria-hidden />
+          <strong className="text-[#2A1320] dark:text-white font-bold">{toPersianDigits(orders)}</strong>
         </span>
 
-        <span className="text-[#E8D0DA] dark:text-[#3A2233] shrink-0 select-none" aria-hidden>
-          |
+        <span className="text-[#E8D0DA] dark:text-[#3A2233]" aria-hidden>
+          ·
         </span>
 
-        <span className="inline-flex items-center gap-1 sm:gap-1.5 min-w-0">
-          <Eye className="w-3 h-3 sm:w-4 sm:h-4 text-sky-600 shrink-0" aria-hidden />
-          <span className="truncate">
-            <strong className="text-[#2A1320] dark:text-white tabular-nums font-bold">
-              {toPersianDigits(viewers)}
-            </strong>
-            <span className="hidden sm:inline"> در حال مشاهده</span>
-            <span className="sm:hidden"> آنلاین</span>
-          </span>
+        <span
+          className="inline-flex items-center gap-1 tabular-nums"
+          title={`${toPersianDigits(viewers)} نفر در حال مشاهده`}
+          aria-label={`${toPersianDigits(viewers)} نفر در حال مشاهده`}
+        >
+          <Eye className="w-3.5 h-3.5 text-sky-600" aria-hidden />
+          <strong className="text-[#2A1320] dark:text-white font-bold">{toPersianDigits(viewers)}</strong>
         </span>
 
-        <span className="text-[#E8D0DA] dark:text-[#3A2233] shrink-0 select-none" aria-hidden>
-          |
+        <span className="text-[#E8D0DA] dark:text-[#3A2233]" aria-hidden>
+          ·
         </span>
 
-        <span className="inline-flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <Timer className="hidden sm:block w-4 h-4 text-[#C62872]" aria-hidden />
-          <span className="text-[9px] sm:text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+        {/* مهلت تخفیف */}
+        <span className="inline-flex items-center gap-1.5 shrink-0">
+          <span className="text-[10px] sm:text-xs text-[#6C4F5E] dark:text-[#C0B1B8] whitespace-nowrap">
             {discountLabel}
           </span>
-          <span className="font-mono text-[11px] sm:text-sm font-bold text-[#C62872] tabular-nums tracking-tight">
+          <span className="font-mono text-xs sm:text-sm font-bold text-[#C62872] tabular-nums tracking-tight">
             {remaining > 0 ? timeFa : '—'}
           </span>
         </span>
