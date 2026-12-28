@@ -1,6 +1,7 @@
 /**
- * موبایل: یک ردیف مارquee چرخه‌ای بدون فضای خالی
- * دسکتاپ (sm+): گرید ثابت، بدون انیمیشن
+ * موبایل: مارquee از حالت پُر شروع می‌شود — بدون فضای خالی
+ * تکنیک: دو کپی یکسان + انیمیشن 0 → -50% (حلقه بی‌نقص)
+ * دسکتاپ: گرید ثابت بدون انیمیشن
  */
 import { memo } from 'react';
 import { BadgeCheck, RotateCcw, ShieldCheck, Truck, Sparkles } from 'lucide-react';
@@ -40,52 +41,65 @@ function Pill({
   );
 }
 
-export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }: { className?: string }) {
-  // سه بار تکرار = پوشش کامل عرض + حلقه بدون گپ
-  const loop = [...CLAIMS, ...CLAIMS, ...CLAIMS];
+function MarqueeTrack() {
+  // دقیقاً ۲ کپی یکسان → وقتی -50% جابه‌جا شد، کپی دوم جای کپی اول را می‌گیرد
+  const items = [...CLAIMS, ...CLAIMS];
+  return (
+    <div className="bb-marquee-track flex w-max gap-2" dir="ltr" aria-hidden={false}>
+      {items.map(({ icon: Icon, title }, i) => (
+        <Pill key={`${title}-${i}`} Icon={Icon} title={title} />
+      ))}
+    </div>
+  );
+}
 
+export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }: { className?: string }) {
   return (
     <section
       className={`border-y border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] ${className}`}
       aria-label="مزایای خرید از باربی باش"
     >
-      {/* —— فقط موبایل: مارquee چرخه‌ای —— */}
+      {/* موبایل: شروع از حالت پُر، حرکت پیوسته، بدون گپ */}
       <div className="sm:hidden relative overflow-hidden py-2.5">
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-6 z-10 bg-gradient-to-r from-white dark:from-[#1E111A] to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 z-10 bg-gradient-to-l from-white dark:from-[#1E111A] to-transparent" />
-
-        <div className="bb-claims-marquee flex w-max gap-2" dir="ltr">
-          {loop.map(({ icon: Icon, title }, i) => (
-            <Pill key={`${title}-${i}`} Icon={Icon} title={title} />
-          ))}
+        <div className="bb-marquee-viewport">
+          <MarqueeTrack />
         </div>
 
         <style>{`
-          /* حرکت از چپ به راست، حلقه وقتی ۱/۳ مسیر طی شد (چون ۳ کپی داریم) */
-          @keyframes bb-claims-scroll {
-            0% { transform: translate3d(-33.333%, 0, 0); }
-            100% { transform: translate3d(0, 0, 0); }
+          .bb-marquee-viewport {
+            overflow: hidden;
+            width: 100%;
           }
-          .bb-claims-marquee {
-            animation: bb-claims-scroll 22s linear infinite;
+          /* از 0 شروع می‌شود (محتوا همین حالا دیده می‌شود)
+             تا -50% (نیمهٔ اول خارج، نیمهٔ دوم دقیقاً جای آن) */
+          @keyframes bb-marquee-seamless {
+            from { transform: translate3d(0, 0, 0); }
+            to   { transform: translate3d(-50%, 0, 0); }
+          }
+          .bb-marquee-track {
+            animation: bb-marquee-seamless 18s linear infinite;
             will-change: transform;
             backface-visibility: hidden;
           }
+          /* مکث کوتاه روی لمس/هاور اختیاری */
+          .bb-marquee-viewport:active .bb-marquee-track {
+            animation-play-state: paused;
+          }
           @media (prefers-reduced-motion: reduce) {
-            .bb-claims-marquee {
+            .bb-marquee-track {
               animation: none;
-              flex-wrap: nowrap;
-              overflow-x: auto;
+              flex-wrap: wrap;
+              justify-content: center;
               width: 100%;
               max-width: 100%;
-              padding: 0 0.75rem;
-              -webkit-overflow-scrolling: touch;
+              padding: 0 0.5rem;
+              row-gap: 0.35rem;
             }
           }
         `}</style>
       </div>
 
-      {/* —— تبلت و دسکتاپ: ثابت، بدون انیمیشن —— */}
+      {/* دسکتاپ: ثابت */}
       <div className="hidden sm:block max-w-7xl mx-auto px-6 lg:px-10 py-5">
         <div className="grid grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-4">
           {CLAIMS_DESKTOP.map(({ icon: Icon, title, sub }) => (
