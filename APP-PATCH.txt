@@ -1,0 +1,43 @@
+════════════════════════════════════════════════════════
+علت: کامپوننت MobileStatsBar در ریپو هست، ولی App هنوز
+TrustCounter + CountdownTimer جدا می‌کشد → دو خط دیده می‌شود.
+════════════════════════════════════════════════════════
+
+۱) در بالای App.tsx این import را اضافه کن:
+────────────────────────────────────────
+import { MobileStatsBar } from './components/MobileStatsBar';
+
+(اختیاری) این دو را اگر جای دیگری استفاده نمی‌شوند حذف کن:
+import { CountdownTimer } from './components/CountdownTimer';
+import { TrustCounter } from './components/TrustCounter';
+
+
+۲) این بلوک را کامل پاک کن (حدود خط ۱۰۳۶–۱۰۴۵):
+────────────────────────────────────────
+      {/* Trust signals bar */}
+      <div className="bg-white/80 dark:bg-[#1E111A]/80 border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-2 flex flex-wrap items-center justify-between gap-2">
+          <TrustCounter ordersToday={12} viewersOnline={7} />
+          <CountdownTimer
+            endsAt={Date.now() + 6 * 60 * 60 * 1000}
+            label={settings.globalDiscount ? `تخفیف ${settings.globalDiscount}٪ تا` : 'تخفیف ویژه تا'}
+          />
+        </div>
+      </div>
+
+۳) به‌جایش فقط این را بگذار:
+────────────────────────────────────────
+      <MobileStatsBar
+        ordersToday={12}
+        viewersOnline={7}
+        endsAt={Date.now() + 6 * 60 * 60 * 1000}
+        discountLabel={
+          settings.globalDiscount
+            ? `تخفیف ${settings.globalDiscount}٪ تا`
+            : 'تخفیف ویژه تا'
+        }
+      />
+
+۴) ClaimTrustStrip را همان‌جا زیرش نگه دار (نیازی به جابه‌جایی نیست).
+
+۵) بیلد و دیپلوی.
