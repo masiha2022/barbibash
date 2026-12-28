@@ -1,12 +1,8 @@
 /**
- * دکمه شناور واتساپ هوشمند
- * پوشش پیشنهادات: 35, 39, 73, 98
- * - پیام پویا بر اساس سبد و صفحه
- * - ردیابی رویداد generate_lead
- * - پیام اعتماد در چک‌اوت
+ * دکمه شناور واتساپ — باز شدن پایدار روی موبایل (بدون بستن عجیب مرورگر)
  */
 import { MessageCircle } from 'lucide-react';
-import { useEffect, useState, useMemo, memo } from 'react';
+import { useEffect, useMemo, useState, memo } from 'react';
 import { trackEvent } from '../utils/tracking';
 
 interface CartLine {
@@ -23,7 +19,6 @@ interface FloatingWhatsAppProps {
   cartCount?: number;
   cartTotal?: number;
   cartLines?: CartLine[];
-  /** صفحه فعلی برای شخصی‌سازی پیام */
   currentPage?: 'home' | 'product' | 'cart' | 'article' | 'other';
   productName?: string;
 }
@@ -55,8 +50,8 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
   const [pulse, setPulse] = useState(true);
 
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 1200);
-    const p = setTimeout(() => setPulse(false), 8000);
+    const t = setTimeout(() => setVisible(true), 800);
+    const p = setTimeout(() => setPulse(false), 6000);
     return () => {
       clearTimeout(t);
       clearTimeout(p);
@@ -80,28 +75,17 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
         lines.push(`جمع کل تقریبی: ${formatPrice(cartTotal)} تومان`);
       }
       lines.push('');
-      lines.push('لطفاً موجودی و هزینه ارسال رو تأیید کنید.');
-      lines.push('ممنون 🙏');
-    } else if (currentPage === 'product' && productName) {
-      lines.push(
-        `سلام، در مورد محصول «${productName}» از ${brandName} سؤال دارم.`
-      );
-      lines.push('آیا موجود هست و راهنمایی می‌کنید؟');
-    } else if (currentPage === 'article') {
-      lines.push(
-        `سلام، مقاله رو خوندم و می‌خوام مشاوره تخصصی تناسب اندام از ${brandName} بگیرم.`
-      );
-    } else {
-      lines.push(defaultMessage);
+      lines.push('—');
+      lines.push('✓ ضمانت اصالت و پلمپ کارخانه');
+      lines.push('✓ ارسال با کد رهگیری');
+      return lines.join('\n');
     }
 
-    // پیام اعتماد
-    lines.push('');
-    lines.push('—');
-    lines.push('✓ ضمانت اصالت و پلمپ کارخانه');
-    lines.push('✓ ارسال با کد رهگیری');
+    if (currentPage === 'product' && productName) {
+      return `سلام، درباره «${productName}» از ${brandName} راهنمایی می‌خوام.`;
+    }
 
-    return lines.join('\n');
+    return defaultMessage;
   }, [
     cartCount,
     cartLines,
@@ -112,12 +96,10 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
     defaultMessage,
   ]);
 
-  const waUrl = useMemo(() => {
-    const cleanPhone = phone.replace(/\D/g, '');
-    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-  }, [phone, message]);
+  const cleanPhone = phone.replace(/\D/g, '');
+  const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 
-  const handleClick = () => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     trackEvent('generate_lead', {
       source: 'floating_whatsapp',
       cart_count: cartCount,
@@ -125,9 +107,16 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
       page: currentPage,
       product: productName || undefined,
     });
+
+    // روی موبایل بعضی WebViewها target=_blank را می‌بندند؛ هدایت مستقیم پایدارتر است
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    if (isMobile) {
+      e.preventDefault();
+      window.location.href = waUrl;
+    }
   };
 
-  if (!phone) return null;
+  if (!cleanPhone) return null;
 
   return (
     <a
@@ -136,7 +125,7 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
       rel="noopener noreferrer"
       onClick={handleClick}
       className={`
-        fixed bottom-5 left-5 z-50
+        fixed z-50
         flex items-center gap-2
         bg-[#25D366] hover:bg-[#20bd5a] active:scale-95
         text-white font-medium
@@ -146,8 +135,9 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
         ${pulse ? 'animate-bounce' : ''}
         px-4 py-3 sm:px-5
         touch-manipulation
+        left-[max(1.25rem,env(safe-area-inset-left))]
+        bottom-[max(1.25rem,env(safe-area-inset-bottom))]
       `}
-      style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
       aria-label="گفتگو در واتساپ"
     >
       <MessageCircle className="w-6 h-6 shrink-0" aria-hidden />
@@ -162,3 +152,5 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
     </a>
   );
 });
+
+export default FloatingWhatsApp;
