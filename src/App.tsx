@@ -30,13 +30,12 @@ import { WellnessAdvisorSection } from './components/WellnessAdvisorSection';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { SkeletonGrid } from './components/SkeletonCard';
 import { MedicalDisclaimer } from './components/MedicalDisclaimer';
-import { CountdownTimer } from './components/CountdownTimer';
 import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { SuccessStories } from './components/SuccessStories';
-import { TrustCounter } from './components/TrustCounter';
+import { MobileStatsBar } from './components/MobileStatsBar';
 import { captureReferralFromUrl } from './utils/referral';
 import { storeUtmOnce } from './utils/tracking';
 import type {
@@ -1033,16 +1032,17 @@ export default function App() {
       
       {/* Main Content */}
 
-      {/* Trust signals bar */}
-      <div className="bg-white/80 dark:bg-[#1E111A]/80 border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-2 flex flex-wrap items-center justify-between gap-2">
-          <TrustCounter ordersToday={12} viewersOnline={7} />
-          <CountdownTimer
-            endsAt={Date.now() + 6 * 60 * 60 * 1000}
-            label={settings.globalDiscount ? `تخفیف ${settings.globalDiscount}٪ تا` : 'تخفیف ویژه تا'}
-          />
-        </div>
-      </div>
+      {/* یک سطر: آیکون+عدد سفارش · آیکون+عدد بازدید · تایمر تخفیف */}
+      <MobileStatsBar
+        ordersToday={12}
+        viewersOnline={7}
+        endsAt={Date.now() + 6 * 60 * 60 * 1000}
+        discountLabel={
+          settings.globalDiscount
+            ? `تخفیف ${settings.globalDiscount}٪ تا`
+            : 'تخفیف ویژه تا'
+        }
+      />
 
       <ClaimTrustStrip />
       <main className="flex-1">
