@@ -1,9 +1,10 @@
 /**
- * دکمه شناور واتساپ — باز شدن پایدار روی موبایل (بدون بستن عجیب مرورگر)
+ * دکمه شناور واتساپ — ریشه: openWhatsApp پایدار روی موبایل
  */
 import { MessageCircle } from 'lucide-react';
 import { useEffect, useMemo, useState, memo } from 'react';
 import { trackEvent } from '../utils/tracking';
+import { buildWhatsAppUrl, handleWhatsAppAnchorClick, digitsOnlyPhone } from '../utils/whatsapp';
 
 interface CartLine {
   name: string;
@@ -59,11 +60,8 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
   }, []);
 
   const message = useMemo(() => {
-    const lines: string[] = [];
-
     if (cartCount > 0 && cartLines.length > 0) {
-      lines.push(`سلام، می‌خوام سفارش زیر رو از ${brandName} ثبت کنم:`);
-      lines.push('');
+      const lines: string[] = [`سلام، می‌خوام سفارش زیر رو از ${brandName} ثبت کنم:`, ''];
       cartLines.forEach((item, idx) => {
         const variant = item.variantLabel ? ` (${item.variantLabel})` : '';
         lines.push(
@@ -71,33 +69,19 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
         );
       });
       if (cartTotal > 0) {
-        lines.push('');
-        lines.push(`جمع کل تقریبی: ${formatPrice(cartTotal)} تومان`);
+        lines.push('', `جمع کل تقریبی: ${formatPrice(cartTotal)} تومان`);
       }
-      lines.push('');
-      lines.push('—');
-      lines.push('✓ ضمانت اصالت و پلمپ کارخانه');
-      lines.push('✓ ارسال با کد رهگیری');
+      lines.push('', '—', '✓ ضمانت اصالت و پلمپ کارخانه', '✓ ارسال با کد رهگیری');
       return lines.join('\n');
     }
-
     if (currentPage === 'product' && productName) {
       return `سلام، درباره «${productName}» از ${brandName} راهنمایی می‌خوام.`;
     }
-
     return defaultMessage;
-  }, [
-    cartCount,
-    cartLines,
-    cartTotal,
-    brandName,
-    currentPage,
-    productName,
-    defaultMessage,
-  ]);
+  }, [cartCount, cartLines, cartTotal, brandName, currentPage, productName, defaultMessage]);
 
-  const cleanPhone = phone.replace(/\D/g, '');
-  const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+  const cleanPhone = digitsOnlyPhone(phone);
+  const waUrl = buildWhatsAppUrl(cleanPhone, message);
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     trackEvent('generate_lead', {
@@ -107,13 +91,7 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
       page: currentPage,
       product: productName || undefined,
     });
-
-    // روی موبایل بعضی WebViewها target=_blank را می‌بندند؛ هدایت مستقیم پایدارتر است
-    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-    if (isMobile) {
-      e.preventDefault();
-      window.location.href = waUrl;
-    }
+    handleWhatsAppAnchorClick(e, cleanPhone, message);
   };
 
   if (!cleanPhone) return null;
@@ -125,16 +103,13 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
       rel="noopener noreferrer"
       onClick={handleClick}
       className={`
-        fixed z-50
-        flex items-center gap-2
+        fixed z-50 flex items-center gap-2
         bg-[#25D366] hover:bg-[#20bd5a] active:scale-95
-        text-white font-medium
-        rounded-full shadow-lg shadow-green-500/30
-        transition-all duration-300
+        text-white font-medium rounded-full shadow-lg shadow-green-500/30
+        transition-all duration-300 touch-manipulation
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}
         ${pulse ? 'animate-bounce' : ''}
         px-4 py-3 sm:px-5
-        touch-manipulation
         left-[max(1.25rem,env(safe-area-inset-left))]
         bottom-[max(1.25rem,env(safe-area-inset-bottom))]
       `}

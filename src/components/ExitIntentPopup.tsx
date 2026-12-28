@@ -1,34 +1,18 @@
 /**
- * پاپ‌آپ تخفیف / Exit Intent — سازگار با App.tsx و موبایل
- * props هم با نسخه قدیمی و هم با App فعلی کار می‌کند.
+ * پاپ‌آپ تخفیف — props سازگار با App.tsx + دکمه‌های واقعاً کارکننده + واتساپ پایدار
  */
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { openWhatsApp, digitsOnlyPhone } from '../utils/whatsapp';
 
 export interface ExitIntentPopupProps {
-  /** شماره فقط رقم (9893...) — از App */
   phone?: string;
-  /** فعال بودن پاپ‌آپ */
   enabled?: boolean;
-  /** متن تخفیف از App */
   discountText?: string;
-  /** درصد (نسخه قدیمی) */
   discountPercent?: number;
   whatsappNumber?: string;
   onClose?: () => void;
   onAccept?: () => void;
-}
-
-function openWhatsApp(phoneDigits: string, text: string) {
-  const phone = phoneDigits.replace(/\D/g, '');
-  const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
-  // موبایل: همان تب / intent پایدارتر از window.open+_blank
-  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  if (isMobile) {
-    window.location.href = url;
-  } else {
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
 }
 
 export function ExitIntentPopup({
@@ -41,26 +25,36 @@ export function ExitIntentPopup({
   onAccept,
 }: ExitIntentPopupProps) {
   const [visible, setVisible] = useState(false);
-
-  const waPhone = (phone || whatsappNumber || '989307167748').replace(/\D/g, '');
+  const waPhone = digitsOnlyPhone(phone || whatsappNumber);
   const percentLabel =
-    discountText ||
-    `${discountPercent}٪ تخفیف ویژه برای سفارش امروز`;
+    discountText || `${discountPercent}٪ تخفیف ویژه برای سفارش امروز`;
 
   const close = () => {
     setVisible(false);
-    sessionStorage.setItem('exit_intent_shown', '1');
+    try {
+      sessionStorage.setItem('exit_intent_shown', '1');
+    } catch {
+      /* ignore */
+    }
     onClose?.();
   };
 
   useEffect(() => {
     if (!enabled) return;
-    if (sessionStorage.getItem('exit_intent_shown')) return;
+    try {
+      if (sessionStorage.getItem('exit_intent_shown')) return;
+    } catch {
+      /* ignore */
+    }
 
     const show = () => {
-      if (sessionStorage.getItem('exit_intent_shown')) return;
+      try {
+        if (sessionStorage.getItem('exit_intent_shown')) return;
+        sessionStorage.setItem('exit_intent_shown', '1');
+      } catch {
+        /* ignore */
+      }
       setVisible(true);
-      sessionStorage.setItem('exit_intent_shown', '1');
     };
 
     const handleMouseLeave = (e: MouseEvent) => {
@@ -68,12 +62,11 @@ export function ExitIntentPopup({
     };
 
     let removeMouse = () => {};
-    if (window.matchMedia('(pointer: fine)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
       document.addEventListener('mouseleave', handleMouseLeave);
       removeMouse = () => document.removeEventListener('mouseleave', handleMouseLeave);
     }
 
-    // موبایل: بعد از ~25 ثانیه یک‌بار (نه خیلی دیر)
     const mobileTimer = window.setTimeout(() => {
       if (window.innerWidth < 768) show();
     }, 25000);
@@ -88,8 +81,7 @@ export function ExitIntentPopup({
 
   const accept = () => {
     onAccept?.();
-    const msg = `سلام، می‌خوام از پیشنهاد «${percentLabel}» استفاده کنم و سفارش ثبت کنم.`;
-    openWhatsApp(waPhone, msg);
+    openWhatsApp(waPhone, `سلام، می‌خوام از پیشنهاد «${percentLabel}» استفاده کنم و سفارش ثبت کنم.`);
     close();
   };
 

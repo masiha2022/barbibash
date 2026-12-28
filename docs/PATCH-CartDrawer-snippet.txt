@@ -1,0 +1,20 @@
+// در بالای CartDrawer.tsx اضافه کن:
+import { handleWhatsAppAnchorClick } from '../utils/whatsapp';
+
+// تابع handleWhatsappClick را جایگزین کن با:
+  const handleWhatsappClick = (e?: React.MouseEvent) => {
+    api.trackEvent('whatsapp', 'cart-order');
+    if (e) {
+      handleWhatsAppAnchorClick(e, whatsappNumber, whatsappMessage);
+    }
+  };
+
+// و در onClick لینک‌ها:
+onClick={(e) => {
+  api.trackEvent('whatsapp', 'checkout');
+  try {
+    const gtag = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
+    gtag?.('event', 'generate_lead', { method: 'whatsapp', value: total });
+  } catch { /* ignore */ }
+  handleWhatsappClick(e);
+}}
