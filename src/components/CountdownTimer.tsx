@@ -1,22 +1,31 @@
 /**
- * تایمر تخفیف محدود (برای بنر و کارت محصول)
- * مسیر پیشنهادی: src/components/CountdownTimer.tsx
+ * تایمر تخفیف — compact برای نوار بالای موبایل
  */
 import { useState, useEffect } from 'react';
 
 interface CountdownTimerProps {
-  /** ISO date or timestamp of end */
   endsAt: string | number;
   className?: string;
   onExpire?: () => void;
   compact?: boolean;
+  label?: string;
 }
 
 function pad(n: number) {
   return n.toString().padStart(2, '0');
 }
 
-export function CountdownTimer({ endsAt, className = '', onExpire, compact = false }: CountdownTimerProps) {
+function toPersianDigits(n: string | number): string {
+  return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+}
+
+export function CountdownTimer({
+  endsAt,
+  className = '',
+  onExpire,
+  compact = false,
+  label,
+}: CountdownTimerProps) {
   const [remaining, setRemaining] = useState(() => {
     const end = typeof endsAt === 'string' ? new Date(endsAt).getTime() : endsAt;
     return Math.max(0, end - Date.now());
@@ -44,24 +53,30 @@ export function CountdownTimer({ endsAt, className = '', onExpire, compact = fal
   const hours = Math.floor(totalSec / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
+  const timeFa = toPersianDigits(`${pad(hours)}:${pad(mins)}:${pad(secs)}`);
 
   if (compact) {
     return (
-      <span className={`font-mono text-xs font-bold text-[#C62872] ${className}`}>
-        {pad(hours)}:{pad(mins)}:{pad(secs)}
+      <span className={`inline-flex items-center gap-1 font-mono text-xs font-bold text-[#C62872] ${className}`}>
+        {label ? <span className="font-sans font-medium text-[10px] text-[#6C4F5E]">{label}</span> : null}
+        <span>{timeFa}</span>
       </span>
     );
   }
 
   return (
-    <div className={`flex items-center gap-1.5 ${className}`}>
-      <span className="text-[10px] text-[#6C4F5E]">پایان تخفیف:</span>
+    <div className={`flex items-center justify-center gap-1.5 ${className}`} dir="rtl">
+      {label ? (
+        <span className="text-[10px] text-[#6C4F5E] dark:text-[#C0B1B8]">{label}</span>
+      ) : (
+        <span className="text-[10px] text-[#6C4F5E]">پایان تخفیف:</span>
+      )}
       <div className="flex gap-1 font-mono text-sm font-bold text-[#C62872]">
-        <span className="bg-[#FFF0F5] px-1.5 py-0.5 rounded">{pad(hours)}</span>
+        <span className="bg-[#FFF0F5] dark:bg-[#2A1520] px-1.5 py-0.5 rounded">{toPersianDigits(pad(hours))}</span>
         <span>:</span>
-        <span className="bg-[#FFF0F5] px-1.5 py-0.5 rounded">{pad(mins)}</span>
+        <span className="bg-[#FFF0F5] dark:bg-[#2A1520] px-1.5 py-0.5 rounded">{toPersianDigits(pad(mins))}</span>
         <span>:</span>
-        <span className="bg-[#FFF0F5] px-1.5 py-0.5 rounded">{pad(secs)}</span>
+        <span className="bg-[#FFF0F5] dark:bg-[#2A1520] px-1.5 py-0.5 rounded">{toPersianDigits(pad(secs))}</span>
       </div>
     </div>
   );

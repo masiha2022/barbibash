@@ -19,19 +19,16 @@ export function HeroComposition() {
             if (!retried) setRetried(true);
             else setImgFailed(true);
           }}
-          className="w-full h-full object-cover object-[center_30%] sm:object-[28%_center] animate-slow-zoom"
+          /* موبایل: سوژه بیشتر به راست/بالا تا با متن RTL تداخل کمتر */
+          className="w-full h-full object-cover object-[70%_20%] sm:object-[28%_center] animate-slow-zoom"
         />
       )}
       {imgFailed && (
         <div className="w-full h-full bg-gradient-to-br from-[#42122A] via-[#210C1B] to-[#4A2037]" />
       )}
-      <div className="pointer-events-none absolute -top-20 right-10 w-80 h-80 rounded-full bg-[#F472B6]/35 blur-3xl animate-ambient-glow" />
-      <div
-        className="pointer-events-none absolute -bottom-24 left-12 w-96 h-96 rounded-full bg-[#C084FC]/28 blur-3xl animate-ambient-glow"
-        style={{ animationDelay: '2.5s' }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#1C0915]/85 via-[#1C0915]/45 to-[#1C0915]/35 sm:bg-gradient-to-l sm:from-[#1C0915]/92 sm:via-[#2B0F21]/68 sm:to-[#1C0915]/18" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#1C0915]/50 via-transparent to-transparent" />
+      {/* گرادیان قوی‌تر سمت متن (راست در RTL = شروع متن) */}
+      <div className="absolute inset-0 bg-gradient-to-l from-[#1C0915]/92 via-[#1C0915]/55 to-[#1C0915]/15 sm:from-[#1C0915]/90 sm:via-[#2B0F21]/55 sm:to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#1C0915]/75 via-transparent to-[#1C0915]/25" />
     </div>
   );
 }
