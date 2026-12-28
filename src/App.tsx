@@ -32,6 +32,7 @@ import { SkeletonGrid } from './components/SkeletonCard';
 import { MedicalDisclaimer } from './components/MedicalDisclaimer';
 import { CountdownTimer } from './components/CountdownTimer';
 import { ExitIntentPopup } from './components/ExitIntentPopup';
+import { JournalPage } from './components/JournalPage';
 import { TrustCounter } from './components/TrustCounter';
 import { captureReferralFromUrl } from './utils/referral';
 import { storeUtmOnce } from './utils/tracking';
@@ -54,6 +55,15 @@ import {
   toPersianDigits,
 } from './utils/format';
 import { injectStoreSchema, injectVerificationMeta, updatePageMeta, trackGaEvent } from './utils/seo';
+import {
+  articlePath,
+  homePath,
+  journalPath,
+  navigateTo,
+  parsePathname,
+  productPath,
+  redirectLegacyQueryToPath,
+} from './utils/routes';
 
 const CART_STORAGE_KEY = 'barbibash_cart_v1';
 const THEME_STORAGE_KEY = 'barbibash_theme_v1';
@@ -166,7 +176,6 @@ export default function App() {
     setRecentIds((prev) => [productId, ...prev.filter((id) => id !== productId)].slice(0, 12));
   }, []);
 
-
   // Compare selection (up to 3 products)
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -174,6 +183,35 @@ export default function App() {
   // Modals & drawers
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
+
+  const openProductPage = useCallback((product: Product) => {
+    setActiveArticle(null);
+    setActiveProduct(product);
+    pushRecent(product.id);
+    navigateTo(productPath(product.id));
+  }, [pushRecent]);
+
+  const openArticlePage = useCallback((article: Article) => {
+    setActiveProduct(null);
+    setActiveArticle(article);
+    navigateTo(articlePath(article.id));
+  }, []);
+
+  const openJournalPage = useCallback(() => {
+    setActiveProduct(null);
+    setActiveArticle(null);
+    navigateTo(journalPath());
+  }, []);
+
+  const goHome = useCallback(() => {
+    setActiveProduct(null);
+    setActiveArticle(null);
+    if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
+      window.history.replaceState(null, '', '/');
+    }
+    navigateTo(homePath());
+  }, []);
+
   const [infoModalOpen, setInfoModalOpen] = useState(false);
   const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy' | 'privacy' | 'privacy'>('faq');
   const [cartOpen, setCartOpen] = useState(false);
@@ -245,17 +283,25 @@ export default function App() {
       if (!deepLinkHandledRef.current) {
         deepLinkHandledRef.current = true;
         const params = new URLSearchParams(window.location.search);
-        const prodParam = params.get('product');
-        const artParam = params.get('article');
         const qParam = params.get('q');
-        if (prodParam) {
-          const found = data.products.find((p) => p.id === prodParam);
-          if (found) { setActiveProduct(found); pushRecent(found.id); }
-        } else if (artParam) {
-          const found = data.articles.find((a) => a.id === artParam);
+        if (qParam) setSearchQuery(qParam);
+
+        // ریدایرکت لینک قدیمی ?product= / ?article= به مسیر تمیز
+        redirectLegacyQueryToPath();
+
+        const route = parsePathname(window.location.pathname);
+        if (route.name === 'admin') {
+          setView('admin');
+        } else if (route.name === 'product') {
+          const found = data.products.find((p) => p.id === route.id);
+          if (found) {
+            setActiveProduct(found);
+            pushRecent(found.id);
+          }
+        } else if (route.name === 'article') {
+          const found = data.articles.find((a) => a.id === route.id);
           if (found) setActiveArticle(found);
         }
-        if (qParam) setSearchQuery(qParam);
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'دریافت اطلاعات فروشگاه ناموفق بود.');
@@ -278,7 +324,7 @@ export default function App() {
         activeProduct.seoMeta || activeProduct.shortDescription,
         {
           image: activeProduct.imageUrl || activeProduct.gallery?.[0],
-          url: `${origin}/?product=${encodeURIComponent(activeProduct.id)}`,
+          url: `${origin}${productPath(activeProduct.id)}`,
           type: 'product',
         }
       );
@@ -293,7 +339,7 @@ export default function App() {
         activeArticle.seoMeta || activeArticle.excerpt,
         {
           image: activeArticle.imageUrl,
-          url: `${origin}/?article=${encodeURIComponent(activeArticle.id)}`,
+          url: `${origin}${articlePath(activeArticle.id)}`,
           type: 'article',
         }
       );
@@ -310,21 +356,53 @@ export default function App() {
     }
   }, [activeProduct, activeArticle, settings]);
 
-  // Keep shareable query URLs in sync when modals open/close
+  // Back/forward مرورگر برای صفحات مستقل
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (activeProduct) {
-      url.searchParams.set('product', activeProduct.id);
-      url.searchParams.delete('article');
-    } else if (activeArticle) {
-      url.searchParams.set('article', activeArticle.id);
-      url.searchParams.delete('product');
-    } else {
-      url.searchParams.delete('product');
-      url.searchParams.delete('article');
+    const onPop = () => {
+      redirectLegacyQueryToPath();
+      const route = parsePathname(window.location.pathname);
+      if (route.name === 'admin') {
+        setView('admin');
+        setActiveProduct(null);
+        setActiveArticle(null);
+        return;
+      }
+      setView('store');
+      if (route.name === 'product') {
+        setActiveProduct((prev) => {
+          if (prev?.id === route.id) return prev;
+          return products.find((p) => p.id === route.id) || null;
+        });
+        setActiveArticle(null);
+        return;
+      }
+      if (route.name === 'article') {
+        setActiveArticle((prev) => {
+          if (prev?.id === route.id) return prev;
+          return articles.find((a) => a.id === route.id) || null;
+        });
+        setActiveProduct(null);
+        return;
+      }
+      setActiveProduct(null);
+      setActiveArticle(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [products, articles]);
+
+  // متای صفحه مجله
+  useEffect(() => {
+    if (!settings) return;
+    const route = parsePathname(window.location.pathname);
+    if (route.name === 'journal' && !activeProduct && !activeArticle) {
+      updatePageMeta(
+        `مجله سلامت | ${settings.brandName}`,
+        'مقالات علمی و کاربردی تناسب اندام، لاغری و انتخاب مکمل در مجله باربی باش.',
+        { url: `${window.location.origin}${journalPath()}`, type: 'website' }
+      );
     }
-    window.history.replaceState({}, '', url.toString());
-  }, [activeProduct, activeArticle]);
+  }, [settings, activeProduct, activeArticle]);
 
   useEffect(() => {
     if (activeProduct) pushRecent(activeProduct.id);
@@ -647,6 +725,91 @@ export default function App() {
     );
   }
 
+  const pathRoute = parsePathname(window.location.pathname);
+  const isIndependentPage =
+    view === 'store' &&
+    (pathRoute.name === 'product' || pathRoute.name === 'article' || pathRoute.name === 'journal');
+
+  if (isIndependentPage) {
+    return (
+      <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] text-[#2A1320] dark:text-[#FDF2F6] flex flex-col transition-colors">
+        {pathRoute.name === 'product' && activeProduct ? (
+          <ProductDetailModal
+            product={activeProduct}
+            allProducts={publishedProducts}
+            categories={categories}
+            reviews={reviews}
+            settings={settings}
+            presentation="page"
+            onClose={goHome}
+            onSelectProduct={(p) => openProductPage(p)}
+            onAddToCart={handleAddToCart}
+            onNotify={showToast}
+          />
+        ) : null}
+        {pathRoute.name === 'product' && !activeProduct ? (
+          <div className="max-w-lg mx-auto px-5 py-20 text-center space-y-4">
+            <p className="text-sm text-[#6C4F5E]">محصول پیدا نشد یا حذف شده است.</p>
+            <button type="button" onClick={goHome} className="text-sm font-semibold text-[#C62872]">
+              بازگشت به فروشگاه
+            </button>
+          </div>
+        ) : null}
+        {pathRoute.name === 'article' && activeArticle ? (
+          <ArticleModal
+            article={activeArticle}
+            products={publishedProducts}
+            presentation="page"
+            onClose={() => {
+              navigateTo(journalPath());
+              setActiveArticle(null);
+            }}
+            onOpenProduct={(p) => openProductPage(p)}
+          />
+        ) : null}
+        {pathRoute.name === 'article' && !activeArticle ? (
+          <div className="max-w-lg mx-auto px-5 py-20 text-center space-y-4">
+            <p className="text-sm text-[#6C4F5E]">مقاله پیدا نشد.</p>
+            <button type="button" onClick={openJournalPage} className="text-sm font-semibold text-[#C62872]">
+              بازگشت به مجله
+            </button>
+          </div>
+        ) : null}
+        {pathRoute.name === 'journal' ? (
+          <JournalPage articles={articles} onOpenArticle={openArticlePage} onBack={goHome} />
+        ) : null}
+
+        <CartDrawer
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          items={cart}
+          products={products}
+          settings={settings}
+          onUpdateQty={handleUpdateQty}
+          onRemoveItem={handleRemoveItem}
+          onClearCart={() => setCart([])}
+          onOrderCreated={handleOrderCreated}
+        />
+        {settings?.whatsappNumber ? (
+          <FloatingWhatsApp
+            phone={settings.whatsappNumber.replace(/\D/g, '')}
+            cartCount={cartCount}
+            cartTotal={cartTotal}
+            cartLines={cartLines}
+            brandName={settings.brandName || 'باربی باش'}
+            currentPage={activeProduct ? 'product' : activeArticle ? 'article' : 'home'}
+            productName={activeProduct?.name}
+          />
+        ) : null}
+        {toast && (
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[#2A1320] dark:bg-[#FDF2F6] text-white dark:text-[#150B13] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] text-[#2A1320] dark:text-[#FDF2F6] flex flex-col transition-colors">
       {/* Slim dismissible announcement strip */}
@@ -852,7 +1015,7 @@ export default function App() {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveProduct(item)}
+                      onClick={() => openProductPage(item)}
                       style={{ animationDelay: `${idx * 70}ms` }}
                       className="animate-card-rise group flex items-center gap-4 p-3.5 rounded-2xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#EC4899]/60 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#C62872]/10 transition-all duration-200 text-right cursor-pointer"
                     >
@@ -1148,7 +1311,7 @@ export default function App() {
                         <div className="relative aspect-[4/3] w-full bg-white border-b border-[#F8E9F0] dark:border-[#3A2233] overflow-hidden">
                           <button
                             type="button"
-                            onClick={() => setActiveProduct(product)}
+                            onClick={() => openProductPage(product)}
                             className="w-full h-full block cursor-pointer transition-transform duration-500 ease-out group-hover:scale-105"
                           >
                             <StudioVessel
@@ -1215,7 +1378,7 @@ export default function App() {
 
                           <button
                             type="button"
-                            onClick={() => setActiveProduct(product)}
+                            onClick={() => openProductPage(product)}
                             className="text-right space-y-1.5 cursor-pointer"
                           >
                             <h3 className="text-base font-bold text-[#2A1320] dark:text-[#FDF2F6] group-hover:text-[#C62872] dark:group-hover:text-[#F48FB1] transition-colors leading-snug">
@@ -1328,7 +1491,7 @@ export default function App() {
                   <WellnessAdvisorSection
               products={publishedProducts}
               settings={settings}
-              onOpenProduct={(p) => setActiveProduct(p)}
+              onOpenProduct={(p) => openProductPage(p)}
               onAddToCart={handleAddToCart}
             />
                 </div>
@@ -1361,7 +1524,7 @@ export default function App() {
                       <button
                         key={product.id}
                         type="button"
-                        onClick={() => setActiveProduct(product)}
+                        onClick={() => openProductPage(product)}
                         className="min-w-[140px] max-w-[140px] p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-right hover:border-[#C62872] cursor-pointer"
                       >
                         <div className="w-full h-20 rounded-lg overflow-hidden mb-2 bg-[#FFF7FA]">
@@ -1391,11 +1554,21 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* صفحه اصلی خلوت: فقط ۲ مقاله؛ بقیه در /journal */}
+                <div className="md:col-span-3 flex justify-end -mt-2 mb-1">
+                  <button
+                    type="button"
+                    onClick={openJournalPage}
+                    className="text-xs font-semibold text-[#C62872] hover:underline cursor-pointer"
+                  >
+                    مشاهده همه مقالات ←
+                  </button>
+                </div>
                 {articles.slice(0, 2).map((article, index) => (
                   <button
                     key={article.id}
                     type="button"
-                    onClick={() => setActiveArticle(article)}
+                    onClick={() => openArticlePage(article)}
                     className="text-right rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#D6C6C2] dark:hover:border-[#4A3944] transition-colors flex flex-col overflow-hidden cursor-pointer group"
                   >
                     {article.imageUrl && (
@@ -1517,18 +1690,7 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Modals & Drawers */}
-      <ProductDetailModal
-        product={activeProduct}
-        allProducts={publishedProducts}
-        categories={categories}
-        reviews={reviews}
-        settings={settings}
-        onClose={() => setActiveProduct(null)}
-        onSelectProduct={(p) => setActiveProduct(p)}
-        onAddToCart={handleAddToCart}
-        onNotify={showToast}
-      />
+      {/* Modals & Drawers — محصول/مقاله در شاخه صفحه مستقل رندر می‌شوند */}
 
       <CompareModal
         open={compareOpen}
@@ -1561,15 +1723,6 @@ export default function App() {
       />
 
       <OrderTrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
-      <ArticleModal
-        article={activeArticle}
-        products={publishedProducts}
-        onClose={() => setActiveArticle(null)}
-        onOpenProduct={(p) => {
-          setActiveArticle(null);
-          setActiveProduct(p);
-        }}
-      />
 
       {settings?.whatsappNumber ? (
         <FloatingWhatsApp

@@ -549,23 +549,24 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   }
 
   // Dynamic SEO endpoints
-  if (pathname === '/robots.txt' && method === 'GET') {
-    return new Response(
-      `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\n`,
-      { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
-    );
+  if (pathname === '/robots.txt' && (method === 'GET' || method === 'HEAD')) {
+    const body = `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\n`;
+    return new Response(method === 'HEAD' ? null : body, {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
   }
 
-  if (pathname === '/sitemap.xml' && method === 'GET') {
+  if (pathname === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) {
     const store = await readStore(env);
     const today = new Date().toISOString().split('T')[0];
     const urls = [
       { loc: `${url.origin}/`, priority: '1.0' },
+      { loc: `${url.origin}/journal`, priority: '0.85' },
       ...store.products
         .filter((p) => p.published !== false)
-        .map((p) => ({ loc: `${url.origin}/?product=${encodeURIComponent(p.id)}`, priority: '0.9' })),
+        .map((p) => ({ loc: `${url.origin}/product/${encodeURIComponent(p.id)}`, priority: '0.9' })),
       ...store.articles.map((a) => ({
-        loc: `${url.origin}/?article=${encodeURIComponent(a.id)}`,
+        loc: `${url.origin}/article/${encodeURIComponent(a.id)}`,
         priority: '0.8',
       })),
     ];

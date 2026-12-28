@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, Check, ChevronDown, Minus, Plus, ShieldCheck, Star, X } from 'lucide-react';
+import { ArrowRight, Bell, Check, ChevronDown, Minus, Plus, ShieldCheck, Star, X } from 'lucide-react';
 import { api } from '../api';
 import type { CategoryInfo, Product, Review, StoreSettings } from '../types';
 import {
@@ -22,6 +22,8 @@ interface ProductDetailModalProps {
   onSelectProduct: (product: Product) => void;
   onAddToCart: (productId: string, variantId: string | undefined, quantity: number) => void;
   onNotify: (msg: string) => void;
+  /** modal = لایه روی صفحه | page = صفحه مستقل کامل */
+  presentation?: 'modal' | 'page';
 }
 
 export function ProductDetailModal({
@@ -34,7 +36,10 @@ export function ProductDetailModal({
   onSelectProduct,
   onAddToCart,
   onNotify,
+  presentation = 'modal',
 }: ProductDetailModalProps) {
+  const isPage = presentation === 'page';
+
   const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(undefined);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'benefits' | 'ingredients' | 'usage' | 'reviews' | 'faq'>('benefits');
@@ -126,16 +131,43 @@ export function ProductDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-2 sm:p-6 animate-fade-in"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
+      className={
+        isPage
+          ? 'min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] animate-fade-in'
+          : 'fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-2 sm:p-6 animate-fade-in'
+      }
+      onClick={isPage ? undefined : onClose}
+      role={isPage ? undefined : 'dialog'}
+      aria-modal={isPage ? undefined : true}
       aria-labelledby="pdp-title"
     >
       <div
-        className="relative w-full max-w-5xl max-h-[94vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl shadow-2xl border border-[#F1DBE4] dark:border-[#3A2233] animate-panel-rise"
-        onClick={(e) => e.stopPropagation()}
+        className={
+          isPage
+            ? 'relative w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10'
+            : 'relative w-full max-w-5xl max-h-[94vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl shadow-2xl border border-[#F1DBE4] dark:border-[#3A2233] animate-panel-rise'
+        }
+        onClick={isPage ? undefined : (e) => e.stopPropagation()}
       >
+        {isPage ? (
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center gap-2 text-sm text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#C62872] transition-colors"
+            >
+              <ArrowRight className="w-4 h-4" aria-hidden />
+              بازگشت به فروشگاه
+            </button>
+            <nav className="text-[11px] text-[#8E6E7F] truncate" aria-label="مسیر صفحه">
+              <a href="/" className="hover:text-[#C62872]" onClick={(e) => { e.preventDefault(); onClose(); }}>فروشگاه</a>
+              <span className="mx-1.5">/</span>
+              <span className="text-[#2A1320] dark:text-[#FDF2F6]">{product.name}</span>
+            </nav>
+          </div>
+        ) : null}
+        <div className={isPage ? 'bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden' : undefined}>
+        {!isPage ? (
         <button
           type="button"
           onClick={onClose}
@@ -602,6 +634,7 @@ export function ProductDetailModal({
             </button>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
