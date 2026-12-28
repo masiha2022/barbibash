@@ -439,13 +439,7 @@ export default function App() {
     [filteredProducts, visibleCount]
   );
 
-  const flagshipProducts = useMemo(() => {
-    const preferred = ['diamond-slim', 'slim-boost', 'black-slim'];
-    const list = preferred
-      .map((id) => publishedProducts.find((p) => p.id === id))
-      .filter((p): p is Product => Boolean(p));
-    return list.length >= 3 ? list : publishedProducts.slice(0, 3);
-  }, [publishedProducts]);
+  const flagshipProducts = useMemo(() => [] as Product[], []);
 
   const ratingMap = useMemo(() => {
     const map: Record<string, { avg: number; count: number }> = {};
@@ -689,8 +683,36 @@ export default function App() {
             {settings.brandName}
           </button>
 
-          {/* Zone 2: 5 clean single-line text nav links */}
+          {/* Zone 2: nav links (بدون پنل مدیریت) */}
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <button
+              type="button"
+              onClick={() => scrollToSection('catalog')}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              فروشگاه
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('advisor')}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              مشاور هوشمند
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('journal')}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              مجله سلامت
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrackOpen(true)}
+              className="hover:text-[#2A1320] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              پیگیری سفارش
+            </button>
           </nav>
 
           {/* Zone 3: 1 primary action */}
@@ -1372,7 +1394,7 @@ export default function App() {
               </section>
             )}
 
-            <section id="magazine" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 lg:py-10 space-y-6">
+            <section id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 lg:py-10 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
