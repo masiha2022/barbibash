@@ -26,7 +26,7 @@ function MobileFixedSentence() {
   return (
     <div className="px-4 py-2.5 text-center">
       <p className="text-[11px] sm:text-xs font-semibold text-[#2A1320] dark:text-white leading-relaxed">
-        بدون عوارض · بدون بازگشت وزن · ضمانت اصالت · بهترین قیمت · ارسال سراسر کشور
+        بدون عوارض و بازگشت وزن  با ضمانت اصالت  ارسال سراسر کشور
       </p>
     </div>
   );
