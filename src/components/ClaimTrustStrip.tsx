@@ -1,5 +1,5 @@
 /**
- * نوار اعتماد — موبایل: اسکرول افقی جمع‌وجور | دسکتاپ: گرید
+ * نوار اعتماد — موبایل: دو ردیف جمع‌وجور (۳ + ۲) | دسکتاپ: گرید ۵ ستونه
  */
 import { memo } from 'react';
 import { BadgeCheck, RotateCcw, ShieldCheck, Truck, Sparkles } from 'lucide-react';
@@ -18,18 +18,33 @@ export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }:
       className={`border-y border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] ${className}`}
       aria-label="مزایای خرید از باربی باش"
     >
-      {/* موبایل: یک ردیف افقی با اسکرول نرم — بدون کارت‌های دوتایی بلند */}
-      <div className="sm:hidden overflow-x-auto no-scrollbar overscroll-x-contain">
-        <div className="flex gap-2 px-3 py-2.5 w-max">
-          {CLAIMS.map(({ icon: Icon, title }) => (
+      {/* موبایل: دو ردیف — ۳ تا بالا، ۲ تا پایین وسط‌چین */}
+      <div className="sm:hidden px-3 py-2.5">
+        <div className="grid grid-cols-3 gap-2">
+          {CLAIMS.slice(0, 3).map(({ icon: Icon, title }) => (
             <div
               key={title}
-              className="flex items-center gap-1.5 rounded-full border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#190E16] px-3 py-1.5 shrink-0"
+              className="flex flex-col items-center gap-1 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#190E16] px-1.5 py-2 text-center"
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#C62872] to-[#F04E98] text-white">
-                <Icon className="h-3 w-3" aria-hidden />
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#C62872] to-[#F04E98] text-white">
+                <Icon className="h-3.5 w-3.5" aria-hidden />
               </span>
-              <span className="text-[11px] font-bold text-[#2A1320] dark:text-white whitespace-nowrap">
+              <span className="text-[10px] font-bold text-[#2A1320] dark:text-white leading-tight">
+                {title}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2 max-w-[70%] mx-auto">
+          {CLAIMS.slice(3).map(({ icon: Icon, title }) => (
+            <div
+              key={title}
+              className="flex flex-col items-center gap-1 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#190E16] px-1.5 py-2 text-center"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#C62872] to-[#F04E98] text-white">
+                <Icon className="h-3.5 w-3.5" aria-hidden />
+              </span>
+              <span className="text-[10px] font-bold text-[#2A1320] dark:text-white leading-tight">
                 {title}
               </span>
             </div>
