@@ -27,6 +27,7 @@ import { ProductDetailModal } from './components/ProductDetailModal';
 import { RitualBuilderSection } from './components/RitualBuilderSection';
 import { StudioVessel } from './components/StudioVessel';
 import { WellnessAdvisorSection } from './components/WellnessAdvisorSection';
+import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import type {
   Article,
   CartItem,
@@ -453,6 +454,16 @@ export default function App() {
   );
 
   const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
+
+  const cartTotal = useMemo(() => {
+    return cart.reduce((sum, item) => {
+      const product = products.find((p) => p.id === item.productId);
+      if (!product) return sum;
+      const variant = product.variants?.find((v) => v.id === item.variantId);
+      const price = variant?.price ?? product.price;
+      return sum + price * item.quantity;
+    }, 0);
+  }, [cart, products]);
 
   const toggleCompareProduct = useCallback(
     (id: string) => {
@@ -1534,17 +1545,12 @@ export default function App() {
       />
 
       {settings?.whatsappNumber ? (
-        <a
-          href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent('سلام، از سایت باربی باش پیام می‌دهم.')}`}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => api.trackEvent('whatsapp', 'fab')}
-          className="fixed bottom-5 left-5 z-[55] w-14 h-14 rounded-full bg-[#25D366] text-white shadow-lg flex items-center justify-center hover:scale-105 transition-transform no-print"
-          aria-label="گفتگو در واتساپ"
-          title="مشاوره واتساپ"
-        >
-          <span className="text-2xl leading-none" aria-hidden="true">💬</span>
-        </a>
+        <FloatingWhatsApp
+          phone={settings.whatsappNumber.replace(/\D/g, '')}
+          cartCount={cartCount}
+          cartTotal={cartTotal}
+          brandName="باربی باش"
+        />
       ) : null}
 
       {/* Subtle Toast */}
