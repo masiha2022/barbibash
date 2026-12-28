@@ -1,111 +1,110 @@
 /**
- * پاپ‌آپ Exit-Intent
- * پوشش پیشنهاد: 34
- * نمایش هنگام قصد خروج کاربر از صفحه (دسکتاپ)
+ * پاپ‌آپ خروج (Exit Intent) – پیشنهاد تخفیف اضافی
+ * مسیر پیشنهادی: src/components/ExitIntentPopup.tsx
  */
-import { useEffect, useState, memo } from 'react';
-import { X, MessageCircle } from 'lucide-react';
-import { trackEvent } from '../utils/tracking';
+import { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
 
 interface ExitIntentPopupProps {
-  phone: string;
-  enabled?: boolean;
-  discountText?: string;
-  onClose?: () => void;
+  discountPercent?: number;
+  onClose: () => void;
+  onAccept: () => void;
+  whatsappNumber?: string;
 }
 
-export const ExitIntentPopup = memo(function ExitIntentPopup({
-  phone,
-  enabled = true,
-  discountText = '۵٪ تخفیف ویژه برای سفارش امروز',
+export function ExitIntentPopup({
+  discountPercent = 5,
   onClose,
+  onAccept,
+  whatsappNumber = '989307167748',
 }: ExitIntentPopupProps) {
-  const [show, setShow] = useState(false);
-  const [shownOnce, setShownOnce] = useState(false);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!enabled || shownOnce) return;
+    // Only show once per session
+    if (sessionStorage.getItem('exit_intent_shown')) return;
 
     const handleMouseLeave = (e: MouseEvent) => {
-      if (e.clientY <= 0 && !shownOnce) {
-        setShow(true);
-        setShownOnce(true);
-        trackEvent('exit_intent_shown');
+      if (e.clientY <= 0) {
+        setVisible(true);
+        sessionStorage.setItem('exit_intent_shown', '1');
       }
     };
 
-    // فقط دسکتاپ
+    // Desktop only
     if (window.matchMedia('(pointer: fine)').matches) {
-      document.addEventListener('mouseout', handleMouseLeave);
+      document.addEventListener('mouseleave', handleMouseLeave);
     }
 
-    return () => document.removeEventListener('mouseout', handleMouseLeave);
-  }, [enabled, shownOnce]);
+    // Mobile: after 40s idle or back button simulation (simple timeout fallback)
+    const mobileTimer = setTimeout(() => {
+      if (!sessionStorage.getItem('exit_intent_shown') && window.innerWidth < 768) {
+        setVisible(true);
+        sessionStorage.setItem('exit_intent_shown', '1');
+      }
+    }, 45000);
 
-  const handleClose = () => {
-    setShow(false);
-    onClose?.();
-  };
+    return () => {
+      document.removeEventListener('mouseleave', handleMouseLeave);
+      clearTimeout(mobileTimer);
+    };
+  }, []);
 
-  const handleWhatsApp = () => {
-    trackEvent('exit_intent_whatsapp_click');
-    const msg = encodeURIComponent(
-      `سلام، می‌خوام از تخفیف ویژه باربی باش استفاده کنم.\n${discountText}`
-    );
-    window.open(`https://wa.me/${phone.replace(/\D/g, '')}?text=${msg}`, '_blank');
-    handleClose();
-  };
-
-  if (!show) return null;
+  if (!visible) return null;
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 animate-fade-in"
-      onClick={handleClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="exit-intent-title"
+      onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl p-6 text-center space-y-4 animate-panel-rise"
+        className="relative bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl"
+        dir="rtl"
         onClick={(e) => e.stopPropagation()}
       >
         <button
-          onClick={handleClose}
-          className="absolute top-3 left-3 p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          aria-label="بستن"
+          type="button"
+          onClick={onClose}
+          className="absolute top-3 left-3 p-1 rounded-full hover:bg-gray-100"
         >
-          <X className="w-5 h-5 text-zinc-500" />
+          <X size={18} />
         </button>
 
-        <div className="text-4xl">👋</div>
-        <h2
-          id="exit-intent-title"
-          className="text-lg font-bold text-zinc-900 dark:text-white"
-        >
-          صبر کن!
-        </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          قبل از رفتن، از{' '}
-          <span className="font-semibold text-rose-600">{discountText}</span>{' '}
-          استفاده کن.
+        <div className="text-4xl mb-3">🎁</div>
+        <h2 className="text-lg font-bold text-[#2A1320] mb-2">صبر کن!</h2>
+        <p className="text-sm text-[#6C4F5E] leading-relaxed mb-4">
+          قبل از رفتن، {discountPercent}٪ تخفیف اضافی روی سفارش بعدی‌ات بگیر.
+          فقط کافی‌ست همین الان از طریق واتساپ ثبت سفارش کنی.
         </p>
 
         <button
-          onClick={handleWhatsApp}
-          className="w-full flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-medium py-3 rounded-xl transition-colors"
+          type="button"
+          onClick={() => {
+            onAccept();
+            onClose();
+            window.open(
+              `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+                `سلام، کد تخفیف خروج ${discountPercent}٪ می‌خوام`
+              )}`,
+              '_blank'
+            );
+          }}
+          className="w-full py-3 rounded-xl bg-[#C62872] text-white font-semibold text-sm
+                     hover:bg-[#A91E5C] active:scale-[0.98] transition-all"
         >
-          <MessageCircle className="w-5 h-5" />
-          دریافت تخفیف در واتساپ
+          دریافت تخفیف {discountPercent}٪ و ثبت سفارش
         </button>
 
         <button
-          onClick={handleClose}
-          className="text-xs text-zinc-400 hover:text-zinc-600"
+          type="button"
+          onClick={onClose}
+          className="mt-3 text-xs text-[#9A7A88] hover:underline"
         >
-          نه ممنون، ادامه می‌دم
+          نه ممنون، بعداً
         </button>
       </div>
     </div>
   );
-});
+}
+
+export default ExitIntentPopup;

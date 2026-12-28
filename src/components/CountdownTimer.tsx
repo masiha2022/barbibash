@@ -1,68 +1,70 @@
 /**
- * تایمر تخفیف محدود — ایجاد فوریت
- * پوشش پیشنهاد: 31
+ * تایمر تخفیف محدود (برای بنر و کارت محصول)
+ * مسیر پیشنهادی: src/components/CountdownTimer.tsx
  */
-import { useEffect, useState, memo } from 'react';
+import { useState, useEffect } from 'react';
 
 interface CountdownTimerProps {
-  /** زمان پایان به صورت ISO یا timestamp */
+  /** ISO date or timestamp of end */
   endsAt: string | number;
-  onExpire?: () => void;
   className?: string;
-  label?: string;
+  onExpire?: () => void;
+  compact?: boolean;
 }
 
-function toPersianDigits(n: number | string): string {
-  return String(n).padStart(2, '0').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+function pad(n: number) {
+  return n.toString().padStart(2, '0');
 }
 
-function calcRemaining(endsAt: string | number) {
-  const end = typeof endsAt === 'string' ? new Date(endsAt).getTime() : endsAt;
-  const now = Date.now();
-  const diff = Math.max(0, end - now);
-  const hours = Math.floor(diff / 3_600_000);
-  const minutes = Math.floor((diff % 3_600_000) / 60_000);
-  const seconds = Math.floor((diff % 60_000) / 1000);
-  return { hours, minutes, seconds, expired: diff <= 0 };
-}
-
-export const CountdownTimer = memo(function CountdownTimer({
-  endsAt,
-  onExpire,
-  className = '',
-  label = 'تخفیف ویژه تا',
-}: CountdownTimerProps) {
-  const [time, setTime] = useState(() => calcRemaining(endsAt));
+export function CountdownTimer({ endsAt, className = '', onExpire, compact = false }: CountdownTimerProps) {
+  const [remaining, setRemaining] = useState(() => {
+    const end = typeof endsAt === 'string' ? new Date(endsAt).getTime() : endsAt;
+    return Math.max(0, end - Date.now());
+  });
 
   useEffect(() => {
-    if (time.expired) {
-      onExpire?.();
-      return;
-    }
-    const id = setInterval(() => {
-      const next = calcRemaining(endsAt);
-      setTime(next);
-      if (next.expired) {
-        clearInterval(id);
-        onExpire?.();
-      }
-    }, 1000);
+    const end = typeof endsAt === 'string' ? new Date(endsAt).getTime() : endsAt;
+    const tick = () => {
+      const left = Math.max(0, end - Date.now());
+      setRemaining(left);
+      if (left <= 0 && onExpire) onExpire();
+    };
+    tick();
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [endsAt, onExpire, time.expired]);
+  }, [endsAt, onExpire]);
 
-  if (time.expired) return null;
+  if (remaining <= 0) {
+    return (
+      <span className={`text-xs text-red-600 font-medium ${className}`}>تخفیف به پایان رسید</span>
+    );
+  }
+
+  const totalSec = Math.floor(remaining / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+
+  if (compact) {
+    return (
+      <span className={`font-mono text-xs font-bold text-[#C62872] ${className}`}>
+        {pad(hours)}:{pad(mins)}:{pad(secs)}
+      </span>
+    );
+  }
 
   return (
-    <div
-      className={`inline-flex items-center gap-2 rounded-full bg-rose-600 text-white px-3 py-1.5 text-xs font-medium shadow-sm ${className}`}
-      role="timer"
-      aria-live="polite"
-    >
-      <span className="opacity-90">{label}</span>
-      <span className="font-mono tracking-wider" dir="ltr">
-        {toPersianDigits(time.hours)}:{toPersianDigits(time.minutes)}:
-        {toPersianDigits(time.seconds)}
-      </span>
+    <div className={`flex items-center gap-1.5 ${className}`}>
+      <span className="text-[10px] text-[#6C4F5E]">پایان تخفیف:</span>
+      <div className="flex gap-1 font-mono text-sm font-bold text-[#C62872]">
+        <span className="bg-[#FFF0F5] px-1.5 py-0.5 rounded">{pad(hours)}</span>
+        <span>:</span>
+        <span className="bg-[#FFF0F5] px-1.5 py-0.5 rounded">{pad(mins)}</span>
+        <span>:</span>
+        <span className="bg-[#FFF0F5] px-1.5 py-0.5 rounded">{pad(secs)}</span>
+      </div>
     </div>
   );
-});
+}
+
+export default CountdownTimer;
