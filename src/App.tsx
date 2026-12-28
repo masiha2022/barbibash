@@ -431,7 +431,7 @@ export default function App() {
   }, [publishedProducts, selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, wishlistIds, searchQuery, sortBy, priceMax]);
 
   useEffect(() => {
-    setVisibleCount(15);
+    setVisibleCount(6);
   }, [selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, searchQuery, sortBy, priceMax]);
 
   const visibleProducts = useMemo(
@@ -776,6 +776,17 @@ export default function App() {
 
       
       {/* Main Content */}
+
+      {/* Trust signals bar */}
+      <div className="bg-white/80 dark:bg-[#1E111A]/80 border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-2 flex flex-wrap items-center justify-between gap-2">
+          <TrustCounter ordersToday={12} viewersOnline={7} />
+          <CountdownTimer
+            endsAt={Date.now() + 6 * 60 * 60 * 1000}
+            label={settings.globalDiscount ? `تخفیف ${settings.globalDiscount}٪ تا` : 'تخفیف ویژه تا'}
+          />
+        </div>
+      </div>
 
       <main className="flex-1">
         {view === 'admin' ? (
@@ -1283,7 +1294,7 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
                   <button
                     type="button"
-                    onClick={() => setVisibleCount((prev) => prev + 18)}
+                    onClick={() => setVisibleCount((prev) => prev + 6)}
                     className="px-6 py-2.5 rounded-lg border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] hover:bg-[#C62872] hover:text-white text-xs font-semibold transition-colors cursor-pointer tabular-nums"
                   >
                     نمایش محصولات بیشتر ({toPersianDigits(visibleProducts.length)} از {toPersianDigits(filteredProducts.length)})
