@@ -1,0 +1,23 @@
+// محاسبه cartLines برای پیام واتساپ (کنار cartCount و cartTotal)
+const cartLines = useMemo(() => {
+  return cart.map((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    const variant = product?.variants?.find((v) => v.id === item.variantId);
+    return {
+      name: product?.name || 'محصول',
+      quantity: item.quantity,
+      variantLabel: variant?.label,
+    };
+  });
+}, [cart, products]);
+
+// استفاده در JSX:
+{settings?.whatsappNumber ? (
+  <FloatingWhatsApp
+    phone={settings.whatsappNumber.replace(/\D/g, '')}
+    cartCount={cartCount}
+    cartTotal={cartTotal}
+    cartLines={cartLines}
+    brandName="باربی باش"
+  />
+) : null}

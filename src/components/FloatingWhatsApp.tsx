@@ -2,17 +2,25 @@ import { MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { trackEvent } from '../utils/tracking';
 
+interface CartLine {
+  name: string;
+  quantity: number;
+  variantLabel?: string;
+}
+
 interface FloatingWhatsAppProps {
   phone: string;
   defaultMessage?: string;
   brandName?: string;
   cartCount?: number;
   cartTotal?: number;
+  /** لیست محصولات سبد برای نمایش نام و تعداد در پیام */
+  cartLines?: CartLine[];
 }
 
 /**
  * دکمه شناور واتساپ
- * پیام کوتاه و کاربردی + نمایش تعداد سبد
+ * پیام محاوره‌ای + نام و تعداد محصولات سبد
  */
 export function FloatingWhatsApp({
   phone,
@@ -20,6 +28,7 @@ export function FloatingWhatsApp({
   brandName = 'باربی باش',
   cartCount = 0,
   cartTotal = 0,
+  cartLines = [],
 }: FloatingWhatsAppProps) {
   const [visible, setVisible] = useState(false);
   const [pulse, setPulse] = useState(true);
@@ -43,11 +52,20 @@ export function FloatingWhatsApp({
 
     let message = defaultMessage;
 
-    if (cartCount > 0) {
-      const priceText = cartTotal > 0
-        ? ` (${cartTotal.toLocaleString('fa-IR')} تومان)`
-        : '';
-      message = `سلام، سبدم ${cartCount} محصوله${priceText}. می‌خوام سفارش بدم.`;
+    if (cartCount > 0 && cartLines.length > 0) {
+      const lines = cartLines
+        .map((l) => {
+          const label = l.variantLabel ? `${l.name} (${l.variantLabel})` : l.name;
+          return l.quantity > 1 ? `${label} × ${l.quantity}` : label;
+        })
+        .join('\n• ');
+
+      const totalText =
+        cartTotal > 0 ? `\nجمع حدودی: ${cartTotal.toLocaleString('fa-IR')} تومان` : '';
+
+      message = `سلام، اینارو می‌خوام سفارش بدم:\n• ${lines}${totalText}\nلطفاً راهنمایی کنید.`;
+    } else if (cartCount > 0) {
+      message = `سلام، سبدم ${cartCount} تا محصول داره. می‌خوام سفارش بدم.`;
     }
 
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
