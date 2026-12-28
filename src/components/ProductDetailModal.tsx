@@ -166,16 +166,17 @@ export function ProductDetailModal({
             </nav>
           </div>
         ) : null}
-        <div className={isPage ? 'bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden' : undefined}>
+        <div className={isPage ? 'relative bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden' : undefined}>
         {!isPage ? (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="بستن جزئیات محصول"
-          className="absolute top-3 left-3 z-20 flex items-center justify-center w-10 h-10 rounded-lg bg-white/95 dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] text-[#2A1320] dark:text-white hover:bg-[#FBEBF2] transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن جزئیات محصول"
+            className="absolute top-3 left-3 z-20 flex items-center justify-center w-10 h-10 rounded-lg bg-white/95 dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] text-[#2A1320] dark:text-white hover:bg-[#FBEBF2] transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        ) : null}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 items-stretch">
           {/* Multi-angle studio gallery column */}
