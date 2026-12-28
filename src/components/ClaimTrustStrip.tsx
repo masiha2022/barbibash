@@ -1,6 +1,6 @@
 /**
- * نوار اعتماد — یک ردیف رونده (مارquee) از چپ به راست
- * همه ۵ ادعا به ترتیب دیده می‌شوند
+ * موبایل: یک ردیف مارquee چرخه‌ای بدون فضای خالی
+ * دسکتاپ (sm+): گرید ثابت، بدون انیمیشن
  */
 import { memo } from 'react';
 import { BadgeCheck, RotateCcw, ShieldCheck, Truck, Sparkles } from 'lucide-react';
@@ -13,7 +13,15 @@ const CLAIMS = [
   { icon: Truck, title: 'ارسال سراسر کشور' },
 ] as const;
 
-function ClaimPill({
+const CLAIMS_DESKTOP = [
+  { icon: ShieldCheck, title: 'بدون عوارض', sub: 'فرمول گیاهی انتخاب‌شده' },
+  { icon: RotateCcw, title: 'بدون بازگشت وزن', sub: 'همراه برنامه مصرف منظم' },
+  { icon: BadgeCheck, title: 'ضمانت اصالت کالا', sub: 'پلمپ و قابل استعلام' },
+  { icon: Sparkles, title: 'تضمین بهترین قیمت', sub: 'فروش مستقیم رقابتی' },
+  { icon: Truck, title: 'ارسال سراسر کشور', sub: 'ثبت سفارش از واتساپ' },
+] as const;
+
+function Pill({
   Icon,
   title,
 }: {
@@ -25,7 +33,7 @@ function ClaimPill({
       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#C62872] to-[#F04E98] text-white">
         <Icon className="h-3 w-3" aria-hidden />
       </span>
-      <span className="text-[11px] sm:text-xs font-bold text-[#2A1320] dark:text-white whitespace-nowrap">
+      <span className="text-[11px] font-bold text-[#2A1320] dark:text-white whitespace-nowrap">
         {title}
       </span>
     </div>
@@ -33,49 +41,69 @@ function ClaimPill({
 }
 
 export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }: { className?: string }) {
-  // دو بار تکرار برای حلقه بی‌نهایت نرم
-  const track = [...CLAIMS, ...CLAIMS];
+  // سه بار تکرار = پوشش کامل عرض + حلقه بدون گپ
+  const loop = [...CLAIMS, ...CLAIMS, ...CLAIMS];
 
   return (
     <section
-      className={`border-y border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] overflow-hidden ${className}`}
+      className={`border-y border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] ${className}`}
       aria-label="مزایای خرید از باربی باش"
     >
-      <div className="relative py-2.5 sm:py-3">
-        {/* محو لبه‌ها */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-12 z-10 bg-gradient-to-r from-white dark:from-[#1E111A] to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-12 z-10 bg-gradient-to-l from-white dark:from-[#1E111A] to-transparent" />
+      {/* —— فقط موبایل: مارquee چرخه‌ای —— */}
+      <div className="sm:hidden relative overflow-hidden py-2.5">
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-6 z-10 bg-gradient-to-r from-white dark:from-[#1E111A] to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 z-10 bg-gradient-to-l from-white dark:from-[#1E111A] to-transparent" />
 
-        <div className="claims-marquee flex w-max gap-2.5 sm:gap-3" dir="ltr">
-          {track.map(({ icon: Icon, title }, i) => (
-            <ClaimPill key={`${title}-${i}`} Icon={Icon} title={title} />
+        <div className="bb-claims-marquee flex w-max gap-2" dir="ltr">
+          {loop.map(({ icon: Icon, title }, i) => (
+            <Pill key={`${title}-${i}`} Icon={Icon} title={title} />
+          ))}
+        </div>
+
+        <style>{`
+          /* حرکت از چپ به راست، حلقه وقتی ۱/۳ مسیر طی شد (چون ۳ کپی داریم) */
+          @keyframes bb-claims-scroll {
+            0% { transform: translate3d(-33.333%, 0, 0); }
+            100% { transform: translate3d(0, 0, 0); }
+          }
+          .bb-claims-marquee {
+            animation: bb-claims-scroll 22s linear infinite;
+            will-change: transform;
+            backface-visibility: hidden;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .bb-claims-marquee {
+              animation: none;
+              flex-wrap: nowrap;
+              overflow-x: auto;
+              width: 100%;
+              max-width: 100%;
+              padding: 0 0.75rem;
+              -webkit-overflow-scrolling: touch;
+            }
+          }
+        `}</style>
+      </div>
+
+      {/* —— تبلت و دسکتاپ: ثابت، بدون انیمیشن —— */}
+      <div className="hidden sm:block max-w-7xl mx-auto px-6 lg:px-10 py-5">
+        <div className="grid grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-4">
+          {CLAIMS_DESKTOP.map(({ icon: Icon, title, sub }) => (
+            <div
+              key={title}
+              className="flex items-start gap-3 rounded-2xl border border-[#F8E9F0] dark:border-[#3A2233] bg-[#FFF7FA]/80 dark:bg-[#190E16]/40 px-3.5 py-3"
+            >
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#C62872] to-[#F04E98] text-white">
+                <Icon className="h-4 w-4" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-[#2A1320] dark:text-white leading-tight">{title}</p>
+                <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] mt-0.5 leading-snug">{sub}</p>
+              </div>
+            </div>
           ))}
         </div>
       </div>
-
-      <style>{`
-        @keyframes claims-marquee-ltr {
-          0% { transform: translateX(-50%); }
-          100% { transform: translateX(0); }
-        }
-        .claims-marquee {
-          animation: claims-marquee-ltr 28s linear infinite;
-          will-change: transform;
-        }
-        .claims-marquee:hover {
-          animation-play-state: paused;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .claims-marquee {
-            animation: none;
-            flex-wrap: wrap;
-            justify-content: center;
-            width: 100%;
-            max-width: 100%;
-            padding: 0 0.75rem;
-          }
-        }
-      `}</style>
     </section>
   );
 });
