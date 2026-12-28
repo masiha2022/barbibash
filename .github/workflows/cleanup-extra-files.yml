@@ -1,10 +1,14 @@
-# پاکسازی فایل‌های اضافی ریپو — فقط با اجرای دستی (workflow_dispatch)
-# مسیر: .github/workflows/cleanup-extra-files.yml
+# Stronger cleanup workflow for BarbiBash
+# Path: .github/workflows/cleanup-extra-files.yml
 #
-# استفاده:
-#   Actions → Cleanup extra repository files → Run workflow
-#   dry_run=true  → فقط گزارش
-#   dry_run=false → branch + PR با حذف‌ها
+# Removes:
+# 1. Root-level product *.webp (duplicates of public/images/products/)
+# 2. Old temporary upgrade folders: 01-ui-ux … 10-content-ops + upgrades/
+# 3. Fix package folders AFTER their content has been merged into src/:
+#    01-performance, 02-ui-ux, 03-features-cro, 04-cleanup-workflow, 05-docs
+# 4. Optional root clutter docs (HOW-TO-SEE-CHANGES.md, IMPORTANT-DEPLOY.md)
+#
+# Always run with dry_run=true first.
 
 name: Cleanup extra repository files
 
@@ -12,28 +16,38 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "فقط گزارش (true) یا اعمال و ساخت PR (false)"
+        description: "Dry run (preview only, no deletion)"
         required: true
-        type: boolean
-        default: true
-      include_optional:
-        description: "حذف مستندات فرآیند اختیاری (docs/HOW-TO-APPLY و ...)"
-        required: false
-        type: boolean
-        default: false
-      include_review:
-        description: "شامل data/store.json و sessions.json (با احتیاط)"
-        required: false
-        type: boolean
-        default: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      delete_root_webps:
+        description: "Delete root-level product *.webp files"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      delete_old_upgrade_folders:
+        description: "Delete old numbered folders (01-ui-ux … 10- + upgrades/)"
+        required: true
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+      delete_fix_packages:
+        description: "Delete fix package folders (01-performance, 02-ui-ux, …) AFTER merging into src/"
+        required: true
+        default: "false"
+        type: choice
+        options: ["true", "false"]
+      delete_clutter_docs:
+        description: "Delete HOW-TO-SEE-CHANGES.md and IMPORTANT-DEPLOY.md"
+        required: true
+        default: "false"
+        type: choice
+        options: ["true", "false"]
 
 permissions:
   contents: write
-  pull-requests: write
-
-concurrency:
-  group: cleanup-extra-files
-  cancel-in-progress: false
 
 jobs:
   cleanup:
@@ -44,93 +58,109 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install PyYAML
-        run: pip install pyyaml
-
-      - name: Verify manifest exists
-        run: |
-          test -f scripts/cleanup/cleanup-extra-files.yaml
-          test -f scripts/cleanup/apply-cleanup.py
-
-      - name: List targets (always)
-        run: |
-          ARGS=(--list)
-          if [ "${{ inputs.include_optional }}" = "true" ]; then
-            ARGS+=(--include-optional)
-          fi
-          if [ "${{ inputs.include_review }}" = "true" ]; then
-            ARGS+=(--include-review)
-          fi
-          python3 scripts/cleanup/apply-cleanup.py "${ARGS[@]}"
-
-      - name: Dry-run git rm plan
-        if: ${{ inputs.dry_run }}
-        run: |
-          ARGS=()
-          if [ "${{ inputs.include_optional }}" = "true" ]; then
-            ARGS+=(--include-optional)
-          fi
-          if [ "${{ inputs.include_review }}" = "true" ]; then
-            ARGS+=(--include-review)
-          fi
-          python3 scripts/cleanup/apply-cleanup.py "${ARGS[@]}"
-          echo "::notice::Dry-run کامل شد. برای اعمال، workflow را با dry_run=false دوباره اجرا کنید."
-
-      - name: Apply cleanup on branch
-        if: ${{ !inputs.dry_run }}
+      - name: Identify and clean extra files
+        id: clean
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          DEL_ROOT_WEBP: ${{ github.event.inputs.delete_root_webps }}
+          DEL_OLD: ${{ github.event.inputs.delete_old_upgrade_folders }}
+          DEL_FIX: ${{ github.event.inputs.delete_fix_packages }}
+          DEL_DOCS: ${{ github.event.inputs.delete_clutter_docs }}
         run: |
           set -euo pipefail
-          BRANCH="chore/cleanup-extra-files-$(date -u +%Y%m%d-%H%M)"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
+          echo "=== BarbiBash Cleanup (stronger) ==="
+          echo "dry_run=$DRY_RUN"
+          echo "delete_root_webps=$DEL_ROOT_WEBP"
+          echo "delete_old_upgrade_folders=$DEL_OLD"
+          echo "delete_fix_packages=$DEL_FIX"
+          echo "delete_clutter_docs=$DEL_DOCS"
+          echo ""
 
-          ARGS=(--execute)
-          if [ "${{ inputs.include_optional }}" = "true" ]; then
-            ARGS+=(--include-optional)
-          fi
-          if [ "${{ inputs.include_review }}" = "true" ]; then
-            ARGS+=(--include-review)
-          fi
-          python3 scripts/cleanup/apply-cleanup.py "${ARGS[@]}"
+          DELETED=0
+          REPORT=""
 
+          remove_path() {
+            local p="$1"
+            if [ -e "$p" ]; then
+              echo "  extra: $p"
+              REPORT="${REPORT}"$'\n'"- $p"
+              if [ "$DRY_RUN" = "false" ]; then
+                git rm -rf "$p" 2>/dev/null || rm -rf "$p"
+              fi
+              DELETED=$((DELETED + 1))
+            fi
+          }
+
+          # 1) Root-level product webp files
+          if [ "$DEL_ROOT_WEBP" = "true" ]; then
+            echo ">> Root-level *.webp ..."
+            while IFS= read -r -d '' f; do
+              remove_path "$f"
+            done < <(find . -maxdepth 1 -type f -name '*.webp' -print0 | sort -z)
+          fi
+
+          # 2) Old temporary upgrade folders
+          if [ "$DEL_OLD" = "true" ]; then
+            echo ">> Old upgrade folders ..."
+            for dir in 01-ui-ux 02-performance 03-seo 04-cro 05-trust \
+                       06-mobile-pwa 07-admin 08-marketing 09-security 10-content-ops upgrades; do
+              remove_path "$dir"
+            done
+          fi
+
+          # 3) Fix package folders (only after content merged into src/)
+          if [ "$DEL_FIX" = "true" ]; then
+            echo ">> Fix package folders (post-merge) ..."
+            for dir in 01-performance 02-ui-ux 03-features-cro 04-cleanup-workflow 05-docs; do
+              remove_path "$dir"
+            done
+          fi
+
+          # 4) Optional clutter docs
+          if [ "$DEL_DOCS" = "true" ]; then
+            echo ">> Clutter docs ..."
+            remove_path "HOW-TO-SEE-CHANGES.md"
+            remove_path "IMPORTANT-DEPLOY.md"
+          fi
+
+          echo ""
+          echo "=== Summary ==="
+          echo "Items identified: $DELETED"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Mode: DRY RUN — nothing deleted"
+          else
+            echo "Mode: LIVE — files removed"
+          fi
+
+          echo "deleted_count=$DELETED" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "BarbiBash cleanup report"
+            echo "dry_run=$DRY_RUN"
+            echo "items=$DELETED"
+            echo -e "$REPORT"
+          } > cleanup-report.txt
+          cat cleanup-report.txt
+
+      - name: Commit & push (only if not dry-run)
+        if: ${{ github.event.inputs.dry_run == 'false' }}
+        run: |
           if git diff --cached --quiet && git diff --quiet; then
-            echo "Nothing to commit (paths already absent)."
-            echo "BRANCH=" >> "$GITHUB_ENV"
+            echo "No changes to commit."
             exit 0
           fi
-
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "chore: remove staging folders, duplicate root images, temp docs"
-          git push -u origin "$BRANCH"
-          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          git commit -m "chore: cleanup extra files (root webps, temp folders, post-merge fix packs)
 
-      - name: Open Pull Request
-        if: ${{ !inputs.dry_run && env.BRANCH != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh pr create \
-            --base "${{ github.event.repository.default_branch }}" \
-            --head "$BRANCH" \
-            --title "chore: پاکسازی فایل‌های اضافی ریپو" \
-            --body "$(cat <<'BODY'
-          ## پاکسازی خودکار
+          Automated by stronger cleanup-extra-files workflow."
+          git push
 
-          این PR توسط workflow **Cleanup extra repository files** ساخته شده است.
-
-          ### حذف‌ها (مانیفست)
-          - پوشه‌های staging: \`01-ui-ux\` … \`10-content-ops/\` و \`upgrades/\`
-          - تصاویر تکراری \`*.webp\` در ریشه (نسخه رسمی: \`public/images/products/\`)
-          - مستندات موقت دیپلوی
-
-          مانیفست: \`scripts/cleanup/cleanup-extra-files.yaml\`
-
-          لطفاً پس از merge یک‌بار \`npm run build\` را چک کنید.
-          BODY
-          )"
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cleanup-report
+          path: cleanup-report.txt
+          retention-days: 7
