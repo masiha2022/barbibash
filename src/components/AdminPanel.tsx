@@ -132,8 +132,17 @@ export function AdminPanel({
   const [loginLoading, setLoginLoading] = useState(false);
 
   const [tab, setTab] = useState<
-    'products' | 'orders' | 'engagement' | 'analytics' | 'articles' | 'settings'
-  >('products');
+    | 'dashboard'
+    | 'products'
+    | 'orders'
+    | 'engagement'
+    | 'analytics'
+    | 'competitors'
+    | 'articles'
+    | 'settings'
+  >('dashboard');
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [competitorStep, setCompetitorStep] = useState<1 | 2 | 3>(1);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -821,151 +830,253 @@ export function AdminPanel({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-10 space-y-7">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-5">
+    <div className="min-h-[70vh] max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Slim header */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-4 mb-5 no-print">
         <div>
-          <h1 className="text-2xl font-bold text-[#2A1320] dark:text-white">مدیریت هوشمند باربی باش</h1>
-          <p className="text-xs text-[#6C4F5E] mt-1">
-            {health?.storageMode === 'kv'
-              ? 'تمامی داده‌ها به‌صورت دائمی روی Cloudflare KV ذخیره می‌شوند.'
-              : 'تمامی داده‌ها مستقیم روی سرور ذخیره می‌شوند (بدون Firebase).'}
-          </p>
+          <h1 className="text-lg sm:text-xl font-bold text-[#2A1320] dark:text-white tracking-tight">پنل مدیریت</h1>
+          <p className="text-[11px] text-[#8E6E7F] mt-0.5">{settings.brandName || 'باربی باش'}</p>
         </div>
-        <div className="flex items-center gap-2.5 no-print">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-[11px] font-medium cursor-pointer"
           >
-            مشاهده سایت
+            فروشگاه
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="px-3.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] text-xs text-[#9E2A4F] inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg text-[11px] text-[#9E2A4F] inline-flex items-center gap-1 cursor-pointer"
+            title="خروج"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>خروج</span>
+            <span className="hidden sm:inline">خروج</span>
           </button>
         </div>
       </div>
 
       {health?.storageMode === 'memory' && (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300/70 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-          حافظه دائمی Cloudflare KV (با نام <span className="font-mono font-bold">BARBIBASH_KV</span>) هنوز متصل نشده است؛ در این حالت تغییرات پنل مدیریت فقط به‌صورت موقت ذخیره می‌شوند. برای ذخیره دائمی، یک KV Namespace ساخته و با نام <span className="font-mono font-bold">BARBIBASH_KV</span> به Worker متصل کنید.
+        <div className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+          KV متصل نیست؛ تغییرات موقتی‌اند. Namespace با نام <span className="font-mono font-semibold">BARBIBASH_KV</span> را به Worker وصل کنید.
         </div>
       )}
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
-          <p className="text-xs text-[#6C4F5E]">محصولات</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">{toPersianDigits(products.length)}</p>
-        </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
-          <p className="text-xs text-[#6C4F5E]">سفارش در انتظار</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">{toPersianDigits(pendingOrders)}</p>
-        </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
-          <p className="text-xs text-[#6C4F5E]">فروش ثبت‌شده</p>
-          <p className="text-lg font-bold text-[#C62872] dark:text-[#F48FB1] tabular-nums mt-1">{formatToman(totalRevenue)}</p>
-        </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233]">
-          <p className="text-xs text-[#6C4F5E]">نظرات / درخواست موجودی</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">
-            {toPersianDigits(pendingReviews)} / {toPersianDigits(activeAlerts)}
-          </p>
-        </div>
-      </div>
-
-      
-      {health && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 no-print">
-          {[
-            { label: 'محصولات', value: health.publishedProductsCount ?? health.productsCount },
-            { label: 'سفارش‌ها', value: health.ordersCount },
-            { label: 'مقالات', value: health.articlesCount },
-            { label: 'نظرات در انتظار', value: health.pendingReviewsCount },
-            { label: 'اعلان موجودی', value: health.restockAlertsCount },
-            { label: 'آپلودها', value: health.uploadsCount },
-            {
-              label: 'تصاویر ضعیف',
-              value: imageAuditList.length,
-              alert: imageAuditList.length >= 5,
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className={`p-3 rounded-xl border ${
-                'alert' in item && item.alert
-                  ? 'bg-[#FFF0F3] dark:bg-[#2A1218] border-[#F5C2D0]'
-                  : 'bg-white dark:bg-[#1E111A] border-[#F1DBE4] dark:border-[#3A2233]'
-              }`}
-            >
-              <p className="text-[10px] text-[#8E6E7F]">{item.label}</p>
-              <p className={`text-lg font-bold tabular-nums ${
-                'alert' in item && item.alert ? 'text-[#9E2A4F]' : 'text-[#2A1320] dark:text-white'
-              }`}>{toPersianDigits(item.value)}</p>
+      <div className="flex flex-col lg:flex-row gap-5 lg:gap-6">
+        {/* Sidebar */}
+        <aside className="lg:w-52 shrink-0 no-print">
+          <nav className="lg:sticky lg:top-4 space-y-4">
+            <div>
+              <p className="text-[10px] font-semibold text-[#8E6E7F] px-2 mb-1.5 uppercase tracking-wide">روزمره</p>
+              <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+                {(
+                  [
+                    { id: 'dashboard' as const, label: 'داشبورد', badge: undefined as string | undefined },
+                    { id: 'products' as const, label: 'محصولات', badge: toPersianDigits(products.length) },
+                    { id: 'orders' as const, label: 'سفارش‌ها', badge: pendingOrders ? toPersianDigits(pendingOrders) : undefined },
+                    { id: 'engagement' as const, label: 'تعامل', badge: pendingReviews ? toPersianDigits(pendingReviews) : undefined },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      tab === item.id
+                        ? 'bg-[#C62872] text-white shadow-sm'
+                        : 'text-[#473B41] dark:text-[#E0D5DA] hover:bg-[#FBEBF2] dark:hover:bg-[#241B21]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {item.badge != null && (
+                      <span
+                        className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
+                          tab === item.id ? 'bg-white/20' : 'bg-[#F1DBE4] dark:bg-[#3A2233] text-[#6C4F5E]'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
+            <div>
+              <p className="text-[10px] font-semibold text-[#8E6E7F] px-2 mb-1.5 uppercase tracking-wide">استودیو</p>
+              <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+                {(
+                  [
+                    { id: 'competitors' as const, label: 'رصد رقبا', badge: pendingSources.length ? toPersianDigits(pendingSources.length) : undefined },
+                    { id: 'analytics' as const, label: 'بازار و آمار', badge: undefined as string | undefined },
+                    { id: 'articles' as const, label: 'مجله و سئو', badge: undefined as string | undefined },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      tab === item.id
+                        ? 'bg-[#2A1320] dark:bg-[#FCEEF4] text-white dark:text-[#2A1320] shadow-sm'
+                        : 'text-[#473B41] dark:text-[#E0D5DA] hover:bg-[#F5F0F2] dark:hover:bg-[#241B21]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {item.badge != null && (
+                      <span className="text-[10px] tabular-nums px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold text-[#8E6E7F] px-2 mb-1.5 uppercase tracking-wide">سیستم</p>
+              <button
+                type="button"
+                onClick={() => setTab('settings')}
+                className={`w-full text-right px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  tab === 'settings'
+                    ? 'bg-[#2A1320] dark:bg-[#FCEEF4] text-white dark:text-[#2A1320]'
+                    : 'text-[#473B41] dark:text-[#E0D5DA] hover:bg-[#F5F0F2] dark:hover:bg-[#241B21]'
+                }`}
+              >
+                تنظیمات و بکاپ
+              </button>
+            </div>
+          </nav>
+        </aside>
+
+        {/* Main */}
+        <main className="flex-1 min-w-0 space-y-5">
+
+      {/* DASHBOARD */}
+      {tab === 'dashboard' && (
+        <div className="space-y-5">
+          <div>
+            <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">خلاصه وضعیت</h2>
+            <p className="text-[11px] text-[#8E6E7F] mt-0.5">اقدامات مهم و وضعیت فروشگاه در یک نگاه</p>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { label: 'محصولات', value: toPersianDigits(products.length), go: 'products' as const },
+              { label: 'سفارش در انتظار', value: toPersianDigits(pendingOrders), go: 'orders' as const, alert: pendingOrders > 0 },
+              { label: 'فروش ثبت‌شده', value: formatToman(totalRevenue), go: 'orders' as const },
+              { label: 'نظرات در انتظار', value: toPersianDigits(pendingReviews), go: 'engagement' as const, alert: pendingReviews > 0 },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setTab(item.go)}
+                className={`text-right p-4 rounded-xl border cursor-pointer transition-colors hover:border-[#C62872]/50 ${
+                  item.alert
+                    ? 'bg-[#FFF0F3] dark:bg-[#2A1218] border-[#F5C2D0]'
+                    : 'bg-white dark:bg-[#1E111A] border-[#F1DBE4] dark:border-[#3A2233]'
+                }`}
+              >
+                <p className="text-[10px] text-[#8E6E7F]">{item.label}</p>
+                <p className={`text-lg font-bold tabular-nums mt-1 ${item.alert ? 'text-[#9E2A4F]' : 'text-[#2A1320] dark:text-white'}`}>
+                  {item.value}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-3">
+              <p className="text-xs font-bold">اقدام بعدی</p>
+              <div className="space-y-2">
+                {pendingOrders > 0 && (
+                  <button type="button" onClick={() => setTab('orders')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg bg-[#FCEEF4] text-[#C62872] font-semibold cursor-pointer">
+                    بررسی {toPersianDigits(pendingOrders)} سفارش در انتظار
+                  </button>
+                )}
+                {pendingReviews > 0 && (
+                  <button type="button" onClick={() => setTab('engagement')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-[#F1DBE4] cursor-pointer">
+                    تأیید {toPersianDigits(pendingReviews)} نظر در انتظار
+                  </button>
+                )}
+                {pendingSources.length > 0 && (
+                  <button type="button" onClick={() => setTab('competitors')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 cursor-pointer">
+                    تصمیم‌گیری برای {toPersianDigits(pendingSources.length)} رقیب در صف بررسی
+                  </button>
+                )}
+                {activeAlerts > 0 && (
+                  <button type="button" onClick={() => setTab('engagement')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-[#F1DBE4] cursor-pointer">
+                    {toPersianDigits(activeAlerts)} درخواست موجودی
+                  </button>
+                )}
+                {pendingOrders === 0 && pendingReviews === 0 && pendingSources.length === 0 && activeAlerts === 0 && (
+                  <p className="text-[11px] text-[#8E6E7F]">مورد فوری نیست. می‌توانید محصولات یا رصد رقبا را مرور کنید.</p>
+                )}
+              </div>
+            </div>
+            <div className="p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-3">
+              <p className="text-xs font-bold">دسترسی سریع</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setTab('products'); openNewProductModal(); }} className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-[11px] font-semibold cursor-pointer">
+                  محصول جدید
+                </button>
+                <button type="button" onClick={() => setTab('competitors')} className="px-3 py-2 rounded-lg border border-[#F1DBE4] text-[11px] font-semibold cursor-pointer">
+                  رصد رقبا
+                </button>
+                <button type="button" onClick={() => setTab('analytics')} className="px-3 py-2 rounded-lg border border-[#F1DBE4] text-[11px] font-semibold cursor-pointer">
+                  گزارش بازار
+                </button>
+                <button type="button" onClick={() => setTab('settings')} className="px-3 py-2 rounded-lg border border-[#F1DBE4] text-[11px] font-semibold cursor-pointer">
+                  بکاپ
+                </button>
+              </div>
+              {health && (
+                <p className="text-[10px] text-[#8E6E7F] pt-1">
+                  ذخیره: {health.storageMode === 'kv' ? 'Cloudflare KV' : health.storageMode || '—'}
+                  {' · '}
+                  مقالات {toPersianDigits(health.articlesCount ?? articles.length)}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       )}
-
-{/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 no-print">
-        <div className="flex items-center gap-1 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto">
-          {[
-            { id: 'products', label: 'محصولات و قیمت‌ها' },
-            { id: 'orders', label: `سفارش‌ها (${toPersianDigits(orders.length)})` },
-            { id: 'engagement', label: 'تخفیف، نظرات و اعلان‌ها' },
-            { id: 'analytics', label: 'آمار و گزارش' },
-            { id: 'articles', label: 'مجله و سئو' },
-            { id: 'settings', label: 'تنظیمات و بکاپ' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id as typeof tab)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
-                tab === item.id
-                  ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
-                  : 'text-[#6C4F5E] dark:text-[#C0B1B8]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        {tab === 'products' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                void downloadAuthedFile('/api/admin/export/products.csv', 'barbibash-products.csv').catch(
-                  (err) => onNotify(err instanceof Error ? err.message : 'دانلود فایل ناموفق بود.')
-                )
-              }
-              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={openNewProductModal}
-              className="px-4 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>محصول جدید</span>
-            </button>
-          </div>
-        )}
-      </div>
-
 
         {tab === 'products' && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+            <p className="text-xs text-[#8E6E7F]">
+              {toPersianDigits(products.length)} محصول · مدیریت قیمت، موجودی و انتشار
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setToolsOpen((v) => !v)}
+                className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] font-semibold cursor-pointer"
+              >
+                {toolsOpen ? 'بستن ابزارها' : 'ابزارهای پیشرفته'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadAuthedFile('/api/admin/export/products.csv', 'barbibash-products.csv').catch(
+                    (err) => onNotify(err instanceof Error ? err.message : 'دانلود ناموفق')
+                  )
+                }
+                className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] font-medium cursor-pointer"
+              >
+                CSV
+              </button>
+              <button
+                type="button"
+                onClick={openNewProductModal}
+                className="px-3 py-1.5 rounded-lg bg-[#C62872] text-white text-[11px] font-semibold cursor-pointer"
+              >
+                محصول جدید
+              </button>
+            </div>
+          </div>
+          <div className={toolsOpen ? 'block space-y-3' : 'hidden'}>
+
           
         <div className="mb-4 p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#1E111A] space-y-3 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1320,7 +1431,9 @@ export function AdminPanel({
           {/* Inline Manual Merge Action Bar (shown when 1+ rows checked) */}
           {selectedMergeIds.length > 0 && (
             <div className="p-3.5 rounded-xl bg-[#FCEEF4] dark:bg-[#2E1626] border border-[#E6A8BD] dark:border-[#6F2F56] flex flex-wrap items-center justify-between gap-3 text-xs animate-fade-in">
-              <div className="flex flex-wrap items-center gap-2 text-[#2A1320] dark:text-[#FDF2F6]">
+              
+          </div>{/* end tools */}
+<div className="flex flex-wrap items-center gap-2 text-[#2A1320] dark:text-[#FDF2F6]">
                 <GitMerge className="w-4 h-4 text-[#C62872]" />
                 <span className="font-bold tabular-nums">
                   {toPersianDigits(selectedMergeIds.length)} محصول انتخاب شده
@@ -2011,9 +2124,10 @@ export function AdminPanel({
         </div>
       )}
 
-      {/* TAB 4: ANALYTICS & PRICE LOGS */}
+      {/* TAB 4: ANALYTICS */}
       {tab === 'analytics' && (
         <div className="space-y-6">
+
         {/* Market intelligence */}
         <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2100,7 +2214,75 @@ export function AdminPanel({
           </p>
         </div>
 
-                <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-5">
+                
+        {analytics && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+            <h2 className="text-sm font-bold">پربازدیدترین محصولات و کلیک واتساپ</h2>
+            <div className="space-y-3 text-xs">
+              {products.map((p) => {
+                const views = analytics.productViews[p.id] || 0;
+                const wa = analytics.whatsappClicks[p.id] || 0;
+                const cartAdds = analytics.addToCartCount[p.id] || 0;
+                const maxViews = Math.max(1, ...Object.values(analytics.productViews));
+                return (
+                  <div key={p.id} className="space-y-1">
+                    <div className="flex justify-between">
+                      <span className="font-medium">{p.name}</span>
+                      <span className="text-[#6C4F5E] tabular-nums">
+                        بازدید {toPersianDigits(views)} · سبد {toPersianDigits(cartAdds)} · واتساپ {toPersianDigits(wa)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden">
+                      <div className="h-full bg-[#C62872]" style={{ width: `${(views / maxViews) * 100}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+              <h2 className="text-sm font-bold">کلیدواژه‌های جستجوشده در سایت</h2>
+              <div className="flex flex-wrap gap-3 text-xs text-[#473B41] dark:text-[#E0D5DA]">
+                {Object.entries(analytics.searchQueries).map(([q, count]) => (
+                  <span key={q}>
+                    {q} ({toPersianDigits(count)})
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+              <h2 className="text-sm font-bold">تاریخچه تغییرات قیمت (Audit Log)</h2>
+              {priceLogs.length === 0 ? (
+                <p className="text-xs text-[#8E6E7F]">هنوز تغییر قیمتی ثبت نشده است.</p>
+              ) : (
+                <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs max-h-64 overflow-y-auto">
+                  {priceLogs.map((log) => (
+                    <div key={log.id} className="py-2 flex justify-between gap-3">
+                      <span>{log.productName} · {log.reason}</span>
+                      <span className="tabular-nums shrink-0 text-[#6C4F5E]">
+                        {formatToman(log.oldPrice)} ← {formatToman(log.newPrice)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        )}
+        </div>
+      )}
+
+
+
+      {/* COMPETITORS STUDIO */}
+      {tab === 'competitors' && (
+        <div className="space-y-5">
+<div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">رصد هوشمند رقبا</h2>
@@ -2929,65 +3111,7 @@ export function AdminPanel({
           )}
         </div>
 
-        {analytics && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
-            <h2 className="text-sm font-bold">پربازدیدترین محصولات و کلیک واتساپ</h2>
-            <div className="space-y-3 text-xs">
-              {products.map((p) => {
-                const views = analytics.productViews[p.id] || 0;
-                const wa = analytics.whatsappClicks[p.id] || 0;
-                const cartAdds = analytics.addToCartCount[p.id] || 0;
-                const maxViews = Math.max(1, ...Object.values(analytics.productViews));
-                return (
-                  <div key={p.id} className="space-y-1">
-                    <div className="flex justify-between">
-                      <span className="font-medium">{p.name}</span>
-                      <span className="text-[#6C4F5E] tabular-nums">
-                        بازدید {toPersianDigits(views)} · سبد {toPersianDigits(cartAdds)} · واتساپ {toPersianDigits(wa)}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden">
-                      <div className="h-full bg-[#C62872]" style={{ width: `${(views / maxViews) * 100}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
 
-          <div className="space-y-6">
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
-              <h2 className="text-sm font-bold">کلیدواژه‌های جستجوشده در سایت</h2>
-              <div className="flex flex-wrap gap-3 text-xs text-[#473B41] dark:text-[#E0D5DA]">
-                {Object.entries(analytics.searchQueries).map(([q, count]) => (
-                  <span key={q}>
-                    {q} ({toPersianDigits(count)})
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
-              <h2 className="text-sm font-bold">تاریخچه تغییرات قیمت (Audit Log)</h2>
-              {priceLogs.length === 0 ? (
-                <p className="text-xs text-[#8E6E7F]">هنوز تغییر قیمتی ثبت نشده است.</p>
-              ) : (
-                <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs max-h-64 overflow-y-auto">
-                  {priceLogs.map((log) => (
-                    <div key={log.id} className="py-2 flex justify-between gap-3">
-                      <span>{log.productName} · {log.reason}</span>
-                      <span className="tabular-nums shrink-0 text-[#6C4F5E]">
-                        {formatToman(log.oldPrice)} ← {formatToman(log.newPrice)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        )}
         </div>
       )}
 
@@ -3949,6 +4073,8 @@ export function AdminPanel({
           </form>
         </div>
       )}
+    </main>
+      </div>
     </div>
   );
 }
