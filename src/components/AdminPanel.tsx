@@ -2413,7 +2413,7 @@ export function AdminPanel({
                   <p className="text-[11px] text-[#2A1320] dark:text-[#FDF2F6] leading-relaxed">
                     <span className="font-bold text-sky-800 dark:text-sky-200">تکمیل خودکار تصویر: </span>
                     {missingImgCount > 0
-                      ? `${toPersianDigits(missingImgCount)} محصول بدون تصویر شناسایی شد. با یک کلیک از منابع تأییدشده تصویر مشابه ایمپورت می‌شود.`
+                      ? `${toPersianDigits(missingImgCount)} محصول بدون تصویر. ابتدا روی منبع تأییدشده «استخراج محصولات» بزنید (ایندکس تصویر ساخته می‌شود)، بعد این دکمه را بزنید — بدون خزیدن دوباره.`
                       : 'همه محصولات تصویر دارند.'}
                   </p>
                   <button
@@ -2428,10 +2428,19 @@ export function AdminPanel({
                       setAutoFillImagesReport(null);
                       try {
                         const domains = approvedSources.map((c) => c.domain).filter(Boolean);
+                        const hints =
+                          domainScanResult?.products
+                            ?.filter((h) => h.imageUrl && h.name)
+                            .map((h) => ({
+                              name: h.name,
+                              imageUrl: h.imageUrl,
+                              domain: domainScanResult.domain,
+                              pageUrl: h.url,
+                            })) || [];
                         const res = await api.autoFillMissingImages({
                           domains,
-                          maxDomains: 6,
-                          maxProductsPerDomain: 14,
+                          hints,
+                          minScore: 50,
                         });
                         await onDataChange();
                         const cand = (res as { candidateCount?: number }).candidateCount ?? 0;
@@ -2465,8 +2474,8 @@ export function AdminPanel({
                     )}
                     <span>
                       {autoFillImagesLoading
-                        ? 'در حال جست‌وجو و ایمپورت...'
-                        : 'پر کردن خودکار تصاویر از منابع تأییدشده'}
+                        ? 'در حال تطبیق و ایمپورت...'
+                        : 'تکمیل سریع تصویر از ایندکس اسکن'}
                     </span>
                   </button>
                   {autoFillImagesReport && (

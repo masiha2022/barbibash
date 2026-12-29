@@ -214,6 +214,7 @@ interface WorkerStore {
 }
 
 const STORE_KEY = 'barbibash:store:v1';
+const COMPETITOR_IMAGE_INDEX_KEY = 'barbibash:competitor-image-index:v1';
 const SESSIONS_KEY = 'barbibash:sessions:v1';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const BOOT_TIME = Date.now();
@@ -335,6 +336,55 @@ async function writeStore(env: Env, store: WorkerStore): Promise<void> {
 function getStorageMode(env: Env): 'kv' | 'memory' {
   return env.BARBIBASH_KV ? 'kv' : 'memory';
 }
+
+
+type CompetitorImageEntry = {
+  name: string;
+  imageUrl: string;
+  domain: string;
+  pageUrl?: string;
+  updatedAt: number;
+};
+
+async function readCompetitorImageIndex(env: Env): Promise<CompetitorImageEntry[]> {
+  if (!env.BARBIBASH_KV) return [];
+  const raw = (await env.BARBIBASH_KV.get(COMPETITOR_IMAGE_INDEX_KEY, 'json')) as
+    | CompetitorImageEntry[]
+    | null;
+  return Array.isArray(raw) ? raw : [];
+}
+
+async function mergeCompetitorImageIndex(
+  env: Env,
+  entries: Array<{ name?: string; imageUrl?: string; domain?: string; pageUrl?: string }>
+): Promise<number> {
+  if (!env.BARBIBASH_KV) return 0;
+  const now = Date.now();
+  const list = await readCompetitorImageIndex(env);
+  const byImage = new Map(list.map((e) => [e.imageUrl, e]));
+  let added = 0;
+  for (const e of entries) {
+    const name = String(e.name || '').trim();
+    const imageUrl = String(e.imageUrl || '').trim();
+    const domain = String(e.domain || '').trim().toLowerCase();
+    if (!name || !imageUrl || !/^https?:\/\//i.test(imageUrl)) continue;
+    if (!byImage.has(imageUrl)) added++;
+    byImage.set(imageUrl, {
+      name,
+      imageUrl,
+      domain,
+      pageUrl: e.pageUrl ? String(e.pageUrl) : undefined,
+      updatedAt: now,
+    });
+  }
+  // keep last 500
+  const next = Array.from(byImage.values())
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 500);
+  await env.BARBIBASH_KV.put(COMPETITOR_IMAGE_INDEX_KEY, JSON.stringify(next));
+  return added;
+}
+
 
 async function readSessions(env: Env): Promise<Record<string, number>> {
   const now = Date.now();
@@ -2535,6 +2585,24 @@ function absolutize(href: string, baseDomain: string): string | null {
         if (found) prod.imageUrl = found;
       }
 
+
+      // Index competitor images for fast auto-fill later (no recrawl needed)
+      try {
+        await mergeCompetitorImageIndex(
+          env,
+          products
+            .filter((p) => p.imageUrl)
+            .map((p) => ({
+              name: p.name,
+              imageUrl: p.imageUrl,
+              domain,
+              pageUrl: p.url,
+            }))
+        );
+      } catch {
+        /* non-fatal */
+      }
+
 const tierRaw = String(parsed.tier || 'peer');
       const tier =
         tierRaw === 'primary' ||
@@ -2573,20 +2641,15 @@ const tierRaw = String(parsed.tier || 'peer');
 
   // Auto-fill missing product images from approved competitor domains
 
+
   if (pathname === '/api/admin/auto-fill-missing-images' && method === 'POST') {
     const b = await readJsonBody<{
       domains?: string[];
       productIds?: string[];
-      maxDomains?: number;
-      maxProductsPerDomain?: number;
       minScore?: number;
+      /** optional extra pairs from last client-side scan */
+      hints?: Array<{ name?: string; imageUrl?: string; domain?: string; pageUrl?: string }>;
     }>(request);
-    const domainsIn = Array.isArray(b.domains)
-      ? b.domains.map((d) => String(d || '').trim()).filter(Boolean)
-      : [];
-    if (domainsIn.length === 0) {
-      return json({ error: 'حداقل یک دامنهٔ تأییدشده لازم است.' }, 400);
-    }
 
     const store = await readStore(env);
     const missing = store.products.filter((p) => {
@@ -2604,8 +2667,56 @@ const tierRaw = String(parsed.tier || 'peer');
         missingCount: 0,
         updated: [],
         skipped: [],
+        candidateCount: 0,
         message: 'همه محصولات تصویر دارند.',
       });
+    }
+
+    // Merge client hints (last scan results) into index
+    if (Array.isArray(b.hints) && b.hints.length > 0) {
+      try {
+        await mergeCompetitorImageIndex(env, b.hints);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const domainFilter = Array.isArray(b.domains)
+      ? b.domains
+          .map((d) =>
+            String(d || '')
+              .trim()
+              .toLowerCase()
+              .replace(/^https?:\/\//, '')
+              .replace(/^www\./, '')
+              .replace(/\/.*$/, '')
+          )
+          .filter(Boolean)
+      : [];
+
+    let index = await readCompetitorImageIndex(env);
+    if (domainFilter.length > 0) {
+      index = index.filter((e) => {
+        const d = e.domain.replace(/^www\./, '');
+        return domainFilter.some((f) => d === f || d.endsWith(f) || f.endsWith(d));
+      });
+    }
+
+    // Also accept hints directly as candidates even without KV
+    const candidates: CompetitorImageEntry[] = [...index];
+    if (Array.isArray(b.hints)) {
+      for (const h of b.hints) {
+        const name = String(h.name || '').trim();
+        const imageUrl = String(h.imageUrl || '').trim();
+        if (!name || !/^https?:\/\//i.test(imageUrl)) continue;
+        candidates.push({
+          name,
+          imageUrl,
+          domain: String(h.domain || '').toLowerCase(),
+          pageUrl: h.pageUrl ? String(h.pageUrl) : undefined,
+          updatedAt: Date.now(),
+        });
+      }
     }
 
     function normName(s: string): string {
@@ -2615,23 +2726,14 @@ const tierRaw = String(parsed.tier || 'peer');
         .replace(/[ك]/g, 'ک')
         .replace(/[‌]/g, ' ')
         .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-        .replace(/&amp;/g, ' ')
         .replace(/[^\u0600-\u06FFa-z0-9\s]/gi, ' ')
-        .replace(/\b(https?|www|com|ir|shop|product|html)\b/gi, ' ')
         .replace(
-          /\b(عدد|عددی|عده|قرص|کپسول|ساشه|بسته|پک|خرید|قیمت|فروش|اصل|اورجینال|اوریجینال|pack|caps|tab|mg|mcg)\b/gi,
+          /\b(عدد|عددی|قرص|کپسول|ساشه|بسته|پک|خرید|قیمت|فروش|اصل|pack|caps|tab)\b/gi,
           ' '
         )
         .replace(/\b\d+\b/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-    }
-
-    function tokensOf(s: string): string[] {
-      return normName(s)
-        .split(' ')
-        .map((t) => t.trim())
-        .filter((t) => t.length >= 2);
     }
 
     function nameScore(a: string, b: string): number {
@@ -2640,161 +2742,27 @@ const tierRaw = String(parsed.tier || 'peer');
       if (!na || !nb) return 0;
       if (na === nb) return 100;
       if (na.includes(nb) || nb.includes(na)) return 92;
-      const ta = tokensOf(a);
-      const tb = tokensOf(b);
-      if (ta.length === 0 || tb.length === 0) return 0;
+      const ta = na.split(' ').filter((t) => t.length >= 2);
+      const tb = nb.split(' ').filter((t) => t.length >= 2);
+      if (!ta.length || !tb.length) return 0;
       let inter = 0;
       for (const t of ta) if (tb.includes(t)) inter++;
-      // partial token: slim vs اسلیم already normalized separately; check startsWith
-      for (const x of ta) {
-        for (const y of tb) {
-          if (x === y) continue;
-          if (x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x))) inter += 0.5;
-        }
-      }
       const union = ta.length + tb.length - inter;
-      const jaccard = union > 0 ? (inter / union) * 100 : 0;
-      // boost if 2+ meaningful shared tokens
-      const shared = ta.filter((t) => tb.includes(t)).length;
-      const boost = shared >= 2 ? 12 : shared === 1 ? 4 : 0;
-      return Math.min(100, Math.round(jaccard + boost));
-    }
-
-    function slugToName(url: string): string {
-      try {
-        const path = decodeURIComponent(new URL(url).pathname);
-        const part = path.split('/').filter(Boolean).pop() || '';
-        return part.replace(/[-_+/]/g, ' ').replace(/\.(html?|php)$/i, ' ').trim();
-      } catch {
-        return '';
-      }
-    }
-
-    async function fetchHtml(u: string): Promise<string> {
-      try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 12000);
-        const res = await fetch(u, {
-          signal: ctrl.signal,
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            Accept: 'text/html,application/xhtml+xml',
-            'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
-          },
-          redirect: 'follow',
-        });
-        clearTimeout(t);
-        if (!res.ok) return '';
-        return await res.text();
-      } catch {
-        return '';
-      }
-    }
-
-    function absolutize(href: string, baseDomain: string, pageUrl?: string): string | null {
-      const h = href.trim();
-      if (!h || h.startsWith('#') || h.startsWith('mailto:') || h.startsWith('javascript:')) return null;
-      try {
-        if (/^https?:\/\//i.test(h)) {
-          const u = new URL(h);
-          const host = u.hostname.replace(/^www\./, '');
-          const base = baseDomain.replace(/^www\./, '');
-          if (!host.endsWith(base)) return null;
-          return u.toString();
-        }
-        if (h.startsWith('//')) return `https:${h}`;
-        if (h.startsWith('/')) return `https://${baseDomain}${h}`;
-        if (pageUrl) return new URL(h, pageUrl).toString();
-        return `https://${baseDomain}/${h}`;
-      } catch {
-        return null;
-      }
-    }
-
-    function extractPrimaryImages(html: string, baseDomain: string, pageUrl: string): string[] {
-      const out: string[] = [];
-      const push = (raw?: string) => {
-        if (!raw) return;
-        let u = raw.trim().replace(/&amp;/g, '&');
-        const abs = absolutize(u, baseDomain, pageUrl);
-        if (!abs) return;
-        if (/\.svg(\?|$)/i.test(abs)) return;
-        if (/logo|icon|sprite|placeholder|avatar|favicon|badge|spinner|loading/i.test(abs)) return;
-        if (!out.includes(abs)) out.push(abs);
-      };
-      const og =
-        html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
-        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-      if (og) push(og[1]);
-      for (const m of html.matchAll(/data-large_image=["']([^"']+)["']/gi)) push(m[1]);
-      for (const m of html.matchAll(/data-src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) push(m[1]);
-      for (const m of html.matchAll(/"image"\s*:\s*\[?\s*"([^"]+)"/gi)) push(m[1]);
-      for (const m of html.matchAll(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) {
-        const cls = (m[0].match(/class=["']([^"']+)["']/i) || [])[1] || '';
-        if (/product|wp-post|woocommerce|attachment|gallery|main|thumb/i.test(cls + ' ' + m[1])) push(m[1]);
-        else if (out.length < 2) push(m[1]);
-      }
-      return out.slice(0, 8);
-    }
-
-    function extractProductName(html: string): string {
-      const og =
-        html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
-        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
-      if (og?.[1]) return og[1].replace(/\s*[|\-–].*$/, '').trim();
-      const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-      if (h1) return h1[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      if (title) return title[1].replace(/\s*[|\-–].*$/, '').replace(/\s+/g, ' ').trim();
-      return '';
-    }
-
-    /** Pull product URL + nearby image + text from listing HTML */
-    function extractCards(html: string, baseDomain: string, pageUrl: string): Array<{ url: string; imageUrl?: string; name?: string }> {
-      const cards: Array<{ url: string; imageUrl?: string; name?: string }> = [];
-      const seen = new Set<string>();
-      // anchors to product pages
-      for (const m of html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-        const abs = absolutize(m[1], baseDomain, pageUrl);
-        if (!abs) continue;
-        let path = '';
-        try {
-          path = new URL(abs).pathname.toLowerCase();
-        } catch {
-          continue;
-        }
-        if (!/\/product/.test(path) || /product-category|product-tag/.test(path)) continue;
-        const key = abs.split('#')[0].replace(/\/$/, '');
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const inner = m[2] || '';
-        const img =
-          (inner.match(/data-src=["']([^"']+)["']/i) ||
-            inner.match(/data-large_image=["']([^"']+)["']/i) ||
-            inner.match(/src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i) || [])[1];
-        const textName = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-        const imageUrl = img ? absolutize(img, baseDomain, pageUrl) || undefined : undefined;
-        cards.push({
-          url: key,
-          imageUrl: imageUrl || undefined,
-          name: textName || slugToName(key) || undefined,
-        });
-      }
-      return cards;
+      const base = union ? (inter / union) * 100 : 0;
+      const boost = inter >= 2 ? 15 : inter === 1 ? 5 : 0;
+      return Math.min(100, Math.round(base + boost));
     }
 
     async function importImageToKv(remote: string): Promise<string | undefined> {
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 12000);
+        const timer = setTimeout(() => ctrl.abort(), 10000);
         const res = await fetch(remote, {
           signal: ctrl.signal,
           headers: {
             'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-            Referer: remote,
+            Accept: 'image/*,*/*;q=0.8',
           },
           redirect: 'follow',
         });
@@ -2825,97 +2793,11 @@ const tierRaw = String(parsed.tier || 'peer');
         }
         return `data:${mime};base64,${base64}`;
       } catch {
-        return undefined;
+        return remote; // fallback: keep remote URL rather than fail
       }
     }
 
-    const maxDomains = Math.min(8, Math.max(1, Number(b.maxDomains) || 6));
-    const maxPerDomain = Math.min(25, Math.max(5, Number(b.maxProductsPerDomain) || 16));
-    const minScore = Math.min(90, Math.max(45, Number(b.minScore) || 55));
-    const domains = domainsIn.slice(0, maxDomains);
-
-    type Cand = { name: string; imageUrl: string; sourceDomain: string; pageUrl: string };
-    const candidates: Cand[] = [];
-    const crawlLog: string[] = [];
-
-    function addCand(name: string, imageUrl: string, sourceDomain: string, pageUrl: string) {
-      if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) return;
-      const n = (name || slugToName(pageUrl) || '').trim();
-      if (!n) return;
-      // dedupe by image
-      if (candidates.some((c) => c.imageUrl === imageUrl && c.sourceDomain === sourceDomain)) return;
-      candidates.push({ name: n, imageUrl, sourceDomain, pageUrl });
-    }
-
-    // 1) Domain catalog crawl
-    for (const domainRaw of domains) {
-      const domain = domainRaw
-        .trim()
-        .toLowerCase()
-        .replace(/^https?:\/\//, '')
-        .replace(/^www\./, '')
-        .replace(/\/.*$/, '');
-      const hosts = [domain, `www.${domain}`];
-      const seeds: string[] = [];
-      for (const host of hosts) {
-        seeds.push(
-          `https://${host}/`,
-          `https://${host}/shop/`,
-          `https://${host}/products/`,
-          `https://${host}/product-category/weight-loss/`,
-          `https://${host}/product-category/کاهش-وزن/`,
-          `https://${host}/category/لاغری/`,
-          `https://${host}/?s=لاغری&post_type=product`,
-          `https://${host}/?s=اسلیم&post_type=product`,
-          `https://${host}/?post_type=product`
-        );
-      }
-
-      const productLinks: string[] = [];
-      for (const seed of seeds) {
-        const html = await fetchHtml(seed);
-        if (!html) continue;
-        const cards = extractCards(html, domain, seed);
-        for (const card of cards) {
-          if (card.imageUrl) addCand(card.name || '', card.imageUrl, domain, card.url);
-          if (!productLinks.includes(card.url)) productLinks.push(card.url);
-        }
-        if (productLinks.length >= maxPerDomain) break;
-      }
-
-      // 2) Per missing product: search by name on this domain (smarter)
-      for (const product of missing.slice(0, 15)) {
-        const q = encodeURIComponent(product.name.slice(0, 60));
-        for (const host of hosts.slice(0, 1)) {
-          const searchUrls = [
-            `https://${host}/?s=${q}&post_type=product`,
-            `https://${host}/?s=${q}`,
-            `https://${host}/search?q=${q}`,
-          ];
-          for (const su of searchUrls) {
-            const html = await fetchHtml(su);
-            if (!html) continue;
-            const cards = extractCards(html, domain, su);
-            for (const card of cards.slice(0, 6)) {
-              if (card.imageUrl) addCand(card.name || product.name, card.imageUrl, domain, card.url);
-              if (!productLinks.includes(card.url)) productLinks.push(card.url);
-            }
-            break;
-          }
-        }
-      }
-
-      // 3) Visit product pages for richer og:image
-      for (const pageUrl of productLinks.slice(0, maxPerDomain)) {
-        const html = await fetchHtml(pageUrl);
-        if (!html) continue;
-        const name = extractProductName(html) || slugToName(pageUrl);
-        const imgs = extractPrimaryImages(html, domain, pageUrl);
-        if (imgs[0]) addCand(name, imgs[0], domain, pageUrl);
-      }
-      crawlLog.push(`${domain}: links=${productLinks.length}`);
-    }
-
+    const minScore = Math.min(90, Math.max(40, Number(b.minScore) || 50));
     const updated: Array<{
       id: string;
       name: string;
@@ -2928,19 +2810,11 @@ const tierRaw = String(parsed.tier || 'peer');
       [];
 
     for (const product of missing) {
-      let best: { cand: Cand; score: number } | null = null;
+      let best: { entry: CompetitorImageEntry; score: number } | null = null;
       for (const cand of candidates) {
         const score = nameScore(product.name, cand.name);
         if (score < minScore) continue;
-        if (!best || score > best.score) best = { cand, score };
-      }
-      if (!best) {
-        // second chance: match against URL slug only
-        for (const cand of candidates) {
-          const score = Math.max(nameScore(product.name, cand.name), nameScore(product.name, slugToName(cand.pageUrl)));
-          if (score < minScore) continue;
-          if (!best || score > best.score) best = { cand, score };
-        }
+        if (!best || score > best.score) best = { entry: cand, score };
       }
       if (!best) {
         let top = 0;
@@ -2957,14 +2831,14 @@ const tierRaw = String(parsed.tier || 'peer');
           name: product.name,
           reason:
             candidates.length === 0
-              ? 'از منابع تأییدشده هیچ تصویر/محصولی استخراج نشد (crawl خالی)'
-              : `شباهت ناکافی (بهترین ${top}٪ با «${topName || '—'}»؛ حداقل ${minScore}٪)`,
+              ? 'ایندکس تصویر خالی است. یک‌بار «استخراج محصولات» روی منبع تأییدشده بزنید تا ایندکس پر شود.'
+              : `شباهت ناکافی (بهترین ${top}٪ با «${topName || '—'}»)`,
           bestScore: top || undefined,
           bestName: topName || undefined,
         });
         continue;
       }
-      const localUrl = (await importImageToKv(best.cand.imageUrl)) || best.cand.imageUrl;
+      const localUrl = (await importImageToKv(best.entry.imageUrl)) || best.entry.imageUrl;
       const idx = store.products.findIndex((p) => p.id === product.id);
       if (idx < 0) continue;
       store.products[idx].imageUrl = localUrl;
@@ -2975,36 +2849,29 @@ const tierRaw = String(parsed.tier || 'peer');
         id: product.id,
         name: product.name,
         imageUrl: localUrl,
-        sourceDomain: best.cand.sourceDomain,
-        matchedName: best.cand.name,
+        sourceDomain: best.entry.domain,
+        matchedName: best.entry.name,
         score: best.score,
       });
     }
 
-    if (updated.length > 0) {
-      await writeStore(env, store);
-    }
+    if (updated.length > 0) await writeStore(env, store);
 
     return json({
       ok: true,
       missingCount: missing.length,
       candidateCount: candidates.length,
-      domainsScanned: domains.length,
-      crawlLog,
+      domainsScanned: 0,
+      mode: 'index',
       minScore,
-      sampleCandidates: candidates.slice(0, 8).map((c) => ({
-        name: c.name,
-        sourceDomain: c.sourceDomain,
-        pageUrl: c.pageUrl,
-      })),
       updated,
       skipped,
       message:
         updated.length > 0
-          ? `${updated.length} محصول بدون تصویر از منابع تأییدشده به‌روزرسانی شد.`
+          ? `${updated.length} تصویر از ایندکس اسکن‌های قبلی اعمال شد (سریع).`
           : candidates.length === 0
-            ? 'از منابع تأییدشده تصویری استخراج نشد؛ دامنه یا دسترسی crawl را بررسی کنید.'
-            : 'تصویر قابل‌انطباق با آستانهٔ شباهت فعلی پیدا نشد (جزئیات در skipped).',
+            ? 'ایندکس خالی است: روی هر منبع تأییدشده یک‌بار «استخراج محصولات» بزنید، بعد دوباره تکمیل تصویر را اجرا کنید.'
+            : 'در ایندکس تصویر قابل‌انطباق یافت نشد.',
     });
   }
 

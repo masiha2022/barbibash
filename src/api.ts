@@ -496,8 +496,8 @@ export const api = {
   autoFillMissingImages: (body: {
     domains: string[];
     productIds?: string[];
-    maxDomains?: number;
-    maxProductsPerDomain?: number;
+    minScore?: number;
+    hints?: Array<{ name?: string; imageUrl?: string; domain?: string; pageUrl?: string }>;
   }) =>
     request<{
       ok: boolean;
