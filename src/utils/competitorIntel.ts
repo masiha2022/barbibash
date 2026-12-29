@@ -130,10 +130,145 @@ export const COMPETITOR_CATALOG: CompetitorProfile[] = [
     priceCaution: 'برای قیمت‌گذاری مرجع نشوند.',
     suggested: false,
   },
+
+  {
+    id: 'slimshop-ir',
+    domain: 'slimshop.ir',
+    name: 'اسلیم شاپ',
+    url: 'https://slimshop.ir/',
+    fitScore: 80,
+    tier: 'peer',
+    segments: ['weight_loss', 'herbal'],
+    why: 'فروشگاه تخصصی مکمل لاغری — همپوشانی بالا با سبد باربی‌باش.',
+    priceCaution: 'قیمت پک چندماهه را با تک‌بسته مقایسه نکنید.',
+    suggested: true,
+  },
+  {
+    id: 'lagharibash',
+    domain: 'lagharibash.com',
+    name: 'لاغری باش',
+    url: 'https://lagharibash.com/',
+    fitScore: 76,
+    tier: 'peer',
+    segments: ['weight_loss'],
+    why: 'تمرکز روی محصولات کاهش وزن و برنامه مصرف.',
+    priceCaution: 'ادعاهای عددی کاهش وزن را فقط اطلاعاتی نگه دارید.',
+    suggested: true,
+  },
+  {
+    id: 'greenok',
+    domain: 'greenok.ir',
+    name: 'گرین اُک',
+    url: 'https://greenok.ir/',
+    fitScore: 72,
+    tier: 'peer',
+    segments: ['weight_loss', 'herbal'],
+    why: 'مکمل گیاهی و لاغری؛ مرجع قیمت متوسط بازار.',
+    priceCaution: 'موجودی محدود ممکن است قیمت را منحرف کند.',
+    suggested: true,
+  },
+  {
+    id: 'herbium',
+    domain: 'herbium.ir',
+    name: 'هربیوم',
+    url: 'https://herbium.ir/',
+    fitScore: 70,
+    tier: 'peer',
+    segments: ['herbal', 'weight_loss'],
+    why: 'داروخانه گیاهی آنلاین با دسته کنترل وزن.',
+    priceCaution: 'فقط SKU هم‌نام و هم‌تعداد.',
+    suggested: true,
+  },
+  {
+    id: 'darukade',
+    domain: 'darukade.com',
+    name: 'داروکده',
+    url: 'https://www.darukade.com/',
+    fitScore: 68,
+    tier: 'reference',
+    segments: ['pharmacy', 'herbal', 'weight_loss'],
+    why: 'داروخانه آنلاین گسترده؛ برای کف قیمت برندهای مجوزدار.',
+    priceCaution: 'تخفیف‌های کوتاه‌مدت را از قیمت پایه جدا کنید.',
+    suggested: true,
+  },
+  {
+    id: 'okala-health',
+    domain: 'okala.com',
+    name: 'اکالا (سلامت)',
+    url: 'https://www.okala.com/',
+    fitScore: 42,
+    tier: 'risky',
+    segments: ['aggregator', 'pharmacy'],
+    why: 'مارکت‌پلیس — نویز قیمتی متوسط تا بالا.',
+    priceCaution: 'فقط فروشندگان داروخانه‌ای معتبر را مبنا بگیرید.',
+    suggested: false,
+  },
+  {
+    id: 'digikala-beauty',
+    domain: 'digikala.com',
+    name: 'دیجی‌کالا (سلامت)',
+    url: 'https://www.digikala.com/',
+    fitScore: 38,
+    tier: 'risky',
+    segments: ['aggregator'],
+    why: 'بازارگاه عمومی؛ برای کشف بازه کلی نه مرجع دقیق.',
+    priceCaution: 'قیمت‌های پرت و فروشنده متفرقه را فیلتر کنید.',
+    suggested: false,
+  },
+  {
+    id: 'basalam-herbal',
+    domain: 'basalam.com',
+    name: 'باسلام (گیاهی)',
+    url: 'https://basalam.com/',
+    fitScore: 32,
+    tier: 'risky',
+    segments: ['aggregator'],
+    why: 'فروشندگان خرد و عطاری — کیفیت قیمت ناپایدار.',
+    priceCaution: 'برای قیمت‌گذاری مرجع اصلی نباشد.',
+    suggested: false,
+  },
+  {
+    id: 'salamati-shop',
+    domain: 'salamati.shop',
+    name: 'سلامتی شاپ',
+    url: 'https://salamati.shop/',
+    fitScore: 66,
+    tier: 'peer',
+    segments: ['weight_loss', 'herbal'],
+    why: 'سبد مکمل تناسب اندام و لاغری.',
+    priceCaution: 'پک و تک‌بسته را جدا مقایسه کنید.',
+    suggested: true,
+  },
+  {
+    id: 'fitamin',
+    domain: 'fitamin.ir',
+    name: 'فیتامین',
+    url: 'https://fitamin.ir/',
+    fitScore: 55,
+    tier: 'risky',
+    segments: ['sports', 'weight_loss'],
+    why: 'ترکیب ورزشی و لاغری — همپوشانی متوسط.',
+    priceCaution: 'محصولات بدنسازی را از لاغری گیاهی جدا کنید.',
+    suggested: false,
+  },
 ];
 
 const WATCH_KEY = 'barbibash_competitor_watchlist_v1';
 const CUSTOM_KEY = 'barbibash_competitor_custom_v1';
+const APPROVED_KEY = 'barbibash_competitor_approved_v1';
+const REJECTED_KEY = 'barbibash_competitor_rejected_v1';
+const PENDING_KEY = 'barbibash_competitor_pending_v1';
+
+export type CompetitorSourceStatus = 'pending' | 'approved' | 'rejected';
+
+export interface CompetitorSourceRecord extends CompetitorProfile {
+  status: CompetitorSourceStatus;
+  discoveredAt: string;
+  decidedAt?: string;
+  discoveryReason: string;
+  /** manual | auto_catalog | auto_ai */
+  source: 'manual' | 'auto_catalog' | 'auto_ai';
+}
 
 /** Built-in catalog only (immutable reference) */
 export const BUILTIN_COMPETITOR_IDS = new Set(COMPETITOR_CATALOG.map((c) => c.id));
@@ -350,6 +485,251 @@ export function scoreUnknownDomain(domainRaw: string): {
   }
   return { domain, fitScore: fit, tier: 'risky', why };
 }
+
+
+
+// ─── Approved / Rejected / Pending source lists (persistent, editable) ───
+
+function loadSourceList(key: string): CompetitorSourceRecord[] {
+  if (typeof window === 'undefined') return [];
+  const raw = localStorage.getItem(key);
+  const list = safeParseJson<CompetitorSourceRecord[]>(raw, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter((c) => c && c.id && c.domain);
+}
+
+function saveSourceList(key: string, list: CompetitorSourceRecord[]) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(key, JSON.stringify(list));
+}
+
+export function loadApprovedSources(): CompetitorSourceRecord[] {
+  return loadSourceList(APPROVED_KEY);
+}
+
+export function loadRejectedSources(): CompetitorSourceRecord[] {
+  return loadSourceList(REJECTED_KEY);
+}
+
+export function loadPendingSources(): CompetitorSourceRecord[] {
+  return loadSourceList(PENDING_KEY);
+}
+
+export function saveApprovedSources(list: CompetitorSourceRecord[]) {
+  saveSourceList(APPROVED_KEY, list.map((c) => ({ ...c, status: 'approved' as const })));
+}
+
+export function saveRejectedSources(list: CompetitorSourceRecord[]) {
+  saveSourceList(REJECTED_KEY, list.map((c) => ({ ...c, status: 'rejected' as const })));
+}
+
+export function savePendingSources(list: CompetitorSourceRecord[]) {
+  saveSourceList(PENDING_KEY, list.map((c) => ({ ...c, status: 'pending' as const })));
+}
+
+function toSourceRecord(
+  profile: CompetitorProfile,
+  status: CompetitorSourceStatus,
+  discoveryReason: string,
+  source: CompetitorSourceRecord['source']
+): CompetitorSourceRecord {
+  return {
+    ...profile,
+    status,
+    discoveredAt: new Date().toISOString(),
+    decidedAt: status === 'pending' ? undefined : new Date().toISOString(),
+    discoveryReason,
+    source,
+  };
+}
+
+/** Remove id from all three lists */
+function purgeFromAllLists(id: string, domain?: string) {
+  const d = domain ? normalizeDomain(domain) : '';
+  const match = (c: CompetitorSourceRecord) =>
+    c.id === id || (d && (c.domain === d || c.domain.endsWith(d) || d.endsWith(c.domain)));
+  savePendingSources(loadPendingSources().filter((c) => !match(c)));
+  saveApprovedSources(loadApprovedSources().filter((c) => !match(c)));
+  saveRejectedSources(loadRejectedSources().filter((c) => !match(c)));
+}
+
+/** Approve: move to approved list + add to watchlist */
+export function approveCompetitorSource(
+  input: CompetitorProfile | CompetitorSourceRecord,
+  reason?: string
+): CompetitorSourceRecord {
+  const domain = normalizeDomain(input.domain);
+  purgeFromAllLists(input.id, domain);
+  const rec = toSourceRecord(
+    { ...input, domain, id: input.id || `custom-${domain.replace(/\W/g, '-')}` },
+    'approved',
+    reason || (input as CompetitorSourceRecord).discoveryReason || 'تأیید دستی ادمین',
+    (input as CompetitorSourceRecord).source || 'manual'
+  );
+  rec.decidedAt = new Date().toISOString();
+  const approved = loadApprovedSources().filter((c) => c.id !== rec.id);
+  approved.push(rec);
+  saveApprovedSources(approved);
+  // persist profile for catalog lookup
+  upsertCustomCompetitor(rec);
+  // add to watchlist
+  const watch = loadWatchlist();
+  if (!watch.includes(rec.id)) {
+    saveWatchlist([...watch, rec.id]);
+  }
+  return rec;
+}
+
+/** Reject: move to rejected list, remove from watchlist */
+export function rejectCompetitorSource(
+  input: CompetitorProfile | CompetitorSourceRecord,
+  reason?: string
+): CompetitorSourceRecord {
+  const domain = normalizeDomain(input.domain);
+  purgeFromAllLists(input.id, domain);
+  const rec = toSourceRecord(
+    { ...input, domain, id: input.id || `custom-${domain.replace(/\W/g, '-')}` },
+    'rejected',
+    reason || (input as CompetitorSourceRecord).discoveryReason || 'رد دستی ادمین',
+    (input as CompetitorSourceRecord).source || 'manual'
+  );
+  rec.decidedAt = new Date().toISOString();
+  const rejected = loadRejectedSources().filter((c) => c.id !== rec.id);
+  rejected.push(rec);
+  saveRejectedSources(rejected);
+  // remove from watchlist
+  saveWatchlist(loadWatchlist().filter((id) => id !== rec.id));
+  return rec;
+}
+
+/** Put back to pending (editable lifecycle) */
+export function restoreToPending(
+  input: CompetitorProfile | CompetitorSourceRecord,
+  reason?: string
+): CompetitorSourceRecord {
+  const domain = normalizeDomain(input.domain);
+  purgeFromAllLists(input.id, domain);
+  const rec = toSourceRecord(
+    { ...input, domain },
+    'pending',
+    reason || 'بازگشت به صف بررسی',
+    (input as CompetitorSourceRecord).source || 'manual'
+  );
+  const pending = loadPendingSources().filter((c) => c.id !== rec.id);
+  pending.push(rec);
+  savePendingSources(pending);
+  saveWatchlist(loadWatchlist().filter((id) => id !== rec.id));
+  return rec;
+}
+
+export function removeFromRejected(id: string) {
+  saveRejectedSources(loadRejectedSources().filter((c) => c.id !== id));
+}
+
+export function removeFromApproved(id: string) {
+  saveApprovedSources(loadApprovedSources().filter((c) => c.id !== id));
+  saveWatchlist(loadWatchlist().filter((x) => x !== id));
+  removeCustomCompetitor(id);
+}
+
+export function updateSourceRecord(
+  status: CompetitorSourceStatus,
+  id: string,
+  patch: Partial<CompetitorSourceRecord>
+): CompetitorSourceRecord | null {
+  const loaders = {
+    pending: loadPendingSources,
+    approved: loadApprovedSources,
+    rejected: loadRejectedSources,
+  };
+  const savers = {
+    pending: savePendingSources,
+    approved: saveApprovedSources,
+    rejected: saveRejectedSources,
+  };
+  const list = loaders[status]();
+  const idx = list.findIndex((c) => c.id === id);
+  if (idx < 0) return null;
+  const next = { ...list[idx], ...patch, id: list[idx].id, status };
+  if (patch.domain) next.domain = normalizeDomain(patch.domain);
+  list[idx] = next;
+  savers[status](list);
+  if (status === 'approved') upsertCustomCompetitor(next);
+  return next;
+}
+
+/**
+ * Auto-discover potential competitors from built-in catalog + product signals.
+ * Skips already approved/rejected/pending. Writes new items to pending.
+ */
+export function runAutoDiscovery(productNames: string[] = []): {
+  added: CompetitorSourceRecord[];
+  pending: CompetitorSourceRecord[];
+} {
+  const approved = loadApprovedSources();
+  const rejected = loadRejectedSources();
+  const pending = loadPendingSources();
+  const knownDomains = new Set<string>();
+  const knownIds = new Set<string>();
+  for (const list of [approved, rejected, pending]) {
+    for (const c of list) {
+      knownIds.add(c.id);
+      knownDomains.add(c.domain);
+    }
+  }
+  // also skip currently watched builtins that are already decided
+  for (const id of loadWatchlist()) knownIds.add(id);
+
+  const hay = productNames.join(' ').toLowerCase();
+  const added: CompetitorSourceRecord[] = [];
+
+  for (const c of COMPETITOR_CATALOG) {
+    if (c.tier === 'avoid' && c.fitScore < 30) continue;
+    if (knownIds.has(c.id) || knownDomains.has(c.domain)) continue;
+    // score boost if product names hint at weight-loss market
+    let reason = c.why;
+    let fit = c.fitScore;
+    if (hay && /لاغر|اسلیم|slim|چربی|دتاکس|متابولیسم|گیاهی/.test(hay)) {
+      if (c.segments.includes('weight_loss') || c.segments.includes('herbal')) {
+        fit = Math.min(100, fit + 5);
+        reason = `${c.why} — همپوشانی با سبد فعلی محصولات تشخیص داده شد.`;
+      }
+    }
+    if (c.suggested || fit >= 55) {
+      const rec = toSourceRecord(c, 'pending', reason, 'auto_catalog');
+      rec.fitScore = fit;
+      added.push(rec);
+      pending.push(rec);
+      knownIds.add(c.id);
+      knownDomains.add(c.domain);
+    }
+  }
+
+  // Seed defaults on first run: if no approved and no pending from before, ensure primary peers appear
+  if (approved.length === 0 && pending.length === added.length) {
+    // already added suggested ones
+  }
+
+  savePendingSources(pending);
+  return { added, pending: loadPendingSources() };
+}
+
+/** Ensure at least one discovery pass has populated pending for first-time admins */
+export function ensureDiscoverySeeded(productNames: string[] = []): CompetitorSourceRecord[] {
+  const pending = loadPendingSources();
+  const approved = loadApprovedSources();
+  const rejected = loadRejectedSources();
+  if (pending.length > 0 || approved.length > 0 || rejected.length > 0) {
+    return pending;
+  }
+  return runAutoDiscovery(productNames).pending;
+}
+
+/** All approved domains — primary sources for price extraction */
+export function getApprovedDomains(): string[] {
+  return loadApprovedSources().map((c) => c.domain);
+}
+
 
 /** Extracted competitor product from domain scan */
 export interface CompetitorProductHit {

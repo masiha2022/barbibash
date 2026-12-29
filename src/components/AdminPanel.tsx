@@ -72,7 +72,19 @@ import {
   findCompetitorById,
   findCompetitorByDomain,
   getFullCatalog,
+  loadApprovedSources,
+  loadRejectedSources,
+  loadPendingSources,
+  approveCompetitorSource,
+  rejectCompetitorSource,
+  restoreToPending,
+  removeFromApproved,
+  removeFromRejected,
+  updateSourceRecord,
+  runAutoDiscovery,
+  ensureDiscoverySeeded,
   type CompetitorProfile,
+  type CompetitorSourceRecord,
   type DomainScanResult,
   type CompetitorProductHit,
 } from '../utils/competitorIntel';
@@ -229,6 +241,17 @@ export function AdminPanel({
   const [domainScanError, setDomainScanError] = useState<string | null>(null);
   const [selectedScanAdds, setSelectedScanAdds] = useState<Record<number, boolean>>({});
   const [selectedScanEnrich, setSelectedScanEnrich] = useState<Record<number, boolean>>({});
+  const [pendingSources, setPendingSources] = useState<CompetitorSourceRecord[]>([]);
+  const [approvedSources, setApprovedSources] = useState<CompetitorSourceRecord[]>([]);
+  const [rejectedSources, setRejectedSources] = useState<CompetitorSourceRecord[]>([]);
+  const [sourceListsTick, setSourceListsTick] = useState(0);
+  const [editingSource, setEditingSource] = useState<{
+    status: 'pending' | 'approved' | 'rejected';
+    id: string;
+    name: string;
+    domain: string;
+    why: string;
+  } | null>(null);
   const [uploadWatermark, setUploadWatermark] = useState(false);
   const [lastOptimizePreview, setLastOptimizePreview] = useState<{
     before?: string;
@@ -731,6 +754,23 @@ export function AdminPanel({
       /* ignore */
     }
   }, [competitorWatchIds]);
+
+  const reloadSourceLists = () => {
+    setPendingSources(loadPendingSources());
+    setApprovedSources(loadApprovedSources());
+    setRejectedSources(loadRejectedSources());
+    setCompetitorWatchIds(loadWatchlist());
+    setSourceListsTick((t) => t + 1);
+  };
+
+  useEffect(() => {
+    // seed auto-discovery on first visit; load persisted lists
+    const names = products.map((p) => p.name);
+    ensureDiscoverySeeded(names);
+    reloadSourceLists();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   if (!authChecked) {
     return (
@@ -2060,114 +2100,293 @@ export function AdminPanel({
           </p>
         </div>
 
-        <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">رصد هوشمند رقبا</h2>
-            <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed">
-              فقط رقبای هم‌تراز را برای استعلام قیمت نگه دارید. مرجع اول پیشنهادی:
-              <a href="https://www.doctorsalamat.top/" target="_blank" rel="noreferrer" className="text-[#C62872] font-semibold mx-1">doctorsalamat.top</a>
-              رصد فروشگاه ورزشی یا آگهی‌های پرت در ترب، خطای کف/سقف را بزرگ می‌کند.
-            </p>
+                <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">رصد هوشمند رقبا</h2>
+              <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed max-w-3xl">
+                رقبا به‌صورت خودکار از کاتالوگ بازار شناسایی می‌شوند و در صف «در انتظار تأیید» می‌آیند.
+                پس از تأیید به منابع استخراج قیمت/محصول می‌پیوندند؛ در صورت رد در لیست ردشده می‌مانند.
+                هر سه لیست پایدار و قابل ویرایش‌اند (بعد از رفرش پاک نمی‌شوند). ورود دستی دامنه هم فعال است.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer"
+              onClick={() => {
+                const { added } = runAutoDiscovery(products.map((pr) => pr.name));
+                reloadSourceLists();
+                onNotify(
+                  added.length
+                    ? `${toPersianDigits(added.length)} رقیب احتمالی جدید به صف بررسی اضافه شد.`
+                    : 'رقیب جدیدی برای افزودن یافت نشد؛ لیست‌ها به‌روز هستند.'
+                );
+              }}
+            >
+              شناسایی خودکار رقبا
+            </button>
           </div>
 
+          <p className="text-[10px] text-[#8E6E7F] leading-relaxed">{CLAIMS_NEUTRAL_POLICY}</p>
+
+          {/* PENDING */}
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-[#2A1320] dark:text-white">لیست رصد فعال</p>
-            <div className="flex flex-wrap gap-2">
-              {competitorWatchIds.length === 0 && (
-                <span className="text-[11px] text-[#8E6E7F]">هنوز رقیبی انتخاب نشده است.</span>
-              )}
-              {competitorWatchIds.map((id) => {
-                const c = findCompetitorById(id);
-                if (!c) {
-                  // orphan id after refresh before custom load — still show id so user can remove
-                  return (
-                    <span
-                      key={id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-200 text-[11px] bg-amber-50"
-                    >
-                      <span className="font-semibold" dir="ltr">{id}</span>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
+                صف بررسی (شناسایی‌شده) · {toPersianDigits(pendingSources.length)}
+              </p>
+            </div>
+            {pendingSources.length === 0 ? (
+              <p className="text-[11px] text-[#8E6E7F]">موردی در صف نیست. «شناسایی خودکار رقبا» را بزنید یا دامنه دستی وارد کنید.</p>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {pendingSources.map((c) => (
+                  <div
+                    key={`pending-${c.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-amber-200 bg-amber-50/60 dark:bg-[#2a2010] dark:border-amber-900/40"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[#2A1320] dark:text-white">{c.name}</p>
+                      <p className="text-[10px] text-[#6C4F5E]" dir="ltr">{c.domain}</p>
+                      <p className="text-[10px] text-[#8E6E7F] mt-0.5 leading-relaxed">{c.discoveryReason || c.why}</p>
+                      <p className="text-[10px] text-[#8E6E7F]">
+                        تناسب {toPersianDigits(c.fitScore)} · {tierLabel(c.tier)} ·{' '}
+                        {c.source === 'auto_catalog' ? 'خودکار' : c.source === 'auto_ai' ? 'هوشمند' : 'دستی'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        className="text-[#9E2A4F] cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-emerald-700 text-white text-[10px] font-semibold cursor-pointer"
                         onClick={() => {
-                          setCompetitorWatchIds((prev) => prev.filter((x) => x !== id));
-                          removeCustomCompetitor(id);
+                          approveCompetitorSource(c);
+                          reloadSourceLists();
+                          onNotify(`«${c.name}» به منابع تأییدشده اضافه شد.`);
                         }}
                       >
-                        ×
+                        تأیید
                       </button>
-                    </span>
-                  );
-                }
-                return (
-                  <span
-                    key={id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] bg-[#FFF7FA] dark:bg-[#241B21]"
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md bg-red-700 text-white text-[10px] font-semibold cursor-pointer"
+                        onClick={() => {
+                          rejectCompetitorSource(c);
+                          reloadSourceLists();
+                          onNotify(`«${c.name}» رد شد.`);
+                        }}
+                      >
+                        رد
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] cursor-pointer"
+                        onClick={() =>
+                          setEditingSource({
+                            status: 'pending',
+                            id: c.id,
+                            name: c.name,
+                            domain: c.domain,
+                            why: c.why,
+                          })
+                        }
+                      >
+                        ویرایش
+                      </button>
+                      {c.url ? (
+                        <a
+                          href={c.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] text-[#C62872]"
+                        >
+                          مشاهده
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* APPROVED */}
+          <div className="space-y-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+            <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
+              منابع تأییدشده (استخراج قیمت و محصول) · {toPersianDigits(approvedSources.length)}
+            </p>
+            {approvedSources.length === 0 ? (
+              <p className="text-[11px] text-[#8E6E7F]">هنوز منبعی تأیید نشده است.</p>
+            ) : (
+              <div className="space-y-2 max-h-56 overflow-y-auto">
+                {approvedSources.map((c) => (
+                  <div
+                    key={`approved-${c.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 dark:bg-[#0f2418] dark:border-emerald-900/40"
                   >
-                    <span className="font-semibold">{c.name}</span>
-                    <span className="text-[#8E6E7F]">{tierLabel(c.tier)}</span>
-                    <span className="text-[10px] text-[#8E6E7F]" dir="ltr">{c.domain}</span>
-                    <button
-                      type="button"
-                      className="text-[#9E2A4F] cursor-pointer"
-                      title="حذف از رصد"
-                      onClick={() => {
-                        setCompetitorWatchIds((prev) => prev.filter((x) => x !== id));
-                        // دامنه سفارشی را هم از حافظه پایدار پاک می‌کنیم
-                        removeCustomCompetitor(id);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold">{c.name}</p>
+                      <p className="text-[10px] text-[#6C4F5E]" dir="ltr">{c.domain}</p>
+                      <p className="text-[10px] text-[#8E6E7F]">{c.why}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md bg-[#C62872] text-white text-[10px] font-semibold cursor-pointer"
+                        disabled={domainScanLoading}
+                        onClick={async () => {
+                          setCompetitorDomainDraft(c.domain);
+                          setDomainScanLoading(true);
+                          setDomainScanError(null);
+                          setDomainScanResult(null);
+                          try {
+                            const res = await api.competitorDomainScan({
+                              domain: c.domain,
+                              url: c.url,
+                              existingProducts: products.slice(0, 80).map((pr) => ({
+                                id: pr.id,
+                                name: pr.name,
+                                category: pr.category,
+                                price: pr.price,
+                              })),
+                            });
+                            if ((res as { error?: string }).error) throw new Error((res as { error?: string }).error);
+                            setDomainScanResult(res as DomainScanResult);
+                            const adds: Record<number, boolean> = {};
+                            const enr: Record<number, boolean> = {};
+                            (res.products || []).forEach((hit, i) => {
+                              if (hit.action === 'add_new') adds[i] = true;
+                              if (hit.action === 'enrich_existing') enr[i] = true;
+                            });
+                            setSelectedScanAdds(adds);
+                            setSelectedScanEnrich(enr);
+                            onNotify(`استخراج از ${c.domain}: ${toPersianDigits((res.products || []).length)} محصول`);
+                          } catch (err) {
+                            setDomainScanError(err instanceof Error ? err.message : 'خطا در اسکن');
+                          } finally {
+                            setDomainScanLoading(false);
+                          }
+                        }}
+                      >
+                        استخراج محصولات
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] cursor-pointer"
+                        onClick={() =>
+                          setEditingSource({
+                            status: 'approved',
+                            id: c.id,
+                            name: c.name,
+                            domain: c.domain,
+                            why: c.why,
+                          })
+                        }
+                      >
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md bg-amber-600 text-white text-[10px] cursor-pointer"
+                        onClick={() => {
+                          restoreToPending(c, 'بازگشت از تأییدشده به صف بررسی');
+                          reloadSourceLists();
+                        }}
+                      >
+                        به صف بررسی
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md bg-red-700 text-white text-[10px] cursor-pointer"
+                        onClick={() => {
+                          rejectCompetitorSource(c, 'رد پس از تأیید');
+                          reloadSourceLists();
+                        }}
+                      >
+                        رد
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold">پیشنهاد افزودن به رصد (بر اساس تناسب سبد)</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {suggestCompetitors(competitorWatchIds).slice(0, 6).map((c) => (
-                <div
-                  key={c.id}
-                  className={`p-3 rounded-xl border text-xs space-y-1.5 ${
-                    c.tier === 'risky'
-                      ? 'border-amber-300/80 bg-amber-50/50 dark:bg-amber-950/20'
-                      : 'border-[#F1DBE4] dark:border-[#3A2233]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold text-[#2A1320] dark:text-white">{c.name}</p>
-                    <span className="text-[10px] text-[#C62872] tabular-nums">تناسب {toPersianDigits(c.fitScore)}</span>
+          {/* REJECTED */}
+          <div className="space-y-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+            <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
+              منابع ردشده · {toPersianDigits(rejectedSources.length)}
+            </p>
+            {rejectedSources.length === 0 ? (
+              <p className="text-[11px] text-[#8E6E7F]">لیست ردشده خالی است.</p>
+            ) : (
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {rejectedSources.map((c) => (
+                  <div
+                    key={`rejected-${c.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-red-200 bg-red-50/40 dark:bg-[#2a1212] dark:border-red-900/40"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold">{c.name}</p>
+                      <p className="text-[10px] text-[#6C4F5E]" dir="ltr">{c.domain}</p>
+                      <p className="text-[10px] text-[#8E6E7F]">{c.why}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md bg-emerald-700 text-white text-[10px] cursor-pointer"
+                        onClick={() => {
+                          approveCompetitorSource(c, 'تأیید پس از رد قبلی');
+                          reloadSourceLists();
+                        }}
+                      >
+                        تأیید مجدد
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md bg-amber-600 text-white text-[10px] cursor-pointer"
+                        onClick={() => {
+                          restoreToPending(c);
+                          reloadSourceLists();
+                        }}
+                      >
+                        به صف بررسی
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] cursor-pointer"
+                        onClick={() =>
+                          setEditingSource({
+                            status: 'rejected',
+                            id: c.id,
+                            name: c.name,
+                            domain: c.domain,
+                            why: c.why,
+                          })
+                        }
+                      >
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-md text-red-800 text-[10px] cursor-pointer"
+                        onClick={() => {
+                          removeFromRejected(c.id);
+                          reloadSourceLists();
+                        }}
+                      >
+                        حذف دائم
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-[#6C4F5E]">{c.why}</p>
-                  <p className="text-[10px] text-amber-800 dark:text-amber-200">{c.priceCaution}</p>
-                  <div className="flex items-center gap-2 pt-1">
-                    {c.url ? (
-                      <a href={c.url} target="_blank" rel="noreferrer" className="text-[10px] text-[#C62872] underline">
-                        {c.domain}
-                      </a>
-                    ) : (
-                      <span className="text-[10px] text-[#8E6E7F]">{c.domain}</span>
-                    )}
-                    <button
-                      type="button"
-                      disabled={c.tier === 'avoid'}
-                      onClick={() => setCompetitorWatchIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]))}
-                      className="mr-auto px-2 py-1 rounded bg-[#C62872] text-white text-[10px] disabled:opacity-40 cursor-pointer"
-                    >
-                      افزودن به رصد
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-end gap-2 pt-1 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+          {/* Manual domain entry */}
+          <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
             <label className="flex-1 min-w-[200px] space-y-1 text-xs">
-              <span className="font-semibold">بررسی دامنه جدید</span>
+              <span className="font-semibold">افزودن دستی دامنه</span>
               <input
                 value={competitorDomainDraft}
                 onChange={(e) => {
@@ -2175,7 +2394,7 @@ export function AdminPanel({
                   setCompetitorDomainHint(null);
                   setDomainScanError(null);
                 }}
-                placeholder="مثلاً www.doctorsalamat.top"
+                placeholder="مثلاً www.example-shop.ir"
                 className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#241B21]"
                 dir="ltr"
               />
@@ -2188,14 +2407,26 @@ export function AdminPanel({
                   setCompetitorDomainHint('دامنه معتبر وارد کنید.');
                   return;
                 }
-                setCompetitorDomainHint(
-                  `تناسب حدودی ${toPersianDigits(scored.fitScore)} · سطح: ${tierLabel(scored.tier)} — ${scored.why}`
+                // already decided?
+                const inApproved = approvedSources.find(
+                  (c) => c.domain === scored.domain || scored.domain.endsWith(c.domain)
                 );
-                // ادعاهای بازاریابی باعث رد خودکار نمی‌شوند
-                if (scored.fitScore < 20) return;
-                const existing = findCompetitorByDomain(scored.domain);
-                if (existing) {
-                  setCompetitorWatchIds((prev) => (prev.includes(existing.id) ? prev : [...prev, existing.id]));
+                const inRejected = rejectedSources.find(
+                  (c) => c.domain === scored.domain || scored.domain.endsWith(c.domain)
+                );
+                const inPending = pendingSources.find(
+                  (c) => c.domain === scored.domain || scored.domain.endsWith(c.domain)
+                );
+                if (inApproved) {
+                  setCompetitorDomainHint(`قبلاً تأیید شده: ${inApproved.name}`);
+                  return;
+                }
+                if (inRejected) {
+                  setCompetitorDomainHint(`در لیست ردشده است: ${inRejected.name} — از همان‌جا تأیید مجدد کنید.`);
+                  return;
+                }
+                if (inPending) {
+                  setCompetitorDomainHint(`در صف بررسی است: ${inPending.name}`);
                   return;
                 }
                 const profile = upsertCustomCompetitor({
@@ -2206,15 +2437,27 @@ export function AdminPanel({
                   tier: scored.tier === 'avoid' ? 'risky' : scored.tier,
                   segments: ['weight_loss'],
                   why: scored.why,
-                  priceCaution: 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.',
                 });
-                setCompetitorWatchIds((prev) =>
-                  prev.includes(profile.id) ? prev : [...prev, profile.id]
+                // add to pending for explicit approve/reject
+                restoreToPending(
+                  {
+                    ...profile,
+                    discoveryReason: `ورود دستی — ${scored.why}`,
+                    source: 'manual',
+                    status: 'pending',
+                    discoveredAt: new Date().toISOString(),
+                  } as CompetitorSourceRecord,
+                  `ورود دستی — تناسب ${scored.fitScore}`
                 );
+                setCompetitorDomainHint(
+                  `به صف بررسی اضافه شد · تناسب ${toPersianDigits(scored.fitScore)} · ${tierLabel(scored.tier === 'avoid' ? 'risky' : scored.tier)}`
+                );
+                setCompetitorDomainDraft('');
+                reloadSourceLists();
               }}
               className="px-3 py-2 rounded-lg bg-[#2A1320] text-white text-xs font-semibold cursor-pointer"
             >
-              ارزیابی سریع و افزودن به رصد
+              افزودن به صف بررسی
             </button>
             <button
               type="button"
@@ -2229,50 +2472,53 @@ export function AdminPanel({
                   const scored = scoreUnknownDomainRelaxed(competitorDomainDraft);
                   setCompetitorDomainHint(
                     scored.domain
-                      ? `پیش‌ارزیابی: ${toPersianDigits(scored.fitScore)} · ${tierLabel(scored.tier)} — سپس استخراج محصولات…`
+                      ? `پیش‌ارزیابی: ${toPersianDigits(scored.fitScore)} · ${tierLabel(scored.tier)}`
                       : null
                   );
                   const res = await api.competitorDomainScan({
                     domain: competitorDomainDraft.trim(),
-                    existingProducts: products.slice(0, 80).map((p) => ({
-                      id: p.id,
-                      name: p.name,
-                      category: p.category,
-                      price: p.price,
+                    existingProducts: products.slice(0, 80).map((pr) => ({
+                      id: pr.id,
+                      name: pr.name,
+                      category: pr.category,
+                      price: pr.price,
                     })),
                   });
-                  if ((res as { error?: string }).error) {
-                    throw new Error((res as { error?: string }).error);
-                  }
+                  if ((res as { error?: string }).error) throw new Error((res as { error?: string }).error);
                   setDomainScanResult(res as DomainScanResult);
-                  // pre-select enrich and add_new
                   const adds: Record<number, boolean> = {};
                   const enr: Record<number, boolean> = {};
-                  (res.products || []).forEach((p, i) => {
-                    if (p.action === 'add_new') adds[i] = true;
-                    if (p.action === 'enrich_existing') enr[i] = true;
+                  (res.products || []).forEach((hit, i) => {
+                    if (hit.action === 'add_new') adds[i] = true;
+                    if (hit.action === 'enrich_existing') enr[i] = true;
                   });
                   setSelectedScanAdds(adds);
                   setSelectedScanEnrich(enr);
-                  // دامنه را پایدار ذخیره کن تا بعد از رفرش پاک نشود
-                  if (scored.domain && scored.fitScore >= 30) {
+                  if (scored.domain && scored.fitScore >= 25) {
                     const profile = upsertCustomCompetitor({
                       domain: scored.domain,
                       name: res.siteTitle || scored.domain,
                       url: res.url || `https://${scored.domain}/`,
                       fitScore: res.fitScore || scored.fitScore,
-                      tier: ((res.tier as CompetitorProfile['tier']) || scored.tier) === 'avoid'
-                        ? 'risky'
-                        : ((res.tier as CompetitorProfile['tier']) || scored.tier),
-                      segments: ['weight_loss'],
+                      tier:
+                        ((res.tier as CompetitorProfile['tier']) || scored.tier) === 'avoid'
+                          ? 'risky'
+                          : ((res.tier as CompetitorProfile['tier']) || scored.tier),
                       why: res.why || scored.why,
-                      priceCaution: 'منبع اسکن‌شده — قیمت‌ها را تأیید کنید.',
                     });
-                    setCompetitorWatchIds((prev) =>
-                      prev.includes(profile.id) ? prev : [...prev, profile.id]
+                    restoreToPending(
+                      {
+                        ...profile,
+                        discoveryReason: res.why || scored.why,
+                        source: 'manual',
+                        status: 'pending',
+                        discoveredAt: new Date().toISOString(),
+                      } as CompetitorSourceRecord,
+                      'اسکن دستی دامنه'
                     );
+                    reloadSourceLists();
                   }
-                  onNotify(`استخراج شد: ${toPersianDigits((res.products || []).length)} محصول از دامنه`);
+                  onNotify(`استخراج شد: ${toPersianDigits((res.products || []).length)} محصول`);
                 } catch (err) {
                   setDomainScanError(err instanceof Error ? err.message : 'خطا در اسکن دامنه');
                 } finally {
@@ -2281,16 +2527,77 @@ export function AdminPanel({
               }}
               className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {domainScanLoading ? 'در حال استخراج محصولات…' : 'اسکن هوشمند + استخراج محصولات'}
+              {domainScanLoading ? 'در حال استخراج…' : 'اسکن + استخراج محصولات'}
             </button>
           </div>
-          <p className="text-[10px] text-[#8E6E7F] leading-relaxed">{CLAIMS_NEUTRAL_POLICY}</p>
           {competitorDomainHint && (
             <p className="text-[11px] text-[#6C4F5E]">{competitorDomainHint}</p>
           )}
           {domainScanError && (
             <p className="text-[11px] text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{domainScanError}</p>
           )}
+
+          {/* Edit modal inline */}
+          {editingSource && (
+            <div className="p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#241B21] space-y-2">
+              <p className="text-xs font-bold">ویرایش منبع</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                <label className="text-[11px] space-y-1">
+                  <span>نام</span>
+                  <input
+                    className="w-full px-2 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-xs"
+                    value={editingSource.name}
+                    onChange={(e) => setEditingSource({ ...editingSource, name: e.target.value })}
+                  />
+                </label>
+                <label className="text-[11px] space-y-1">
+                  <span>دامنه</span>
+                  <input
+                    dir="ltr"
+                    className="w-full px-2 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-xs"
+                    value={editingSource.domain}
+                    onChange={(e) => setEditingSource({ ...editingSource, domain: e.target.value })}
+                  />
+                </label>
+                <label className="text-[11px] space-y-1 md:col-span-1">
+                  <span>توضیح</span>
+                  <input
+                    className="w-full px-2 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-xs"
+                    value={editingSource.why}
+                    onChange={(e) => setEditingSource({ ...editingSource, why: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-lg bg-[#2A1320] text-white text-[11px] font-semibold cursor-pointer"
+                  onClick={() => {
+                    updateSourceRecord(editingSource.status, editingSource.id, {
+                      name: editingSource.name,
+                      domain: editingSource.domain,
+                      why: editingSource.why,
+                      url: `https://${editingSource.domain.replace(/^https?:\/\//, '').replace(/\/$/, '')}/`,
+                    });
+                    setEditingSource(null);
+                    reloadSourceLists();
+                    onNotify('منبع به‌روزرسانی شد.');
+                  }}
+                >
+                  ذخیره
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] text-[11px] cursor-pointer"
+                  onClick={() => setEditingSource(null)}
+                >
+                  انصراف
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Scan results (same as before, condensed) */}
           {domainScanResult && (
             <div className="space-y-3 border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl p-3 bg-[#FFF7FA] dark:bg-[#241B21]">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -2299,7 +2606,8 @@ export function AdminPanel({
                     نتیجه اسکن: {domainScanResult.siteTitle || domainScanResult.domain}
                   </p>
                   <p className="text-[11px] text-[#6C4F5E] mt-0.5">
-                    تناسب {toPersianDigits(domainScanResult.fitScore)} · {tierLabel(domainScanResult.tier as CompetitorProfile['tier'])} — {domainScanResult.why}
+                    تناسب {toPersianDigits(domainScanResult.fitScore)} ·{' '}
+                    {tierLabel(domainScanResult.tier as CompetitorProfile['tier'])} — {domainScanResult.why}
                   </p>
                   {domainScanResult.siteSummary && (
                     <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed">{domainScanResult.siteSummary}</p>
@@ -2320,7 +2628,7 @@ export function AdminPanel({
               </p>
               <div className="max-h-[420px] overflow-y-auto space-y-2">
                 {(domainScanResult.products || []).length === 0 ? (
-                  <p className="text-xs text-[#8E6E7F]">محصولی استخراج نشد؛ دامنه را دستی بررسی کنید یا مسیر دیگری امتحان کنید.</p>
+                  <p className="text-xs text-[#8E6E7F]">محصولی استخراج نشد.</p>
                 ) : (
                   domainScanResult.products.map((hit, idx) => (
                     <div
@@ -2328,7 +2636,7 @@ export function AdminPanel({
                       className="p-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-[#2A1320] dark:text-white">{hit.name}</p>
+                        <p className="text-xs font-bold">{hit.name}</p>
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded-full ${
                             hit.action === 'enrich_existing'
@@ -2339,9 +2647,9 @@ export function AdminPanel({
                           }`}
                         >
                           {hit.action === 'enrich_existing'
-                            ? 'ارتقای محصول مشابه'
+                            ? 'ارتقای مشابه'
                             : hit.action === 'add_new'
-                              ? 'محصول جدید پیشنهادی'
+                              ? 'محصول جدید'
                               : 'رد / نامرتبط'}
                         </span>
                       </div>
@@ -2354,21 +2662,21 @@ export function AdminPanel({
                         )}
                       </div>
                       {hit.shortDescription && (
-                        <p className="text-[11px] text-[#473B41] dark:text-[#E0D5DA] leading-relaxed">{hit.shortDescription}</p>
+                        <p className="text-[11px] leading-relaxed">{hit.shortDescription}</p>
                       )}
                       {hit.enrichNotes && (
-                        <p className="text-[10px] text-sky-800">پیشنهاد ارتقا: {hit.enrichNotes}</p>
+                        <p className="text-[10px] text-sky-800">ارتقای پیشنهادی: {hit.enrichNotes}</p>
                       )}
                       {(hit.claims?.length || hit.weightClaims?.length) ? (
                         <div className="flex flex-wrap gap-1">
-                          {(hit.claims || []).map((c) => (
-                            <span key={c} className="text-[10px] px-1.5 py-0.5 rounded bg-[#FCEEF4] text-[#C62872]">
-                              {c}
+                          {(hit.claims || []).map((cl) => (
+                            <span key={cl} className="text-[10px] px-1.5 py-0.5 rounded bg-[#FCEEF4] text-[#C62872]">
+                              {cl}
                             </span>
                           ))}
-                          {(hit.weightClaims || []).map((c) => (
-                            <span key={c} className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-900">
-                              {c}
+                          {(hit.weightClaims || []).map((cl) => (
+                            <span key={cl} className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-900">
+                              {cl}
                             </span>
                           ))}
                         </div>
@@ -2383,7 +2691,7 @@ export function AdminPanel({
                                 setSelectedScanEnrich((prev) => ({ ...prev, [idx]: e.target.checked }))
                               }
                             />
-                            اعمال ارتقا روی محصول موجود
+                            اعمال ارتقا
                           </label>
                         )}
                         {hit.action === 'add_new' && (
@@ -2395,7 +2703,7 @@ export function AdminPanel({
                                 setSelectedScanAdds((prev) => ({ ...prev, [idx]: e.target.checked }))
                               }
                             />
-                            افزودن به کاتالوگ (پس از تأیید)
+                            افزودن پیش‌نویس
                           </label>
                         )}
                       </div>
@@ -2414,39 +2722,49 @@ export function AdminPanel({
                       if (!selectedScanEnrich[i]) continue;
                       const hit = domainScanResult.products[i];
                       if (!hit.matchedProductId) continue;
-                      const target = products.find((p) => p.id === hit.matchedProductId);
+                      const target = products.find((pr) => pr.id === hit.matchedProductId);
                       if (!target) continue;
-                      const payload: Partial<typeof target> = {};
-                      if (hit.shortDescription && (!target.shortDescription || target.shortDescription.length < hit.shortDescription.length)) {
+                      const payload: Record<string, unknown> = {};
+                      if (
+                        hit.shortDescription &&
+                        (!target.shortDescription || target.shortDescription.length < hit.shortDescription.length)
+                      ) {
                         payload.shortDescription = hit.shortDescription;
                       }
-                      if (hit.description && (!target.description || target.description.length < (hit.description?.length || 0))) {
+                      if (
+                        hit.description &&
+                        (!target.description || target.description.length < (hit.description?.length || 0))
+                      ) {
                         payload.description = hit.description;
                       }
                       if (hit.benefits?.length) {
-                        const merged = Array.from(new Set([...(target.benefits || []), ...hit.benefits]));
-                        payload.benefits = merged.slice(0, 12);
+                        payload.benefits = Array.from(
+                          new Set([...(target.benefits || []), ...hit.benefits])
+                        ).slice(0, 12);
                       }
                       if (hit.origin && !target.origin) payload.origin = hit.origin;
                       if (hit.packCount && !target.packCount) payload.packCount = hit.packCount;
                       if (hit.imageUrl && !target.imageUrl) payload.imageUrl = hit.imageUrl;
-                      // claims are preserved in copy — append note into description if present
                       if (hit.claims?.length || hit.weightClaims?.length) {
                         const claimLine = [...(hit.claims || []), ...(hit.weightClaims || [])].join(' · ');
-                        const base = payload.description || target.description || '';
+                        const base = String(payload.description || target.description || '');
                         if (claimLine && !base.includes(claimLine.slice(0, 12))) {
                           payload.description = `${base}\n\nادعاهای رقیب (اطلاعاتی): ${claimLine}`.trim();
                         }
                       }
                       if (Object.keys(payload).length === 0) continue;
                       try {
-                        await api.updateProduct(hit.matchedProductId, payload);
+                        await api.updateProduct(hit.matchedProductId, payload as never);
                         n += 1;
                       } catch {
                         /* continue */
                       }
                     }
-                    onNotify(n > 0 ? `${toPersianDigits(n)} محصول مشابه ارتقا یافت.` : 'موردی برای ارتقا انتخاب نشده یا تغییری نبود.');
+                    onNotify(
+                      n > 0
+                        ? `${toPersianDigits(n)} محصول مشابه ارتقا یافت.`
+                        : 'موردی برای ارتقا انتخاب نشده بود.'
+                    );
                     void onDataChange();
                   }}
                 >
@@ -2463,8 +2781,7 @@ export function AdminPanel({
                       const hit = domainScanResult.products[i];
                       const name = hit.name.trim();
                       if (!name) continue;
-                      // skip if name already exists
-                      if (products.some((p) => p.name.trim() === name)) continue;
+                      if (products.some((pr) => pr.name.trim() === name)) continue;
                       try {
                         await api.createProduct({
                           name,
@@ -2472,7 +2789,12 @@ export function AdminPanel({
                           shortDescription: hit.shortDescription || name,
                           description:
                             hit.description ||
-                            [hit.shortDescription, ...(hit.benefits || []), ...(hit.claims || []), ...(hit.weightClaims || [])]
+                            [
+                              hit.shortDescription,
+                              ...(hit.benefits || []),
+                              ...(hit.claims || []),
+                              ...(hit.weightClaims || []),
+                            ]
                               .filter(Boolean)
                               .join('\n'),
                           price: hit.price && hit.price > 50_000 ? hit.price : 500_000,
@@ -2498,8 +2820,8 @@ export function AdminPanel({
                     }
                     onNotify(
                       n > 0
-                        ? `${toPersianDigits(n)} محصول جدید به‌صورت پیش‌نویس (unpublished) اضافه شد — در تب محصولات بررسی و منتشر کنید.`
-                        : 'محصول جدیدی برای افزودن انتخاب نشده بود.'
+                        ? `${toPersianDigits(n)} محصول جدید به‌صورت پیش‌نویس اضافه شد.`
+                        : 'محصول جدیدی انتخاب نشده بود.'
                     );
                     void onDataChange();
                   }}
@@ -2511,7 +2833,7 @@ export function AdminPanel({
           )}
         </div>
 
-        <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+<div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
           <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">پیشنهاد افزودن به سبد (شکاف بازار)</h2>
           <p className="text-[11px] text-[#6C4F5E]">بر اساس پوشش دسته‌ها و کلمات کلیدی محصولات فعلی — موارد موجود در کاتالوگ حذف شده‌اند.</p>
           {catalogGapSuggestions.length === 0 ? (
