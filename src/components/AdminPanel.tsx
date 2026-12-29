@@ -67,6 +67,11 @@ import {
   scoreUnknownDomain,
   scoreUnknownDomainRelaxed,
   CLAIMS_NEUTRAL_POLICY,
+  upsertCustomCompetitor,
+  removeCustomCompetitor,
+  findCompetitorById,
+  findCompetitorByDomain,
+  getFullCatalog,
   type CompetitorProfile,
   type DomainScanResult,
   type CompetitorProductHit,
@@ -2072,8 +2077,28 @@ export function AdminPanel({
                 <span className="text-[11px] text-[#8E6E7F]">هنوز رقیبی انتخاب نشده است.</span>
               )}
               {competitorWatchIds.map((id) => {
-                const c = COMPETITOR_CATALOG.find((x) => x.id === id);
-                if (!c) return null;
+                const c = findCompetitorById(id);
+                if (!c) {
+                  // orphan id after refresh before custom load — still show id so user can remove
+                  return (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-200 text-[11px] bg-amber-50"
+                    >
+                      <span className="font-semibold" dir="ltr">{id}</span>
+                      <button
+                        type="button"
+                        className="text-[#9E2A4F] cursor-pointer"
+                        onClick={() => {
+                          setCompetitorWatchIds((prev) => prev.filter((x) => x !== id));
+                          removeCustomCompetitor(id);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                }
                 return (
                   <span
                     key={id}
@@ -2081,10 +2106,16 @@ export function AdminPanel({
                   >
                     <span className="font-semibold">{c.name}</span>
                     <span className="text-[#8E6E7F]">{tierLabel(c.tier)}</span>
+                    <span className="text-[10px] text-[#8E6E7F]" dir="ltr">{c.domain}</span>
                     <button
                       type="button"
                       className="text-[#9E2A4F] cursor-pointer"
-                      onClick={() => setCompetitorWatchIds((prev) => prev.filter((x) => x !== id))}
+                      title="حذف از رصد"
+                      onClick={() => {
+                        setCompetitorWatchIds((prev) => prev.filter((x) => x !== id));
+                        // دامنه سفارشی را هم از حافظه پایدار پاک می‌کنیم
+                        removeCustomCompetitor(id);
+                      }}
                     >
                       ×
                     </button>
@@ -2162,29 +2193,24 @@ export function AdminPanel({
                 );
                 // ادعاهای بازاریابی باعث رد خودکار نمی‌شوند
                 if (scored.fitScore < 20) return;
-                const existing = COMPETITOR_CATALOG.find(
-                  (c) => c.domain === scored.domain || scored.domain.endsWith(c.domain)
-                );
+                const existing = findCompetitorByDomain(scored.domain);
                 if (existing) {
                   setCompetitorWatchIds((prev) => (prev.includes(existing.id) ? prev : [...prev, existing.id]));
                   return;
                 }
-                const id = `custom-${scored.domain.replace(/\W/g, '-')}`;
-                if (!COMPETITOR_CATALOG.some((c) => c.id === id)) {
-                  COMPETITOR_CATALOG.push({
-                    id,
-                    domain: scored.domain,
-                    name: scored.domain,
-                    url: `https://${scored.domain}/`,
-                    fitScore: scored.fitScore,
-                    tier: scored.tier === 'avoid' ? 'risky' : scored.tier,
-                    segments: ['weight_loss'],
-                    why: scored.why,
-                    priceCaution: 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.',
-                    suggested: false,
-                  });
-                }
-                setCompetitorWatchIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                const profile = upsertCustomCompetitor({
+                  domain: scored.domain,
+                  name: scored.domain,
+                  url: `https://${scored.domain}/`,
+                  fitScore: scored.fitScore,
+                  tier: scored.tier === 'avoid' ? 'risky' : scored.tier,
+                  segments: ['weight_loss'],
+                  why: scored.why,
+                  priceCaution: 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.',
+                });
+                setCompetitorWatchIds((prev) =>
+                  prev.includes(profile.id) ? prev : [...prev, profile.id]
+                );
               }}
               className="px-3 py-2 rounded-lg bg-[#2A1320] text-white text-xs font-semibold cursor-pointer"
             >
@@ -2228,24 +2254,23 @@ export function AdminPanel({
                   });
                   setSelectedScanAdds(adds);
                   setSelectedScanEnrich(enr);
-                  // also add domain to watchlist if fit is reasonable
+                  // دامنه را پایدار ذخیره کن تا بعد از رفرش پاک نشود
                   if (scored.domain && scored.fitScore >= 30) {
-                    const id = `custom-${scored.domain.replace(/\W/g, '-')}`;
-                    if (!COMPETITOR_CATALOG.some((c) => c.id === id)) {
-                      COMPETITOR_CATALOG.push({
-                        id,
-                        domain: scored.domain,
-                        name: res.siteTitle || scored.domain,
-                        url: res.url || `https://${scored.domain}/`,
-                        fitScore: res.fitScore || scored.fitScore,
-                        tier: (res.tier as CompetitorProfile['tier']) || scored.tier,
-                        segments: ['weight_loss'],
-                        why: res.why || scored.why,
-                        priceCaution: 'منبع اسکن‌شده — قیمت‌ها را تأیید کنید.',
-                        suggested: false,
-                      });
-                    }
-                    setCompetitorWatchIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                    const profile = upsertCustomCompetitor({
+                      domain: scored.domain,
+                      name: res.siteTitle || scored.domain,
+                      url: res.url || `https://${scored.domain}/`,
+                      fitScore: res.fitScore || scored.fitScore,
+                      tier: ((res.tier as CompetitorProfile['tier']) || scored.tier) === 'avoid'
+                        ? 'risky'
+                        : ((res.tier as CompetitorProfile['tier']) || scored.tier),
+                      segments: ['weight_loss'],
+                      why: res.why || scored.why,
+                      priceCaution: 'منبع اسکن‌شده — قیمت‌ها را تأیید کنید.',
+                    });
+                    setCompetitorWatchIds((prev) =>
+                      prev.includes(profile.id) ? prev : [...prev, profile.id]
+                    );
                   }
                   onNotify(`استخراج شد: ${toPersianDigits((res.products || []).length)} محصول از دامنه`);
                 } catch (err) {

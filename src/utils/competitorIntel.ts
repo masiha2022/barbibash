@@ -133,33 +133,156 @@ export const COMPETITOR_CATALOG: CompetitorProfile[] = [
 ];
 
 const WATCH_KEY = 'barbibash_competitor_watchlist_v1';
+const CUSTOM_KEY = 'barbibash_competitor_custom_v1';
 
-export function loadWatchlist(): string[] {
+/** Built-in catalog only (immutable reference) */
+export const BUILTIN_COMPETITOR_IDS = new Set(COMPETITOR_CATALOG.map((c) => c.id));
+
+function safeParseJson<T>(raw: string | null, fallback: T): T {
+  if (!raw) return fallback;
   try {
-    const raw = localStorage.getItem(WATCH_KEY);
-    if (!raw) {
-      // default: primary + high-fit suggested
-      return COMPETITOR_CATALOG.filter((c) => c.suggested && c.fitScore >= 70).map((c) => c.id);
-    }
-    const parsed = JSON.parse(raw) as string[];
-    return Array.isArray(parsed) ? parsed : [];
+    return JSON.parse(raw) as T;
   } catch {
-    return COMPETITOR_CATALOG.filter((c) => c.id === 'doctorsalamat').map((c) => c.id);
+    return fallback;
   }
 }
 
+/** Load custom competitor profiles persisted in localStorage */
+export function loadCustomCompetitors(): CompetitorProfile[] {
+  if (typeof window === 'undefined') return [];
+  const raw = localStorage.getItem(CUSTOM_KEY);
+  const list = safeParseJson<CompetitorProfile[]>(raw, []);
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((c) => c && typeof c.id === 'string' && typeof c.domain === 'string')
+    .map((c) => ({
+      id: String(c.id),
+      domain: String(c.domain).toLowerCase(),
+      name: String(c.name || c.domain),
+      url: String(c.url || `https://${c.domain}/`),
+      fitScore: typeof c.fitScore === 'number' ? c.fitScore : 50,
+      tier: (['primary', 'peer', 'reference', 'risky', 'avoid'].includes(c.tier)
+        ? c.tier
+        : 'peer') as CompetitorTier,
+      segments: Array.isArray(c.segments) && c.segments.length
+        ? c.segments
+        : (['weight_loss'] as CompetitorProfile['segments']),
+      why: String(c.why || 'منبع سفارشی ذخیره‌شده'),
+      priceCaution: String(c.priceCaution || 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.'),
+      suggested: false,
+    }));
+}
+
+export function saveCustomCompetitors(list: CompetitorProfile[]) {
+  if (typeof window === 'undefined') return;
+  const cleaned = list
+    .filter((c) => c && c.id && c.domain && !BUILTIN_COMPETITOR_IDS.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      domain: c.domain,
+      name: c.name,
+      url: c.url,
+      fitScore: c.fitScore,
+      tier: c.tier,
+      segments: c.segments,
+      why: c.why,
+      priceCaution: c.priceCaution,
+      suggested: false,
+    }));
+  localStorage.setItem(CUSTOM_KEY, JSON.stringify(cleaned));
+}
+
+/** Full catalog = builtins + persisted customs (no duplicates by id/domain) */
+export function getFullCatalog(): CompetitorProfile[] {
+  const customs = loadCustomCompetitors();
+  const byId = new Map<string, CompetitorProfile>();
+  for (const c of COMPETITOR_CATALOG) byId.set(c.id, c);
+  for (const c of customs) {
+    if (!byId.has(c.id)) byId.set(c.id, c);
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * Upsert a custom competitor and persist it.
+ * Returns the profile id. Survives page refresh.
+ */
+export function upsertCustomCompetitor(
+  input: Partial<CompetitorProfile> & { domain: string }
+): CompetitorProfile {
+  const domain = normalizeDomain(input.domain);
+  if (!domain) {
+    throw new Error('دامنه خالی است.');
+  }
+  // Prefer existing builtin
+  const builtin = COMPETITOR_CATALOG.find(
+    (c) => c.domain === domain || domain.endsWith(c.domain) || c.domain.endsWith(domain)
+  );
+  if (builtin) return builtin;
+
+  const id = input.id || `custom-${domain.replace(/\W/g, '-')}`;
+  const customs = loadCustomCompetitors().filter((c) => c.id !== id && c.domain !== domain);
+  const profile: CompetitorProfile = {
+    id,
+    domain,
+    name: String(input.name || domain),
+    url: String(input.url || `https://${domain}/`),
+    fitScore: typeof input.fitScore === 'number' ? input.fitScore : 50,
+    tier: (input.tier as CompetitorTier) || 'peer',
+    segments: (input.segments as CompetitorProfile['segments']) || ['weight_loss'],
+    why: String(input.why || 'منبع سفارشی ذخیره‌شده'),
+    priceCaution: String(
+      input.priceCaution || 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.'
+    ),
+    suggested: false,
+  };
+  customs.push(profile);
+  saveCustomCompetitors(customs);
+  return profile;
+}
+
+export function removeCustomCompetitor(id: string) {
+  if (BUILTIN_COMPETITOR_IDS.has(id)) return;
+  const next = loadCustomCompetitors().filter((c) => c.id !== id);
+  saveCustomCompetitors(next);
+}
+
+export function findCompetitorById(id: string): CompetitorProfile | undefined {
+  return getFullCatalog().find((c) => c.id === id);
+}
+
+export function findCompetitorByDomain(domainRaw: string): CompetitorProfile | undefined {
+  const domain = normalizeDomain(domainRaw);
+  if (!domain) return undefined;
+  return getFullCatalog().find(
+    (c) => c.domain === domain || domain.endsWith(c.domain) || c.domain.endsWith(domain)
+  );
+}
+
+export function loadWatchlist(): string[] {
+  if (typeof window === 'undefined') return ['doctorsalamat'];
+  const raw = localStorage.getItem(WATCH_KEY);
+  const parsed = safeParseJson<string[]>(raw, []);
+  if (Array.isArray(parsed) && parsed.length > 0) {
+    return [...new Set(parsed.map(String))];
+  }
+  // default: primary suggested
+  return COMPETITOR_CATALOG.filter((c) => c.id === 'doctorsalamat').map((c) => c.id);
+}
+
 export function saveWatchlist(ids: string[]) {
+  if (typeof window === 'undefined') return;
   localStorage.setItem(WATCH_KEY, JSON.stringify([...new Set(ids)]));
 }
 
 export function getWatchedProfiles(ids: string[] = loadWatchlist()): CompetitorProfile[] {
-  const map = new Map(COMPETITOR_CATALOG.map((c) => [c.id, c]));
+  const map = new Map(getFullCatalog().map((c) => [c.id, c]));
   return ids.map((id) => map.get(id)).filter(Boolean) as CompetitorProfile[];
 }
 
 export function suggestCompetitors(watchIds: string[]): CompetitorProfile[] {
   const watched = new Set(watchIds);
-  return COMPETITOR_CATALOG
+  return getFullCatalog()
     .filter((c) => !watched.has(c.id) && c.tier !== 'avoid')
     .sort((a, b) => b.fitScore - a.fitScore);
 }
@@ -199,9 +322,12 @@ export function scoreUnknownDomain(domainRaw: string): {
   if (!domain) {
     return { domain: '', fitScore: 0, tier: 'avoid', why: 'دامنه خالی است.' };
   }
-  if (COMPETITOR_CATALOG.some((c) => c.domain === domain || domain.endsWith(c.domain))) {
-    const hit = COMPETITOR_CATALOG.find((c) => c.domain === domain || domain.endsWith(c.domain))!;
-    return { domain, fitScore: hit.fitScore, tier: hit.tier, why: hit.why };
+  {
+    const catalog = typeof window !== 'undefined' ? getFullCatalog() : COMPETITOR_CATALOG;
+    const hit = catalog.find((c) => c.domain === domain || domain.endsWith(c.domain) || c.domain.endsWith(domain));
+    if (hit) {
+      return { domain, fitScore: hit.fitScore, tier: hit.tier, why: hit.why };
+    }
   }
 
   let fit = 40;
