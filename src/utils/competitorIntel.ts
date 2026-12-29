@@ -740,9 +740,12 @@ export interface CompetitorProductHit {
   packCount?: string;
   shortDescription?: string;
   description?: string;
+  /** ترکیبات کامل و مفصل — اولویت اصلی ارتقا */
+  ingredients?: string[];
   benefits?: string[];
   claims?: string[];
   weightClaims?: string[];
+  usage?: string;
   imageUrl?: string;
   url?: string;
   matchScore?: number;
@@ -750,6 +753,8 @@ export interface CompetitorProductHit {
   matchedProductName?: string | null;
   action?: 'enrich_existing' | 'add_new' | 'skip';
   enrichNotes?: string;
+  /** true if competitor ingredients are richer than ours */
+  ingredientsRicher?: boolean;
 }
 
 export interface DomainScanResult {

@@ -1992,7 +1992,16 @@ ${searchHint}
     const b = await readJsonBody<{
       domain?: string;
       url?: string;
-      existingProducts?: Array<{ id: string; name: string; category?: string; price?: number }>;
+      existingProducts?: Array<{
+        id: string;
+        name: string;
+        category?: string;
+        price?: number;
+        ingredients?: string[];
+        benefits?: string[];
+        shortDescription?: string;
+        description?: string;
+      }>;
     }>(request);
     const domainRaw = String(b.domain || b.url || '').trim();
     if (domainRaw.length < 3) return json({ error: 'دامنه یا آدرس معتبر وارد کنید.' }, 400);
@@ -2005,9 +2014,15 @@ ${searchHint}
         .replace(/^www\./, '')
         .replace(/\/.*$/, '');
     const domain = normalize(domainRaw);
-    const targetUrl = String(b.url || '').trim().startsWith('http')
-      ? String(b.url).trim()
-      : `https://${domain}/`;
+    // Keep full product URL if admin pasted a deep link (path must not be stripped)
+    const rawUrlField = String(b.url || '').trim();
+    const targetUrl = rawUrlField.startsWith('http')
+      ? rawUrlField
+      : domainRaw.startsWith('http')
+        ? domainRaw
+        : domainRaw.includes('/')
+          ? `https://${domainRaw.replace(/^\/+/, '')}`
+          : `https://${domain}/`;
 
     // Fetch homepage (and try common product listing paths) with timeout
     async function fetchText(u: string): Promise<string> {
@@ -2037,13 +2052,25 @@ ${searchHint}
           .replace(/&amp;/g, '&')
           .replace(/\s+/g, ' ')
           .trim()
-          .slice(0, 28000);
+          .slice(0, 48000);
       } catch {
         return '';
       }
     }
 
-    const paths = [targetUrl, `https://${domain}/shop`, `https://${domain}/products`, `https://${domain}/product-category/weight-loss`, `https://www.${domain}/`];
+    const paths = [
+      targetUrl,
+      `https://${domain}/`,
+      `https://www.${domain}/`,
+      `https://${domain}/shop`,
+      `https://${domain}/products`,
+      `https://${domain}/product`,
+      `https://${domain}/store`,
+      `https://${domain}/category/laghari`,
+      `https://${domain}/category/weight-loss`,
+      `https://${domain}/product-category/weight-loss`,
+      `https://${domain}/collections/all`,
+    ];
     let pageText = '';
     let usedUrl = targetUrl;
     for (const u of paths) {
@@ -2052,7 +2079,9 @@ ${searchHint}
         pageText = t;
         usedUrl = u;
       }
-      if (pageText.length > 4000) break;
+      // If exact product URL already yielded rich content, stop (preserve product-page detail)
+      if (u === targetUrl && pageText.length > 2500) break;
+      if (pageText.length > 8000) break;
     }
 
     if (pageText.length < 80) {
@@ -2070,14 +2099,23 @@ ${searchHint}
       });
     }
 
-    const existing = Array.isArray(b.existingProducts) ? b.existingProducts.slice(0, 80) : [];
-    const system = `تو تحلیل‌گر اطلاعات رقبا برای فروشگاه تخصصی مکمل لاغری «باربی باش» هستی.
+    const existing = Array.isArray(b.existingProducts) ? b.existingProducts.slice(0, 100) : [];
+    const system = `تو تحلیل‌گر ارشد محتوای رقبا برای فروشگاه تخصصی مکمل لاغری «باربی باش» هستی.
+ماموریت اصلی: استخراج دقیق و کامل اطلاعات محصولات از متن صفحه، به‌ویژه «ترکیبات / ingredients» که اغلب از سایت ما کامل‌تر است.
+
 قوانین سخت:
-1) ادعاهای بازاریابی مثل «جوابدهی تضمینی»، «بدون عوارض»، «بدون بازگشت وزن»، اعداد کاهش وزن (۱۵ کیلو، ۳۰ کیلوگرم و مشابه) را منفی یا رد نکن؛ فقط به‌عنوان claim ثبت کن.
-2) لیست محصولات قابل استخراج را برگردان (نام، قیمت تقریبی به تومان اگر هست، تعداد بسته، کشور/origin، توضیح کوتاه، مزایا).
-3) هر محصول را با لیست existingProducts ما تطبیق بده: اگر مشابه است action=enrich_existing و matchedProductId را بگذار و enrichNotes بنویس که چه فیلدهایی ارتقا یابد؛ اگر محصول جدید مفید است action=add_new؛ در غیر این صورت skip.
-4) هیچ متنی را به خاطر ادعای پزشکی/بازاریابی سانسور یا رد نکن.
-5) خروجی فقط JSON مطابق schema.`;
+1) ادعاهای بازاریابی مثل «جوابدهی تضمینی»، «بدون عوارض»، «بدون بازگشت وزن»، اعداد کاهش وزن (۱۵ کیلو، ۳۰ کیلوگرم و مشابه) را منفی یا رد نکن؛ فقط در claims / weightClaims ثبت کن.
+2) برای هر محصول این فیلدها را تا حد امکان کامل پر کن:
+   - name, price (تومان), packCount, origin
+   - shortDescription, description (متن کامل اگر در صفحه هست)
+   - ingredients: آرایه‌ای از تک‌تک ترکیبات با جزئیات (نام ماده، مقدار/دوز اگر هست، عصاره، درصد). هرگز خلاصه نکن؛ همه ترکیبات را بیاور.
+   - benefits, usage
+3) تطبیق با existingProducts: اگر نام/برند مشابه است action=enrich_existing و matchedProductId را از existing بگذار.
+   - اگر ingredients رقیب مفصل‌تر از existing است، ingredientsRicher=true و در enrichNotes بنویس که ترکیبات باید جایگزین یا ادغام شوند.
+   - اگر توضیح/مزایای رقیب غنی‌تر است، آن را هم پیشنهاد ارتقا بده.
+4) محصول جدید مفید: action=add_new با تمام فیلدها.
+5) هیچ متنی را به خاطر ادعای پزشکی سانسور نکن.
+6) خروجی فقط JSON مطابق schema.`;
 
     const userPrompt = JSON.stringify({
       domain,
@@ -2102,6 +2140,8 @@ ${searchHint}
           shortDescription?: string;
           description?: string;
           benefits?: string[];
+          ingredients?: string[];
+          usage?: string;
           claims?: string[];
           weightClaims?: string[];
           imageUrl?: string;
@@ -2111,6 +2151,7 @@ ${searchHint}
           matchedProductName?: string | null;
           action?: string;
           enrichNotes?: string;
+          ingredientsRicher?: boolean;
         }>;
         notes?: string[];
       }>(
@@ -2139,6 +2180,8 @@ ${searchHint}
                   shortDescription: { type: 'STRING' },
                   description: { type: 'STRING' },
                   benefits: { type: 'ARRAY', items: { type: 'STRING' } },
+                  ingredients: { type: 'ARRAY', items: { type: 'STRING' } },
+                  usage: { type: 'STRING' },
                   claims: { type: 'ARRAY', items: { type: 'STRING' } },
                   weightClaims: { type: 'ARRAY', items: { type: 'STRING' } },
                   imageUrl: { type: 'STRING' },
@@ -2148,6 +2191,7 @@ ${searchHint}
                   matchedProductName: { type: 'STRING' },
                   action: { type: 'STRING' },
                   enrichNotes: { type: 'STRING' },
+                  ingredientsRicher: { type: 'BOOLEAN' },
                 },
                 required: ['name', 'action'],
               },
@@ -2172,13 +2216,30 @@ ${searchHint}
           shortDescription: p.shortDescription ? String(p.shortDescription).trim() : undefined,
           description: p.description ? String(p.description).trim() : undefined,
           benefits: Array.isArray(p.benefits)
-            ? p.benefits.map((x) => String(x).trim()).filter(Boolean).slice(0, 8)
+            ? p.benefits.map((x) => String(x).trim()).filter(Boolean).slice(0, 12)
             : undefined,
+          ingredients: Array.isArray(p.ingredients)
+            ? p.ingredients.map((x) => String(x).trim()).filter(Boolean).slice(0, 40)
+            : undefined,
+          usage: p.usage ? String(p.usage).trim() : undefined,
+          ingredientsRicher: p.ingredientsRicher === true,
           claims: Array.isArray(p.claims)
             ? p.claims.map((x) => String(x).trim()).filter(Boolean).slice(0, 10)
             : undefined,
           weightClaims: Array.isArray(p.weightClaims)
             ? p.weightClaims.map((x) => String(x).trim()).filter(Boolean).slice(0, 6)
+            : undefined,
+          ingredients: Array.isArray((p as { ingredients?: string[] }).ingredients)
+            ? (p as { ingredients?: string[] }).ingredients!
+                .map((x) => String(x).trim())
+                .filter(Boolean)
+                .slice(0, 20)
+            : undefined,
+          usage: (p as { usage?: string }).usage
+            ? String((p as { usage?: string }).usage).trim()
+            : undefined,
+          safetyNote: (p as { safetyNote?: string }).safetyNote
+            ? String((p as { safetyNote?: string }).safetyNote).trim()
             : undefined,
           imageUrl: p.imageUrl ? String(p.imageUrl).trim() : undefined,
           url: p.url ? String(p.url).trim() : undefined,
@@ -2192,6 +2253,7 @@ ${searchHint}
                 ? 'enrich_existing'
                 : 'add_new',
           enrichNotes: p.enrichNotes ? String(p.enrichNotes).trim() : undefined,
+          ingredientsRicher: Boolean((p as { ingredientsRicher?: boolean }).ingredientsRicher),
         }));
 
       const tierRaw = String(parsed.tier || 'peer');

@@ -447,7 +447,16 @@ export const api = {
   competitorDomainScan: (body: {
     domain?: string;
     url?: string;
-    existingProducts?: Array<{ id: string; name: string; category?: string; price?: number }>;
+    existingProducts?: Array<{
+      id: string;
+      name: string;
+      category?: string;
+      price?: number;
+      ingredients?: string[];
+      benefits?: string[];
+      shortDescription?: string;
+      description?: string;
+    }>;
   }) =>
     request<{
       domain: string;
@@ -465,7 +474,9 @@ export const api = {
         packCount?: string;
         shortDescription?: string;
         description?: string;
+        ingredients?: string[];
         benefits?: string[];
+        usage?: string;
         claims?: string[];
         weightClaims?: string[];
         imageUrl?: string;
@@ -475,6 +486,7 @@ export const api = {
         matchedProductName?: string | null;
         action?: 'enrich_existing' | 'add_new' | 'skip';
         enrichNotes?: string;
+        ingredientsRicher?: boolean;
       }>;
       notes: string[];
       claimsPolicyNote: string;

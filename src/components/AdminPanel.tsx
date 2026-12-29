@@ -2242,11 +2242,15 @@ export function AdminPanel({
                             const res = await api.competitorDomainScan({
                               domain: c.domain,
                               url: c.url,
-                              existingProducts: products.slice(0, 80).map((pr) => ({
+                              existingProducts: products.slice(0, 100).map((pr) => ({
                                 id: pr.id,
                                 name: pr.name,
                                 category: pr.category,
                                 price: pr.price,
+                                ingredients: pr.ingredients || [],
+                                benefits: pr.benefits || [],
+                                shortDescription: pr.shortDescription,
+                                description: (pr.description || '').slice(0, 1200),
                               })),
                             });
                             if ((res as { error?: string }).error) throw new Error((res as { error?: string }).error);
@@ -2475,13 +2479,23 @@ export function AdminPanel({
                       ? `پیش‌ارزیابی: ${toPersianDigits(scored.fitScore)} · ${tierLabel(scored.tier)}`
                       : null
                   );
+                  const draft = competitorDomainDraft.trim();
                   const res = await api.competitorDomainScan({
-                    domain: competitorDomainDraft.trim(),
-                    existingProducts: products.slice(0, 80).map((pr) => ({
+                    domain: draft,
+                    url: draft.startsWith('http')
+                      ? draft
+                      : draft.includes('/')
+                        ? `https://${draft.replace(/^\/+/, '')}`
+                        : undefined,
+                    existingProducts: products.slice(0, 100).map((pr) => ({
                       id: pr.id,
                       name: pr.name,
                       category: pr.category,
                       price: pr.price,
+                      ingredients: pr.ingredients || [],
+                      benefits: pr.benefits || [],
+                      shortDescription: pr.shortDescription,
+                      description: (pr.description || '').slice(0, 1200),
                     })),
                   });
                   if ((res as { error?: string }).error) throw new Error((res as { error?: string }).error);
@@ -2664,6 +2678,15 @@ export function AdminPanel({
                       {hit.shortDescription && (
                         <p className="text-[11px] leading-relaxed">{hit.shortDescription}</p>
                       )}
+                      {hit.ingredients && hit.ingredients.length > 0 && (
+                        <div className="text-[10px] text-[#473B41] dark:text-[#E0D5DA] bg-[#F8F4F6] dark:bg-[#1a1218] rounded-lg px-2 py-1.5">
+                          <span className="font-semibold text-[#C62872]">
+                            ترکیبات رقیب ({toPersianDigits(hit.ingredients.length)})
+                            {hit.ingredientsRicher ? ' · کامل‌تر از شما' : ''}:
+                          </span>{' '}
+                          <span className="leading-relaxed">{hit.ingredients.join('، ')}</span>
+                        </div>
+                      )}
                       {hit.enrichNotes && (
                         <p className="text-[10px] text-sky-800">ارتقای پیشنهادی: {hit.enrichNotes}</p>
                       )}
@@ -2725,33 +2748,73 @@ export function AdminPanel({
                       const target = products.find((pr) => pr.id === hit.matchedProductId);
                       if (!target) continue;
                       const payload: Record<string, unknown> = {};
-                      if (
-                        hit.shortDescription &&
-                        (!target.shortDescription || target.shortDescription.length < hit.shortDescription.length)
-                      ) {
-                        payload.shortDescription = hit.shortDescription;
+
+                      // توضیحات: همیشه نسخهٔ غنی‌تر (طولانی‌تر و با جزئیات بیشتر)
+                      if (hit.shortDescription) {
+                        const cur = target.shortDescription || '';
+                        if (hit.shortDescription.length >= cur.length * 0.9 || hit.shortDescription.length > cur.length) {
+                          if (hit.shortDescription.length > cur.length || /mg|mg\b|عصاره|استاندارد/.test(hit.shortDescription)) {
+                            payload.shortDescription = hit.shortDescription;
+                          }
+                        }
                       }
-                      if (
-                        hit.description &&
-                        (!target.description || target.description.length < (hit.description?.length || 0))
-                      ) {
-                        payload.description = hit.description;
+                      if (hit.description) {
+                        const cur = target.description || '';
+                        if (hit.description.length > cur.length || hit.description.split(/\n/).length > cur.split(/\n/).length) {
+                          payload.description = hit.description;
+                        } else if (hit.ingredients?.length && hit.ingredients.length > (target.ingredients || []).length) {
+                          // حتی اگر توضیح کوتاه‌تر بود، بلوک ترکیبات را به توضیح اضافه کن
+                          const ingBlock = '\n\nترکیبات:\n' + hit.ingredients.map((x) => `• ${x}`).join('\n');
+                          if (!cur.includes(hit.ingredients[0].slice(0, 12))) {
+                            payload.description = (cur + ingBlock).trim();
+                          }
+                        }
                       }
+
+                      // ترکیبات: اگر رقیب مفصل‌تر است، جایگزین کامل (نه ادغام مبهم)
+                      if (hit.ingredients && hit.ingredients.length > 0) {
+                        const ours = target.ingredients || [];
+                        const richer =
+                          hit.ingredientsRicher ||
+                          hit.ingredients.length > ours.length ||
+                          hit.ingredients.some((x) => /\d+\s*mg|\d+\s*mcg|٪|%|استاندارد/i.test(x)) ||
+                          hit.ingredients.join('').length > ours.join('').length * 1.2;
+                        if (richer) {
+                          payload.ingredients = hit.ingredients.slice(0, 40);
+                        } else {
+                          const merged = Array.from(new Set([...ours, ...hit.ingredients]));
+                          if (merged.length > ours.length) payload.ingredients = merged.slice(0, 40);
+                        }
+                      }
+
                       if (hit.benefits?.length) {
-                        payload.benefits = Array.from(
-                          new Set([...(target.benefits || []), ...hit.benefits])
-                        ).slice(0, 12);
+                        const merged = Array.from(new Set([...(target.benefits || []), ...hit.benefits]));
+                        if (merged.length > (target.benefits || []).length || hit.benefits.join('').length > (target.benefits || []).join('').length) {
+                          payload.benefits = merged.slice(0, 16);
+                        }
                       }
-                      if (hit.origin && !target.origin) payload.origin = hit.origin;
+
+                      if (hit.usage && (!target.usage || hit.usage.length > target.usage.length)) {
+                        payload.usage = hit.usage;
+                      }
+                      if (hit.safetyNote && (!target.safetyNote || hit.safetyNote.length > (target.safetyNote || '').length)) {
+                        payload.safetyNote = hit.safetyNote;
+                      }
+                      if (hit.origin && (!target.origin || target.origin.length < hit.origin.length)) {
+                        payload.origin = hit.origin;
+                      }
                       if (hit.packCount && !target.packCount) payload.packCount = hit.packCount;
                       if (hit.imageUrl && !target.imageUrl) payload.imageUrl = hit.imageUrl;
+
+                      // ادعاها اطلاعاتی‌اند؛ به انتهای توضیح اضافه می‌شوند بدون حذف
                       if (hit.claims?.length || hit.weightClaims?.length) {
                         const claimLine = [...(hit.claims || []), ...(hit.weightClaims || [])].join(' · ');
                         const base = String(payload.description || target.description || '');
-                        if (claimLine && !base.includes(claimLine.slice(0, 12))) {
+                        if (claimLine && !base.includes(claimLine.slice(0, Math.min(12, claimLine.length)))) {
                           payload.description = `${base}\n\nادعاهای رقیب (اطلاعاتی): ${claimLine}`.trim();
                         }
                       }
+
                       if (Object.keys(payload).length === 0) continue;
                       try {
                         await api.updateProduct(hit.matchedProductId, payload as never);
@@ -2807,7 +2870,8 @@ export function AdminPanel({
                           packCount: hit.packCount,
                           imageUrl: hit.imageUrl,
                           benefits: hit.benefits || [],
-                          ingredients: [],
+                          ingredients: hit.ingredients || [],
+                          usage: hit.usage || 'طبق دستور روی بسته‌بندی یا پس از مشاوره مصرف شود.',
                           usage: 'طبق دستور روی بسته‌بندی یا پس از مشاوره مصرف شود.',
                           safetyNote: 'قبل از مصرف با پزشک یا مشاور مشورت کنید.',
                           vesselTheme: 'emerald-bottle',
