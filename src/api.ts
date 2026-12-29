@@ -493,6 +493,30 @@ export const api = {
       error?: string;
     }>('/api/ai/competitor-domain-scan', { method: 'POST', body: JSON.stringify(body) }, true),
 
+  autoFillMissingImages: (body: {
+    domains: string[];
+    productIds?: string[];
+    maxDomains?: number;
+    maxProductsPerDomain?: number;
+  }) =>
+    request<{
+      ok: boolean;
+      missingCount: number;
+      candidateCount?: number;
+      domainsScanned?: number;
+      updated: Array<{
+        id: string;
+        name: string;
+        imageUrl: string;
+        sourceDomain: string;
+        matchedName: string;
+        score: number;
+      }>;
+      skipped: Array<{ id: string; name: string; reason: string }>;
+      message?: string;
+      error?: string;
+    }>('/api/admin/auto-fill-missing-images', { method: 'POST', body: JSON.stringify(body) }, true),
+
   importRemoteImage: (url: string) =>
     request<{ url: string; source?: string; error?: string }>(
       '/api/admin/import-remote-image',

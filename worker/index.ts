@@ -2485,6 +2485,322 @@ const tierRaw = String(parsed.tier || 'peer');
 
 
 
+
+  // Auto-fill missing product images from approved competitor domains
+  if (pathname === '/api/admin/auto-fill-missing-images' && method === 'POST') {
+    const b = await readJsonBody<{
+      domains?: string[];
+      productIds?: string[];
+      maxDomains?: number;
+      maxProductsPerDomain?: number;
+    }>(request);
+    const domainsIn = Array.isArray(b.domains)
+      ? b.domains.map((d) => String(d || '').trim()).filter(Boolean)
+      : [];
+    if (domainsIn.length === 0) {
+      return json({ error: 'حداقل یک دامنهٔ تأییدشده لازم است.' }, 400);
+    }
+
+    const store = await readStore(env);
+    const missing = store.products.filter((p) => {
+      if (Array.isArray(b.productIds) && b.productIds.length > 0 && !b.productIds.includes(p.id)) {
+        return false;
+      }
+      const hasImg = Boolean(p.imageUrl && String(p.imageUrl).trim());
+      const hasGal = Array.isArray(p.gallery) && p.gallery.some((g) => String(g || '').trim());
+      return !hasImg && !hasGal;
+    });
+
+    if (missing.length === 0) {
+      return json({
+        ok: true,
+        missingCount: 0,
+        updated: [],
+        skipped: [],
+        message: 'همه محصولات تصویر دارند.',
+      });
+    }
+
+    function normName(s: string): string {
+      return String(s || '')
+        .toLowerCase()
+        .replace(/[ي]/g, 'ی')
+        .replace(/[ك]/g, 'ک')
+        .replace(/[\u200c\s_\-–—]+/g, ' ')
+        .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+        .replace(/[0-9]+/g, ' ')
+        .replace(/(عدد|عددی|عده|قرص|کپسول|ساشه|بسته|پک|pack|caps|tab)/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function nameScore(a: string, b: string): number {
+      const na = normName(a);
+      const nb = normName(b);
+      if (!na || !nb) return 0;
+      if (na === nb) return 100;
+      if (na.includes(nb) || nb.includes(na)) return 88;
+      const ta = new Set(na.split(' ').filter((t) => t.length > 1));
+      const tb = new Set(nb.split(' ').filter((t) => t.length > 1));
+      if (ta.size === 0 || tb.size === 0) return 0;
+      let inter = 0;
+      for (const t of ta) if (tb.has(t)) inter++;
+      const union = ta.size + tb.size - inter;
+      return Math.round((inter / union) * 100);
+    }
+
+    async function fetchHtml(u: string): Promise<string> {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 12000);
+        const res = await fetch(u, {
+          signal: ctrl.signal,
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml',
+            'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+          },
+          redirect: 'follow',
+        });
+        clearTimeout(t);
+        if (!res.ok) return '';
+        return await res.text();
+      } catch {
+        return '';
+      }
+    }
+
+    function absolutize(href: string, baseDomain: string): string | null {
+      const h = href.trim();
+      if (!h || h.startsWith('#') || h.startsWith('mailto:') || h.startsWith('javascript:')) return null;
+      try {
+        if (/^https?:\/\//i.test(h)) {
+          const u = new URL(h);
+          if (!u.hostname.replace(/^www\./, '').endsWith(baseDomain.replace(/^www\./, ''))) return null;
+          return u.toString();
+        }
+        if (h.startsWith('//')) return `https:${h}`;
+        if (h.startsWith('/')) return `https://${baseDomain}${h}`;
+        return `https://${baseDomain}/${h}`;
+      } catch {
+        return null;
+      }
+    }
+
+    function extractProductLinks(html: string, baseDomain: string): string[] {
+      const hrefs = Array.from(html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)).map((m) => m[1]);
+      const out: string[] = [];
+      const seen = new Set<string>();
+      for (const raw of hrefs) {
+        const abs = absolutize(raw, baseDomain);
+        if (!abs) continue;
+        let path = '';
+        try {
+          path = new URL(abs).pathname.toLowerCase();
+        } catch {
+          continue;
+        }
+        if (!/\/product[s]?\//i.test(path) || /product-category/i.test(path)) continue;
+        if (/\.(jpg|png|css|js)(\?|$)/i.test(path)) continue;
+        const key = abs.split('#')[0].replace(/\/$/, '');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(key);
+      }
+      return out;
+    }
+
+    function extractPrimaryImages(html: string, baseDomain: string, pageUrl: string): string[] {
+      const out: string[] = [];
+      const push = (raw?: string) => {
+        if (!raw) return;
+        let u = raw.trim().replace(/&amp;/g, '&');
+        if (u.startsWith('//')) u = 'https:' + u;
+        else if (u.startsWith('/')) u = `https://${baseDomain}${u}`;
+        else if (!/^https?:\/\//i.test(u)) {
+          try {
+            u = new URL(u, pageUrl).toString();
+          } catch {
+            return;
+          }
+        }
+        if (!/^https?:\/\//i.test(u)) return;
+        if (/\.svg(\?|$)/i.test(u)) return;
+        if (/logo|icon|sprite|placeholder|avatar|favicon|badge/i.test(u)) return;
+        if (!out.includes(u)) out.push(u);
+      };
+      const og =
+        html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+      if (og) push(og[1]);
+      for (const m of html.matchAll(/data-large_image=["']([^"']+)["']/gi)) push(m[1]);
+      for (const m of html.matchAll(/"image"\s*:\s*\[?\s*"([^"]+)"/gi)) push(m[1]);
+      for (const m of html.matchAll(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) {
+        const cls = (m[0].match(/class=["']([^"']+)["']/i) || [])[1] || '';
+        if (/product|wp-post|woocommerce|attachment|gallery|main/i.test(cls + ' ' + m[1])) push(m[1]);
+      }
+      return out.slice(0, 5);
+    }
+
+    function extractProductName(html: string): string {
+      const og =
+        html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
+        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+      if (og?.[1]) return og[1].trim();
+      const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+      if (h1) return h1[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      if (title) return title[1].replace(/\s*[|\-–].*$/, '').replace(/\s+/g, ' ').trim();
+      return '';
+    }
+
+    async function importImageToKv(remote: string): Promise<string | undefined> {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        const res = await fetch(remote, {
+          signal: ctrl.signal,
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          },
+          redirect: 'follow',
+        });
+        clearTimeout(timer);
+        if (!res.ok) return undefined;
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength < 400 || buf.byteLength > 4_500_000) return undefined;
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        const base64 = btoa(binary);
+        let mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (mime === 'image/jpg') mime = 'image/jpeg';
+        if (!/^image\/(png|jpeg|webp|gif)$/i.test(mime)) {
+          if (bytes[0] === 0xff && bytes[1] === 0xd8) mime = 'image/jpeg';
+          else if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = 'image/png';
+          else mime = 'image/jpeg';
+        }
+        const ext = mime === 'image/jpeg' ? 'jpg' : mime.split('/')[1];
+        const hash = randomHex(8);
+        const filename = `auto-${hash}-${Date.now().toString(36)}.${ext}`;
+        if (env.BARBIBASH_KV) {
+          await env.BARBIBASH_KV.put(`upload:${filename}`, JSON.stringify({ mime, base64 }));
+          return `/uploads/${filename}?v=${hash}`;
+        }
+        return `data:${mime};base64,${base64}`;
+      } catch {
+        return undefined;
+      }
+    }
+
+    const maxDomains = Math.min(8, Math.max(1, Number(b.maxDomains) || 5));
+    const maxPerDomain = Math.min(20, Math.max(3, Number(b.maxProductsPerDomain) || 12));
+    const domains = domainsIn.slice(0, maxDomains);
+
+    type Cand = { name: string; imageUrl: string; sourceDomain: string; pageUrl: string };
+    const candidates: Cand[] = [];
+
+    for (const domainRaw of domains) {
+      const domain = domainRaw
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/\/.*$/, '');
+      const hosts = [domain, `www.${domain}`];
+      const seeds: string[] = [];
+      for (const host of hosts) {
+        seeds.push(
+          `https://${host}/`,
+          `https://${host}/shop/`,
+          `https://${host}/product-category/weight-loss/`,
+          `https://${host}/product-category/کاهش-وزن/`,
+          `https://${host}/category/لاغری/`,
+          `https://${host}/?s=لاغری&post_type=product`
+        );
+      }
+      const productLinks: string[] = [];
+      for (const seed of seeds) {
+        const html = await fetchHtml(seed);
+        if (!html) continue;
+        for (const link of extractProductLinks(html, domain)) {
+          if (!productLinks.includes(link)) productLinks.push(link);
+        }
+        if (productLinks.length >= maxPerDomain) break;
+      }
+      for (const pageUrl of productLinks.slice(0, maxPerDomain)) {
+        const html = await fetchHtml(pageUrl);
+        if (!html) continue;
+        const name = extractProductName(html);
+        const imgs = extractPrimaryImages(html, domain, pageUrl);
+        if (!name || imgs.length === 0) continue;
+        candidates.push({ name, imageUrl: imgs[0], sourceDomain: domain, pageUrl });
+      }
+    }
+
+    const updated: Array<{
+      id: string;
+      name: string;
+      imageUrl: string;
+      sourceDomain: string;
+      matchedName: string;
+      score: number;
+    }> = [];
+    const skipped: Array<{ id: string; name: string; reason: string }> = [];
+    const stillMissing = [...missing];
+
+    for (const product of stillMissing) {
+      let best: { cand: Cand; score: number } | null = null;
+      for (const cand of candidates) {
+        const score = nameScore(product.name, cand.name);
+        if (score < 72) continue;
+        if (!best || score > best.score) best = { cand, score };
+      }
+      if (!best) {
+        skipped.push({ id: product.id, name: product.name, reason: 'مشابه با تصویر در منابع یافت نشد' });
+        continue;
+      }
+      const localUrl = (await importImageToKv(best.cand.imageUrl)) || best.cand.imageUrl;
+      const idx = store.products.findIndex((p) => p.id === product.id);
+      if (idx < 0) continue;
+      store.products[idx].imageUrl = localUrl;
+      if (!store.products[idx].gallery || store.products[idx].gallery!.length === 0) {
+        store.products[idx].gallery = [localUrl];
+      }
+      updated.push({
+        id: product.id,
+        name: product.name,
+        imageUrl: localUrl,
+        sourceDomain: best.cand.sourceDomain,
+        matchedName: best.cand.name,
+        score: best.score,
+      });
+    }
+
+    if (updated.length > 0) {
+      await writeStore(env, store);
+    }
+
+    return json({
+      ok: true,
+      missingCount: missing.length,
+      candidateCount: candidates.length,
+      domainsScanned: domains.length,
+      updated,
+      skipped,
+      message:
+        updated.length > 0
+          ? `${updated.length} محصول بدون تصویر از منابع تأییدشده به‌روزرسانی شد.`
+          : 'تصویر قابل‌انطباق در منابع تأییدشده پیدا نشد.',
+    });
+  }
+
   if (pathname === '/api/admin/import-remote-image' && method === 'POST') {
     const b = await readJsonBody<{ url?: string }>(request);
     const remote = String(b.url || '').trim();

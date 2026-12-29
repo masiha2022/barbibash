@@ -17,6 +17,7 @@ import {
   Trash2,
   Upload,
   X,
+  ImagePlus,
 } from 'lucide-react';
 import {
   ADMIN_UNAUTHORIZED_EVENT,
@@ -246,6 +247,13 @@ export function AdminPanel({
   const [competitorDomainDraft, setCompetitorDomainDraft] = useState('');
   const [competitorDomainHint, setCompetitorDomainHint] = useState<string | null>(null);
   const [domainScanLoading, setDomainScanLoading] = useState(false);
+  const [autoFillImagesLoading, setAutoFillImagesLoading] = useState(false);
+  const [autoFillImagesReport, setAutoFillImagesReport] = useState<{
+    message: string;
+    updated: number;
+    skipped: number;
+    missing: number;
+  } | null>(null);
   const [domainScanResult, setDomainScanResult] = useState<DomainScanResult | null>(null);
   const [domainScanError, setDomainScanError] = useState<string | null>(null);
   const [selectedScanAdds, setSelectedScanAdds] = useState<Record<number, boolean>>({});
@@ -2395,7 +2403,83 @@ export function AdminPanel({
           <div className="space-y-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
             <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
               منابع تأییدشده (استخراج قیمت و محصول) · {toPersianDigits(approvedSources.length)}
-            </p>
+       
+            {(() => {
+              const missingImgCount = products.filter(
+                (pr) => !pr.imageUrl?.trim() && !(pr.gallery && pr.gallery.some((g) => String(g || '').trim()))
+              ).length;
+              return (
+                <div className="mt-2 mb-2 p-3 rounded-xl border border-sky-200 bg-sky-50/60 dark:bg-[#0c1c28] dark:border-sky-900/40 space-y-2">
+                  <p className="text-[11px] text-[#2A1320] dark:text-[#FDF2F6] leading-relaxed">
+                    <span className="font-bold text-sky-800 dark:text-sky-200">تکمیل خودکار تصویر: </span>
+                    {missingImgCount > 0
+                      ? `${toPersianDigits(missingImgCount)} محصول بدون تصویر شناسایی شد. با یک کلیک از منابع تأییدشده تصویر مشابه ایمپورت می‌شود.`
+                      : 'همه محصولات تصویر دارند.'}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={
+                      autoFillImagesLoading ||
+                      approvedSources.length === 0 ||
+                      missingImgCount === 0
+                    }
+                    onClick={async () => {
+                      setAutoFillImagesLoading(true);
+                      setAutoFillImagesReport(null);
+                      try {
+                        const domains = approvedSources.map((c) => c.domain).filter(Boolean);
+                        const res = await api.autoFillMissingImages({
+                          domains,
+                          maxDomains: 6,
+                          maxProductsPerDomain: 14,
+                        });
+                        await onDataChange();
+                        setAutoFillImagesReport({
+                          message: res.message || 'انجام شد.',
+                          updated: res.updated?.length || 0,
+                          skipped: res.skipped?.length || 0,
+                          missing: res.missingCount || 0,
+                        });
+                        onNotify(
+                          res.updated?.length
+                            ? `${toPersianDigits(res.updated.length)} تصویر از منابع تأییدشده اضافه شد.`
+                            : res.message || 'تصویر جدیدی اعمال نشد.'
+                        );
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'خطا در تکمیل خودکار تصاویر.');
+                      } finally {
+                        setAutoFillImagesLoading(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    {autoFillImagesLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {autoFillImagesLoading
+                        ? 'در حال جست‌وجو و ایمپورت...'
+                        : 'پر کردن خودکار تصاویر از منابع تأییدشده'}
+                    </span>
+                  </button>
+                  {autoFillImagesReport && (
+                    <p className="text-[10px] text-[#6C4F5E] dark:text-[#D7BCCB]">
+                      {autoFillImagesReport.message}
+                      {autoFillImagesReport.updated > 0
+                        ? ` · به‌روز: ${toPersianDigits(autoFillImagesReport.updated)}`
+                        : ''}
+                      {autoFillImagesReport.skipped > 0
+                        ? ` · بدون تطبیق: ${toPersianDigits(autoFillImagesReport.skipped)}`
+                        : ''}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+                 </p>
             {approvedSources.length === 0 ? (
               <p className="text-[11px] text-[#8E6E7F]">هنوز منبعی تأیید نشده است.</p>
             ) : (
