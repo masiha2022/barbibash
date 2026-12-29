@@ -519,6 +519,13 @@ export const api = {
       error?: string;
     }>('/api/admin/auto-fill-missing-images', { method: 'POST', body: JSON.stringify(body) }, true),
 
+  extractProductImage: (url: string) =>
+    request<{ imageUrl?: string | null; candidates?: string[]; error?: string }>(
+      '/api/admin/extract-product-image',
+      { method: 'POST', body: JSON.stringify({ url }) },
+      true
+    ),
+
   importRemoteImage: (url: string) =>
     request<{ url: string; source?: string; error?: string }>(
       '/api/admin/import-remote-image',

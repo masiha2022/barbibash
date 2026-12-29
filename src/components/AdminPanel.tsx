@@ -254,6 +254,31 @@ export function AdminPanel({
     skipped: number;
     missing: number;
   } | null>(null);
+
+  /** Resolve competitor image: prefer hit.imageUrl, else extract from product page URL, then import to KV */
+  const resolveCompetitorImage = useCallback(async (hit: {
+    imageUrl?: string;
+    url?: string;
+  }): Promise<string | undefined> => {
+    let remote = (hit.imageUrl || '').trim();
+    if (!remote && hit.url && /^https?:\/\//i.test(hit.url)) {
+      try {
+        const extracted = await api.extractProductImage(hit.url);
+        if (extracted?.imageUrl) remote = extracted.imageUrl;
+      } catch {
+        /* ignore */
+      }
+    }
+    if (!remote) return undefined;
+    try {
+      const imported = await api.importRemoteImage(remote);
+      if (imported?.url) return imported.url;
+    } catch {
+      /* keep remote */
+    }
+    return remote;
+  }, []);
+
   const [domainScanResult, setDomainScanResult] = useState<DomainScanResult | null>(null);
   const [domainScanError, setDomainScanError] = useState<string | null>(null);
   const [selectedScanAdds, setSelectedScanAdds] = useState<Record<number, boolean>>({});
@@ -3095,22 +3120,16 @@ export function AdminPanel({
                         payload.origin = hit.origin;
                       }
                       if (hit.packCount && !target.packCount) payload.packCount = hit.packCount;
-                      // تصویر: برای محصول بدون تصویر (یا بدون gallery) از منبع رقیب ایمپورت شود
+                      // تصویر: اگر محصول تصویر ندارد، از رقیب استخراج و اضافه شود
                       const needsImage =
                         !target.imageUrl ||
                         !String(target.imageUrl).trim() ||
-                        (!(target.gallery && target.gallery.length));
-                      if (hit.imageUrl && needsImage) {
-                        try {
-                          const imported = await api.importRemoteImage(hit.imageUrl);
-                          if (imported?.url) {
-                            payload.imageUrl = imported.url;
-                            if (!target.gallery?.length) payload.gallery = [imported.url];
-                          } else {
-                            payload.imageUrl = hit.imageUrl;
-                          }
-                        } catch {
-                          payload.imageUrl = hit.imageUrl;
+                        !(target.gallery && target.gallery.length > 0);
+                      if (needsImage) {
+                        const img = await resolveCompetitorImage(hit);
+                        if (img) {
+                          payload.imageUrl = img;
+                          if (!target.gallery?.length) payload.gallery = [img];
                         }
                       }
 
@@ -3154,15 +3173,8 @@ export function AdminPanel({
                       if (!name) continue;
                       if (products.some((pr) => pr.name.trim() === name)) continue;
                       try {
-                        let importedImage = hit.imageUrl;
-                        if (hit.imageUrl) {
-                          try {
-                            const imported = await api.importRemoteImage(hit.imageUrl);
-                            if (imported?.url) importedImage = imported.url;
-                          } catch {
-                            /* keep remote url */
-                          }
-                        }
+                        // همیشه سعی کن تصویر محصول جدید را از اسکن یا URL صفحه بگیری
+                        const importedImage = await resolveCompetitorImage(hit);
                         await api.createProduct({
                           name,
                           category: 'slim',

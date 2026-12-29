@@ -2572,16 +2572,33 @@ function absolutize(href: string, baseDomain: string): string | null {
         }));
 
       
+      // Ensure every product has imageUrl when possible (from crawl map or live product page)
       for (const prod of products) {
         if (prod.imageUrl && /^https?:\/\//i.test(String(prod.imageUrl))) continue;
         let found: string | undefined;
-        const purl = prod.url ? String(prod.url) : '';
+        const purl = prod.url ? String(prod.url).trim() : '';
         if (purl && pageImages[purl]?.length) found = pageImages[purl][0];
         if (!found && purl) {
-          const key = Object.keys(pageImages).find((k) => k.includes(purl) || purl.includes(k));
+          const key = Object.keys(pageImages).find(
+            (k) => k === purl || k.includes(purl) || purl.includes(k)
+          );
           if (key) found = pageImages[key][0];
         }
-        if (!found && allImages.length) found = allImages[0];
+        // Live fetch product page for og:image (max effort for new products)
+        if (!found && purl && /^https?:\/\//i.test(purl)) {
+          try {
+            const html = await fetchHtml(purl);
+            if (html) {
+              const imgs = extractPrimaryImages(html, baseHost, purl);
+              if (imgs.length) {
+                found = imgs[0];
+                pageImages[purl] = imgs;
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+        }
         if (found) prod.imageUrl = found;
       }
 
@@ -2873,6 +2890,72 @@ const tierRaw = String(parsed.tier || 'peer');
             ? 'ایندکس خالی است: روی هر منبع تأییدشده یک‌بار «استخراج محصولات» بزنید، بعد دوباره تکمیل تصویر را اجرا کنید.'
             : 'در ایندکس تصویر قابل‌انطباق یافت نشد.',
     });
+  }
+
+
+  // Extract main product image from a competitor product page URL
+  if (pathname === '/api/admin/extract-product-image' && method === 'POST') {
+    const b = await readJsonBody<{ url?: string }>(request);
+    const pageUrl = String(b.url || '').trim();
+    if (!/^https?:\/\//i.test(pageUrl)) return json({ error: 'آدرس صفحه محصول معتبر نیست.' }, 400);
+    try {
+      let host = '';
+      try {
+        host = new URL(pageUrl).hostname.replace(/^www\./, '');
+      } catch {
+        return json({ error: 'URL نامعتبر است.' }, 400);
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 14000);
+      const res = await fetch(pageUrl, {
+        signal: ctrl.signal,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+        },
+        redirect: 'follow',
+      });
+      clearTimeout(timer);
+      if (!res.ok) return json({ error: `دریافت صفحه ناموفق (${res.status})` }, 502);
+      const html = await res.text();
+      const out: string[] = [];
+      const push = (raw?: string) => {
+        if (!raw) return;
+        let u = raw.trim().replace(/&amp;/g, '&');
+        if (u.startsWith('//')) u = 'https:' + u;
+        else if (u.startsWith('/')) u = `https://${host}${u}`;
+        else if (!/^https?:\/\//i.test(u)) {
+          try {
+            u = new URL(u, pageUrl).toString();
+          } catch {
+            return;
+          }
+        }
+        if (!/^https?:\/\//i.test(u)) return;
+        if (/\.svg(\?|$)/i.test(u)) return;
+        if (/logo|icon|sprite|placeholder|avatar|favicon|badge/i.test(u)) return;
+        if (!out.includes(u)) out.push(u);
+      };
+      const og =
+        html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+      if (og) push(og[1]);
+      for (const m of html.matchAll(/data-large_image=["']([^"']+)["']/gi)) push(m[1]);
+      for (const m of html.matchAll(/"image"\s*:\s*\[?\s*"([^"]+)"/gi)) push(m[1]);
+      for (const m of html.matchAll(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) {
+        const cls = (m[0].match(/class=["']([^"']+)["']/i) || [])[1] || '';
+        if (/product|wp-post|woocommerce|attachment|gallery|main/i.test(cls + ' ' + m[1])) push(m[1]);
+      }
+      if (!out.length) return json({ error: 'تصویری در صفحه پیدا نشد.', imageUrl: null }, 404);
+      return json({ imageUrl: out[0], candidates: out.slice(0, 5), pageUrl });
+    } catch (err) {
+      return json(
+        { error: `خطا در استخراج تصویر: ${err instanceof Error ? err.message : 'خطا'}` },
+        502
+      );
+    }
   }
 
   if (pathname === '/api/admin/import-remote-image' && method === 'POST') {
