@@ -1322,6 +1322,8 @@ export function AdminPanel({
             </div>
           </div>
 
+          </div>{/* end advanced tools */}
+
           {/* Admin Products Filter & Search Bar */}
           <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
@@ -1431,9 +1433,7 @@ export function AdminPanel({
           {/* Inline Manual Merge Action Bar (shown when 1+ rows checked) */}
           {selectedMergeIds.length > 0 && (
             <div className="p-3.5 rounded-xl bg-[#FCEEF4] dark:bg-[#2E1626] border border-[#E6A8BD] dark:border-[#6F2F56] flex flex-wrap items-center justify-between gap-3 text-xs animate-fade-in">
-              
-          </div>{/* end tools */}
-<div className="flex flex-wrap items-center gap-2 text-[#2A1320] dark:text-[#FDF2F6]">
+              <div className="flex flex-wrap items-center gap-2 text-[#2A1320] dark:text-[#FDF2F6]">
                 <GitMerge className="w-4 h-4 text-[#C62872]" />
                 <span className="font-bold tabular-nums">
                   {toPersianDigits(selectedMergeIds.length)} محصول انتخاب شده
@@ -3054,7 +3054,6 @@ export function AdminPanel({
                           benefits: hit.benefits || [],
                           ingredients: hit.ingredients || [],
                           usage: hit.usage || 'طبق دستور روی بسته‌بندی یا پس از مشاوره مصرف شود.',
-                          usage: 'طبق دستور روی بسته‌بندی یا پس از مشاوره مصرف شود.',
                           safetyNote: 'قبل از مصرف با پزشک یا مشاور مشورت کنید.',
                           vesselTheme: 'emerald-bottle',
                           sku: `CMP-${Date.now().toString(36)}-${i}`,
