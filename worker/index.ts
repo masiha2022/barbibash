@@ -2061,7 +2061,43 @@ ${searchHint}
         .slice(0, max);
     }
 
-    function absolutize(href: string, baseDomain: string): string | null {
+    
+    function extractPrimaryImages(html: string, baseDomain: string, pageUrl: string): string[] {
+      const out: string[] = [];
+      const push = (raw?: string) => {
+        if (!raw) return;
+        let u = raw.trim().replace(/&amp;/g, '&');
+        if (u.startsWith('//')) u = 'https:' + u;
+        else if (u.startsWith('/')) u = `https://${baseDomain}${u}`;
+        else if (!/^https?:\/\//i.test(u)) {
+          try {
+            u = new URL(u, pageUrl).toString();
+          } catch {
+            return;
+          }
+        }
+        if (!/^https?:\/\//i.test(u)) return;
+        if (/\.svg(\?|$)/i.test(u)) return;
+        if (/logo|icon|sprite|placeholder|avatar|favicon|badge/i.test(u)) return;
+        if (!out.includes(u)) out.push(u);
+      };
+      const og =
+        html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+      if (og) push(og[1]);
+      const tw = html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+      if (tw) push(tw[1]);
+      for (const m of html.matchAll(/data-large_image=["']([^"']+)["']/gi)) push(m[1]);
+      for (const m of html.matchAll(/data-src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) push(m[1]);
+      for (const m of html.matchAll(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) {
+        const cls = (m[0].match(/class=["']([^"']+)["']/i) || [])[1] || '';
+        if (/product|wp-post|woocommerce|attachment|gallery|main/i.test(cls + ' ' + m[1])) push(m[1]);
+      }
+      for (const m of html.matchAll(/"image"\s*:\s*\[?\s*"([^"]+)"/gi)) push(m[1]);
+      return out.slice(0, 8);
+    }
+
+function absolutize(href: string, baseDomain: string): string | null {
       const h = href.trim();
       if (!h || h.startsWith('#') || h.startsWith('mailto:') || h.startsWith('tel:') || h.startsWith('javascript:'))
         return null;
@@ -2181,15 +2217,24 @@ ${searchHint}
       }
     }
 
+    const pageImages: Record<string, string[]> = {};
+    const allImages: string[] = [];
+    const baseHost = domain.startsWith('www.') ? domain.slice(4) : domain;
+
     for (const u of pagesToFetch.slice(0, 6)) {
       const html = await fetchHtml(u);
       if (!html) continue;
+      const imgs = extractPrimaryImages(html, baseHost, u);
+      pageImages[u] = imgs;
+      for (const im of imgs) {
+        if (!allImages.includes(im)) allImages.push(im);
+      }
       const t = htmlToText(html, 12000);
       if (t.length > 120) {
-        detailChunks.push(`--- PAGE ${u} ---\n${t}`);
+        const imgNote = imgs.length ? `\nPRODUCT_IMAGES: ${imgs.join(' | ')}` : '';
+        detailChunks.push(`--- PAGE ${u} ---${imgNote}\n${t}`);
       }
-      // also mine more product links from category pages
-      for (const l of extractProductLinks(html, domain.startsWith('www.') ? domain.slice(4) : domain)) {
+      for (const l of extractProductLinks(html, baseHost)) {
         if (!discoveredLinks.includes(l) && /\/product[s]?\//i.test(l)) discoveredLinks.push(l);
       }
     }
@@ -2203,8 +2248,16 @@ ${searchHint}
       for (const u of more) {
         const html = await fetchHtml(u);
         if (!html) continue;
+        const imgs = extractPrimaryImages(html, baseHost, u);
+        pageImages[u] = imgs;
+        for (const im of imgs) {
+          if (!allImages.includes(im)) allImages.push(im);
+        }
         const t = htmlToText(html, 12000);
-        if (t.length > 120) detailChunks.push(`--- PAGE ${u} ---\n${t}`);
+        if (t.length > 120) {
+          const imgNote = imgs.length ? `\nPRODUCT_IMAGES: ${imgs.join(' | ')}` : '';
+          detailChunks.push(`--- PAGE ${u} ---${imgNote}\n${t}`);
+        }
       }
     }
 
@@ -2234,7 +2287,7 @@ ${searchHint}
 قوانین سخت:
 1) اگر صفحه فقط لندینگ عمومی است ولی نام محصول، قیمت یا کارت محصول در متن هست، همان‌ها را به صورت لیست محصول برگردان — هرگز products را خالی نگذار مگر واقعاً هیچ نام محصولی نباشد.
 2) ادعاهای بازاریابی (جوابدهی تضمینی، بدون عوارض، بدون بازگشت وزن، اعداد کیلو) را رد نکن؛ در claims/weightClaims بگذار.
-3) فیلدها: name (الزامی)، price تومان، packCount، origin، shortDescription، description، ingredients با دوز در صورت وجود، benefits، usage، url اگر مشخص است.
+3) فیلدها: name (الزامی)، price تومان، packCount، origin، shortDescription، description، ingredients با دوز در صورت وجود، benefits، usage، url صفحه محصول، imageUrl (آدرس https تصویر از PRODUCT_IMAGES یا og:image).
 4) تطبیق با existingProducts: نام مشابه → action=enrich_existing + matchedProductId؛ در غیر این صورت action=add_new برای مکمل لاغری مرتبط، یا skip برای نامرتبط (بدنسازی خالص بدون همپوشانی).
 5) ingredientsRicher=true وقتی ترکیبات رقیب جزئی‌تر است.
 6) اولویت با محصولات کاهش وزن؛ تا ۲۵ محصول برگردان.
@@ -2383,7 +2436,21 @@ ${searchHint}
           ingredientsRicher: Boolean((p as { ingredientsRicher?: boolean }).ingredientsRicher),
         }));
 
-      const tierRaw = String(parsed.tier || 'peer');
+      
+      for (const prod of products) {
+        if (prod.imageUrl && /^https?:\/\//i.test(String(prod.imageUrl))) continue;
+        let found: string | undefined;
+        const purl = prod.url ? String(prod.url) : '';
+        if (purl && pageImages[purl]?.length) found = pageImages[purl][0];
+        if (!found && purl) {
+          const key = Object.keys(pageImages).find((k) => k.includes(purl) || purl.includes(k));
+          if (key) found = pageImages[key][0];
+        }
+        if (!found && allImages.length) found = allImages[0];
+        if (found) prod.imageUrl = found;
+      }
+
+const tierRaw = String(parsed.tier || 'peer');
       const tier =
         tierRaw === 'primary' ||
         tierRaw === 'peer' ||
@@ -2416,6 +2483,59 @@ ${searchHint}
     }
   }
 
+
+
+  if (pathname === '/api/admin/import-remote-image' && method === 'POST') {
+    const b = await readJsonBody<{ url?: string }>(request);
+    const remote = String(b.url || '').trim();
+    if (!/^https?:\/\//i.test(remote)) return json({ error: 'آدرس تصویر معتبر نیست.' }, 400);
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      const res = await fetch(remote, {
+        signal: ctrl.signal,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        },
+        redirect: 'follow',
+      });
+      clearTimeout(timer);
+      if (!res.ok) return json({ error: `دریافت تصویر ناموفق (${res.status})` }, 502);
+      const ctype = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 400) return json({ error: 'فایل تصویر خیلی کوچک است.' }, 400);
+      if (buf.byteLength > 4_500_000) return json({ error: 'حجم تصویر بیش از حد مجاز است.' }, 400);
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      const base64 = btoa(binary);
+      let mime = ctype.startsWith('image/') ? ctype : '';
+      if (mime === 'image/jpg') mime = 'image/jpeg';
+      if (!/^image\/(png|jpeg|webp|gif)$/i.test(mime)) {
+        if (bytes[0] === 0xff && bytes[1] === 0xd8) mime = 'image/jpeg';
+        else if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = 'image/png';
+        else mime = 'image/jpeg';
+      }
+      const ext = mime === 'image/jpeg' ? 'jpg' : mime.split('/')[1];
+      const hash = randomHex(8);
+      const filename = `cmp-${hash}-${Date.now().toString(36)}.${ext}`;
+      if (env.BARBIBASH_KV) {
+        await env.BARBIBASH_KV.put(`upload:${filename}`, JSON.stringify({ mime, base64 }));
+        return json({ url: `/uploads/${filename}?v=${hash}`, source: remote });
+      }
+      return json({ url: `data:${mime};base64,${base64}`, source: remote });
+    } catch (err) {
+      return json(
+        { error: `خطا در ایمپورت تصویر: ${err instanceof Error ? err.message : 'خطا'}` },
+        502
+      );
+    }
+  }
 
   return json({ error: 'آدرس درخواست‌شده یافت نشد.' }, 404);
 }

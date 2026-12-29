@@ -2832,7 +2832,18 @@ export function AdminPanel({
                       className="p-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-bold">{hit.name}</p>
+                        <div className="flex items-start gap-2 min-w-0">
+                          {hit.imageUrl ? (
+                            <img
+                              src={hit.imageUrl}
+                              alt=""
+                              className="w-12 h-12 rounded-lg object-cover border border-[#F1DBE4] shrink-0"
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : null}
+                          <p className="text-xs font-bold">{hit.name}</p>
+                        </div>
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded-full ${
                             hit.action === 'enrich_existing'
@@ -2986,7 +2997,24 @@ export function AdminPanel({
                         payload.origin = hit.origin;
                       }
                       if (hit.packCount && !target.packCount) payload.packCount = hit.packCount;
-                      if (hit.imageUrl && !target.imageUrl) payload.imageUrl = hit.imageUrl;
+                      // تصویر: برای محصول بدون تصویر (یا بدون gallery) از منبع رقیب ایمپورت شود
+                      const needsImage =
+                        !target.imageUrl ||
+                        !String(target.imageUrl).trim() ||
+                        (!(target.gallery && target.gallery.length));
+                      if (hit.imageUrl && needsImage) {
+                        try {
+                          const imported = await api.importRemoteImage(hit.imageUrl);
+                          if (imported?.url) {
+                            payload.imageUrl = imported.url;
+                            if (!target.gallery?.length) payload.gallery = [imported.url];
+                          } else {
+                            payload.imageUrl = hit.imageUrl;
+                          }
+                        } catch {
+                          payload.imageUrl = hit.imageUrl;
+                        }
+                      }
 
                       // ادعاها اطلاعاتی‌اند؛ به انتهای توضیح اضافه می‌شوند بدون حذف
                       if (hit.claims?.length || hit.weightClaims?.length) {
@@ -3028,6 +3056,15 @@ export function AdminPanel({
                       if (!name) continue;
                       if (products.some((pr) => pr.name.trim() === name)) continue;
                       try {
+                        let importedImage = hit.imageUrl;
+                        if (hit.imageUrl) {
+                          try {
+                            const imported = await api.importRemoteImage(hit.imageUrl);
+                            if (imported?.url) importedImage = imported.url;
+                          } catch {
+                            /* keep remote url */
+                          }
+                        }
                         await api.createProduct({
                           name,
                           category: 'slim',
@@ -3050,7 +3087,8 @@ export function AdminPanel({
                           featured: false,
                           origin: hit.origin,
                           packCount: hit.packCount,
-                          imageUrl: hit.imageUrl,
+                          imageUrl: importedImage,
+                          gallery: importedImage ? [importedImage] : undefined,
                           benefits: hit.benefits || [],
                           ingredients: hit.ingredients || [],
                           usage: hit.usage || 'طبق دستور روی بسته‌بندی یا پس از مشاوره مصرف شود.',

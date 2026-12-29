@@ -493,4 +493,11 @@ export const api = {
       error?: string;
     }>('/api/ai/competitor-domain-scan', { method: 'POST', body: JSON.stringify(body) }, true),
 
+  importRemoteImage: (url: string) =>
+    request<{ url: string; source?: string; error?: string }>(
+      '/api/admin/import-remote-image',
+      { method: 'POST', body: JSON.stringify({ url }) },
+      true
+    ),
+
 };
