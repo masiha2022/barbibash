@@ -65,7 +65,11 @@ import {
   suggestCompetitors,
   tierLabel,
   scoreUnknownDomain,
+  scoreUnknownDomainRelaxed,
+  CLAIMS_NEUTRAL_POLICY,
   type CompetitorProfile,
+  type DomainScanResult,
+  type CompetitorProductHit,
 } from '../utils/competitorIntel';
 
 interface AdminPanelProps {
@@ -215,6 +219,11 @@ export function AdminPanel({
   );
   const [competitorDomainDraft, setCompetitorDomainDraft] = useState('');
   const [competitorDomainHint, setCompetitorDomainHint] = useState<string | null>(null);
+  const [domainScanLoading, setDomainScanLoading] = useState(false);
+  const [domainScanResult, setDomainScanResult] = useState<DomainScanResult | null>(null);
+  const [domainScanError, setDomainScanError] = useState<string | null>(null);
+  const [selectedScanAdds, setSelectedScanAdds] = useState<Record<number, boolean>>({});
+  const [selectedScanEnrich, setSelectedScanEnrich] = useState<Record<number, boolean>>({});
   const [uploadWatermark, setUploadWatermark] = useState(false);
   const [lastOptimizePreview, setLastOptimizePreview] = useState<{
     before?: string;
@@ -2133,6 +2142,7 @@ export function AdminPanel({
                 onChange={(e) => {
                   setCompetitorDomainDraft(e.target.value);
                   setCompetitorDomainHint(null);
+                  setDomainScanError(null);
                 }}
                 placeholder="مثلاً www.doctorsalamat.top"
                 className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#241B21]"
@@ -2142,7 +2152,7 @@ export function AdminPanel({
             <button
               type="button"
               onClick={() => {
-                const scored = scoreUnknownDomain(competitorDomainDraft);
+                const scored = scoreUnknownDomainRelaxed(competitorDomainDraft);
                 if (!scored.domain) {
                   setCompetitorDomainHint('دامنه معتبر وارد کنید.');
                   return;
@@ -2150,7 +2160,8 @@ export function AdminPanel({
                 setCompetitorDomainHint(
                   `تناسب حدودی ${toPersianDigits(scored.fitScore)} · سطح: ${tierLabel(scored.tier)} — ${scored.why}`
                 );
-                if (scored.tier === 'avoid' || scored.fitScore < 40) return;
+                // ادعاهای بازاریابی باعث رد خودکار نمی‌شوند
+                if (scored.fitScore < 20) return;
                 const existing = COMPETITOR_CATALOG.find(
                   (c) => c.domain === scored.domain || scored.domain.endsWith(c.domain)
                 );
@@ -2158,7 +2169,6 @@ export function AdminPanel({
                   setCompetitorWatchIds((prev) => (prev.includes(existing.id) ? prev : [...prev, existing.id]));
                   return;
                 }
-                // custom id from domain
                 const id = `custom-${scored.domain.replace(/\W/g, '-')}`;
                 if (!COMPETITOR_CATALOG.some((c) => c.id === id)) {
                   COMPETITOR_CATALOG.push({
@@ -2167,7 +2177,7 @@ export function AdminPanel({
                     name: scored.domain,
                     url: `https://${scored.domain}/`,
                     fitScore: scored.fitScore,
-                    tier: scored.tier,
+                    tier: scored.tier === 'avoid' ? 'risky' : scored.tier,
                     segments: ['weight_loss'],
                     why: scored.why,
                     priceCaution: 'منبع سفارشی — قبل از اتکا به قیمت، سبد را دستی چک کنید.',
@@ -2178,11 +2188,301 @@ export function AdminPanel({
               }}
               className="px-3 py-2 rounded-lg bg-[#2A1320] text-white text-xs font-semibold cursor-pointer"
             >
-              ارزیابی و افزودن
+              ارزیابی سریع و افزودن به رصد
+            </button>
+            <button
+              type="button"
+              disabled={domainScanLoading || !competitorDomainDraft.trim()}
+              onClick={async () => {
+                setDomainScanLoading(true);
+                setDomainScanError(null);
+                setDomainScanResult(null);
+                setSelectedScanAdds({});
+                setSelectedScanEnrich({});
+                try {
+                  const scored = scoreUnknownDomainRelaxed(competitorDomainDraft);
+                  setCompetitorDomainHint(
+                    scored.domain
+                      ? `پیش‌ارزیابی: ${toPersianDigits(scored.fitScore)} · ${tierLabel(scored.tier)} — سپس استخراج محصولات…`
+                      : null
+                  );
+                  const res = await api.competitorDomainScan({
+                    domain: competitorDomainDraft.trim(),
+                    existingProducts: products.slice(0, 80).map((p) => ({
+                      id: p.id,
+                      name: p.name,
+                      category: p.category,
+                      price: p.price,
+                    })),
+                  });
+                  if ((res as { error?: string }).error) {
+                    throw new Error((res as { error?: string }).error);
+                  }
+                  setDomainScanResult(res as DomainScanResult);
+                  // pre-select enrich and add_new
+                  const adds: Record<number, boolean> = {};
+                  const enr: Record<number, boolean> = {};
+                  (res.products || []).forEach((p, i) => {
+                    if (p.action === 'add_new') adds[i] = true;
+                    if (p.action === 'enrich_existing') enr[i] = true;
+                  });
+                  setSelectedScanAdds(adds);
+                  setSelectedScanEnrich(enr);
+                  // also add domain to watchlist if fit is reasonable
+                  if (scored.domain && scored.fitScore >= 30) {
+                    const id = `custom-${scored.domain.replace(/\W/g, '-')}`;
+                    if (!COMPETITOR_CATALOG.some((c) => c.id === id)) {
+                      COMPETITOR_CATALOG.push({
+                        id,
+                        domain: scored.domain,
+                        name: res.siteTitle || scored.domain,
+                        url: res.url || `https://${scored.domain}/`,
+                        fitScore: res.fitScore || scored.fitScore,
+                        tier: (res.tier as CompetitorProfile['tier']) || scored.tier,
+                        segments: ['weight_loss'],
+                        why: res.why || scored.why,
+                        priceCaution: 'منبع اسکن‌شده — قیمت‌ها را تأیید کنید.',
+                        suggested: false,
+                      });
+                    }
+                    setCompetitorWatchIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                  }
+                  onNotify(`استخراج شد: ${toPersianDigits((res.products || []).length)} محصول از دامنه`);
+                } catch (err) {
+                  setDomainScanError(err instanceof Error ? err.message : 'خطا در اسکن دامنه');
+                } finally {
+                  setDomainScanLoading(false);
+                }
+              }}
+              className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {domainScanLoading ? 'در حال استخراج محصولات…' : 'اسکن هوشمند + استخراج محصولات'}
             </button>
           </div>
+          <p className="text-[10px] text-[#8E6E7F] leading-relaxed">{CLAIMS_NEUTRAL_POLICY}</p>
           {competitorDomainHint && (
             <p className="text-[11px] text-[#6C4F5E]">{competitorDomainHint}</p>
+          )}
+          {domainScanError && (
+            <p className="text-[11px] text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{domainScanError}</p>
+          )}
+          {domainScanResult && (
+            <div className="space-y-3 border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl p-3 bg-[#FFF7FA] dark:bg-[#241B21]">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#2A1320] dark:text-white">
+                    نتیجه اسکن: {domainScanResult.siteTitle || domainScanResult.domain}
+                  </p>
+                  <p className="text-[11px] text-[#6C4F5E] mt-0.5">
+                    تناسب {toPersianDigits(domainScanResult.fitScore)} · {tierLabel(domainScanResult.tier as CompetitorProfile['tier'])} — {domainScanResult.why}
+                  </p>
+                  {domainScanResult.siteSummary && (
+                    <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed">{domainScanResult.siteSummary}</p>
+                  )}
+                </div>
+                <a
+                  href={domainScanResult.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] text-[#C62872] font-semibold"
+                  dir="ltr"
+                >
+                  {domainScanResult.domain}
+                </a>
+              </div>
+              <p className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1.5">
+                {domainScanResult.claimsPolicyNote}
+              </p>
+              <div className="max-h-[420px] overflow-y-auto space-y-2">
+                {(domainScanResult.products || []).length === 0 ? (
+                  <p className="text-xs text-[#8E6E7F]">محصولی استخراج نشد؛ دامنه را دستی بررسی کنید یا مسیر دیگری امتحان کنید.</p>
+                ) : (
+                  domainScanResult.products.map((hit, idx) => (
+                    <div
+                      key={`${hit.name}-${idx}`}
+                      className="p-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-[#2A1320] dark:text-white">{hit.name}</p>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full ${
+                            hit.action === 'enrich_existing'
+                              ? 'bg-sky-50 text-sky-900'
+                              : hit.action === 'add_new'
+                                ? 'bg-emerald-50 text-emerald-900'
+                                : 'bg-[#F5F0F2] text-[#6C4F5E]'
+                          }`}
+                        >
+                          {hit.action === 'enrich_existing'
+                            ? 'ارتقای محصول مشابه'
+                            : hit.action === 'add_new'
+                              ? 'محصول جدید پیشنهادی'
+                              : 'رد / نامرتبط'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-[10px] text-[#6C4F5E]">
+                        {typeof hit.price === 'number' && <span>قیمت: {formatToman(hit.price)}</span>}
+                        {hit.packCount && <span>تعداد: {hit.packCount}</span>}
+                        {hit.origin && <span>مبدأ: {hit.origin}</span>}
+                        {hit.matchedProductName && (
+                          <span className="text-[#C62872]">مشابه: {hit.matchedProductName}</span>
+                        )}
+                      </div>
+                      {hit.shortDescription && (
+                        <p className="text-[11px] text-[#473B41] dark:text-[#E0D5DA] leading-relaxed">{hit.shortDescription}</p>
+                      )}
+                      {hit.enrichNotes && (
+                        <p className="text-[10px] text-sky-800">پیشنهاد ارتقا: {hit.enrichNotes}</p>
+                      )}
+                      {(hit.claims?.length || hit.weightClaims?.length) ? (
+                        <div className="flex flex-wrap gap-1">
+                          {(hit.claims || []).map((c) => (
+                            <span key={c} className="text-[10px] px-1.5 py-0.5 rounded bg-[#FCEEF4] text-[#C62872]">
+                              {c}
+                            </span>
+                          ))}
+                          {(hit.weightClaims || []).map((c) => (
+                            <span key={c} className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-900">
+                              {c}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="flex flex-wrap gap-3 pt-1">
+                        {hit.action === 'enrich_existing' && hit.matchedProductId && (
+                          <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!selectedScanEnrich[idx]}
+                              onChange={(e) =>
+                                setSelectedScanEnrich((prev) => ({ ...prev, [idx]: e.target.checked }))
+                              }
+                            />
+                            اعمال ارتقا روی محصول موجود
+                          </label>
+                        )}
+                        {hit.action === 'add_new' && (
+                          <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={!!selectedScanAdds[idx]}
+                              onChange={(e) =>
+                                setSelectedScanAdds((prev) => ({ ...prev, [idx]: e.target.checked }))
+                              }
+                            />
+                            افزودن به کاتالوگ (پس از تأیید)
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  className="px-3 py-2 rounded-lg bg-sky-700 text-white text-xs font-semibold cursor-pointer"
+                  onClick={async () => {
+                    if (!domainScanResult) return;
+                    let n = 0;
+                    for (let i = 0; i < domainScanResult.products.length; i++) {
+                      if (!selectedScanEnrich[i]) continue;
+                      const hit = domainScanResult.products[i];
+                      if (!hit.matchedProductId) continue;
+                      const target = products.find((p) => p.id === hit.matchedProductId);
+                      if (!target) continue;
+                      const payload: Partial<typeof target> = {};
+                      if (hit.shortDescription && (!target.shortDescription || target.shortDescription.length < hit.shortDescription.length)) {
+                        payload.shortDescription = hit.shortDescription;
+                      }
+                      if (hit.description && (!target.description || target.description.length < (hit.description?.length || 0))) {
+                        payload.description = hit.description;
+                      }
+                      if (hit.benefits?.length) {
+                        const merged = Array.from(new Set([...(target.benefits || []), ...hit.benefits]));
+                        payload.benefits = merged.slice(0, 12);
+                      }
+                      if (hit.origin && !target.origin) payload.origin = hit.origin;
+                      if (hit.packCount && !target.packCount) payload.packCount = hit.packCount;
+                      if (hit.imageUrl && !target.imageUrl) payload.imageUrl = hit.imageUrl;
+                      // claims are preserved in copy — append note into description if present
+                      if (hit.claims?.length || hit.weightClaims?.length) {
+                        const claimLine = [...(hit.claims || []), ...(hit.weightClaims || [])].join(' · ');
+                        const base = payload.description || target.description || '';
+                        if (claimLine && !base.includes(claimLine.slice(0, 12))) {
+                          payload.description = `${base}\n\nادعاهای رقیب (اطلاعاتی): ${claimLine}`.trim();
+                        }
+                      }
+                      if (Object.keys(payload).length === 0) continue;
+                      try {
+                        await api.updateProduct(hit.matchedProductId, payload);
+                        n += 1;
+                      } catch {
+                        /* continue */
+                      }
+                    }
+                    onNotify(n > 0 ? `${toPersianDigits(n)} محصول مشابه ارتقا یافت.` : 'موردی برای ارتقا انتخاب نشده یا تغییری نبود.');
+                    void onDataChange();
+                  }}
+                >
+                  اعمال ارتقای انتخاب‌شده‌ها
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                  onClick={async () => {
+                    if (!domainScanResult) return;
+                    let n = 0;
+                    for (let i = 0; i < domainScanResult.products.length; i++) {
+                      if (!selectedScanAdds[i]) continue;
+                      const hit = domainScanResult.products[i];
+                      const name = hit.name.trim();
+                      if (!name) continue;
+                      // skip if name already exists
+                      if (products.some((p) => p.name.trim() === name)) continue;
+                      try {
+                        await api.createProduct({
+                          name,
+                          category: 'slim',
+                          shortDescription: hit.shortDescription || name,
+                          description:
+                            hit.description ||
+                            [hit.shortDescription, ...(hit.benefits || []), ...(hit.claims || []), ...(hit.weightClaims || [])]
+                              .filter(Boolean)
+                              .join('\n'),
+                          price: hit.price && hit.price > 50_000 ? hit.price : 500_000,
+                          compareAtPrice: hit.compareAtPrice,
+                          stock: 10,
+                          inStock: true,
+                          published: false,
+                          featured: false,
+                          origin: hit.origin,
+                          packCount: hit.packCount,
+                          imageUrl: hit.imageUrl,
+                          benefits: hit.benefits || [],
+                          ingredients: [],
+                          usage: 'طبق دستور روی بسته‌بندی یا پس از مشاوره مصرف شود.',
+                          safetyNote: 'قبل از مصرف با پزشک یا مشاور مشورت کنید.',
+                          vesselTheme: 'emerald-bottle',
+                          sku: `CMP-${Date.now().toString(36)}-${i}`,
+                        } as never);
+                        n += 1;
+                      } catch {
+                        /* continue */
+                      }
+                    }
+                    onNotify(
+                      n > 0
+                        ? `${toPersianDigits(n)} محصول جدید به‌صورت پیش‌نویس (unpublished) اضافه شد — در تب محصولات بررسی و منتشر کنید.`
+                        : 'محصول جدیدی برای افزودن انتخاب نشده بود.'
+                    );
+                    void onDataChange();
+                  }}
+                >
+                  افزودن محصولات تأییدشده (پیش‌نویس)
+                </button>
+              </div>
+            </div>
           )}
         </div>
 

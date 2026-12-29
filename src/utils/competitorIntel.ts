@@ -224,3 +224,70 @@ export function scoreUnknownDomain(domainRaw: string): {
   }
   return { domain, fitScore: fit, tier: 'risky', why };
 }
+
+/** Extracted competitor product from domain scan */
+export interface CompetitorProductHit {
+  name: string;
+  price?: number;
+  compareAtPrice?: number;
+  origin?: string;
+  packCount?: string;
+  shortDescription?: string;
+  description?: string;
+  benefits?: string[];
+  claims?: string[];
+  weightClaims?: string[];
+  imageUrl?: string;
+  url?: string;
+  matchScore?: number;
+  matchedProductId?: string | null;
+  matchedProductName?: string | null;
+  action?: 'enrich_existing' | 'add_new' | 'skip';
+  enrichNotes?: string;
+}
+
+export interface DomainScanResult {
+  domain: string;
+  url: string;
+  fitScore: number;
+  tier: CompetitorTier;
+  why: string;
+  siteTitle?: string;
+  siteSummary?: string;
+  products: CompetitorProductHit[];
+  notes: string[];
+  /** Marketing claims are informational only — never a reason to reject */
+  claimsPolicyNote: string;
+}
+
+export const CLAIMS_NEUTRAL_POLICY =
+  'ادعاهایی مانند «جوابدهی تضمینی»، «بدون عوارض»، «بدون بازگشت وزن» یا اعداد کاهش وزن (مثلاً ۱۵ یا ۳۰ کیلو) صرفاً اطلاعاتی بازاریابی‌اند؛ باعث رد دامنه یا محصول نمی‌شوند. لیست محصولات استخراج و اطلاعات محصولات مشابه ارتقا داده می‌شود؛ محصولات جدید پس از تأیید ادمین اضافه می‌شوند.';
+
+/** Soften heuristic so marketing-heavy weight-loss shops are not auto-avoided */
+export function scoreUnknownDomainRelaxed(domainRaw: string): {
+  domain: string;
+  fitScore: number;
+  tier: CompetitorTier;
+  why: string;
+} {
+  const base = scoreUnknownDomain(domainRaw);
+  if (!base.domain) return base;
+  // Never hard-avoid pure marketing claims language in domain scoring
+  if (base.tier === 'avoid' && base.fitScore >= 25) {
+    return {
+      ...base,
+      fitScore: Math.max(base.fitScore, 45),
+      tier: 'risky',
+      why: base.why + ' — بررسی کامل محتوا پیشنهاد می‌شود (ادعاهای بازاریابی مانع رصد نیست).',
+    };
+  }
+  if (base.fitScore < 50 && /slim|laghri|weight|salamat|herb|teb|daru|daroo|giyah|detox|burn/.test(base.domain)) {
+    return {
+      ...base,
+      fitScore: Math.max(base.fitScore, 58),
+      tier: base.tier === 'avoid' ? 'peer' : base.tier === 'risky' ? 'peer' : base.tier,
+      why: base.why + ' نشانه لاغری/سلامت در دامنه تقویت شد.',
+    };
+  }
+  return base;
+}

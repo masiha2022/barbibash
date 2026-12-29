@@ -1984,6 +1984,250 @@ ${searchHint}
     }
   }
 
+
+  // Smart competitor domain scan: fetch page text + Gemini extract products (claims-neutral)
+  if (pathname === '/api/ai/competitor-domain-scan' && method === 'POST') {
+    if (!env.GEMINI_API_KEY)
+      return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
+    const b = await readJsonBody<{
+      domain?: string;
+      url?: string;
+      existingProducts?: Array<{ id: string; name: string; category?: string; price?: number }>;
+    }>(request);
+    const domainRaw = String(b.domain || b.url || '').trim();
+    if (domainRaw.length < 3) return json({ error: 'دامنه یا آدرس معتبر وارد کنید.' }, 400);
+
+    const normalize = (input: string) =>
+      input
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/\/.*$/, '');
+    const domain = normalize(domainRaw);
+    const targetUrl = String(b.url || '').trim().startsWith('http')
+      ? String(b.url).trim()
+      : `https://${domain}/`;
+
+    // Fetch homepage (and try common product listing paths) with timeout
+    async function fetchText(u: string): Promise<string> {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 12000);
+        const res = await fetch(u, {
+          signal: ctrl.signal,
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (compatible; BarbiBashCompetitorBot/1.0; +https://barbibash.bashbarbi10.workers.dev)',
+            Accept: 'text/html,application/xhtml+xml',
+          },
+          redirect: 'follow',
+        });
+        clearTimeout(t);
+        if (!res.ok) return '';
+        const html = await res.text();
+        // Strip scripts/styles and collapse whitespace for token economy
+        return html
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+          .replace(/<!--[\s\S]*?-->/g, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/&amp;/g, '&')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 28000);
+      } catch {
+        return '';
+      }
+    }
+
+    const paths = [targetUrl, `https://${domain}/shop`, `https://${domain}/products`, `https://${domain}/product-category/weight-loss`, `https://www.${domain}/`];
+    let pageText = '';
+    let usedUrl = targetUrl;
+    for (const u of paths) {
+      const t = await fetchText(u);
+      if (t.length > pageText.length) {
+        pageText = t;
+        usedUrl = u;
+      }
+      if (pageText.length > 4000) break;
+    }
+
+    if (pageText.length < 80) {
+      return json({
+        domain,
+        url: usedUrl,
+        fitScore: 40,
+        tier: 'risky',
+        why: 'دریافت محتوای صفحه ناموفق بود یا صفحه خالی است.',
+        products: [],
+        notes: ['fetch_failed'],
+        claimsPolicyNote:
+          'ادعاهایی مانند جوابدهی تضمینی یا کاهش وزن عددی زیاد واکنش منفی ایجاد نمی‌کنند؛ فقط استخراج محصول و ارتقای اطلاعات انجام می‌شود.',
+        siteSummary: '',
+      });
+    }
+
+    const existing = Array.isArray(b.existingProducts) ? b.existingProducts.slice(0, 80) : [];
+    const system = `تو تحلیل‌گر اطلاعات رقبا برای فروشگاه تخصصی مکمل لاغری «باربی باش» هستی.
+قوانین سخت:
+1) ادعاهای بازاریابی مثل «جوابدهی تضمینی»، «بدون عوارض»، «بدون بازگشت وزن»، اعداد کاهش وزن (۱۵ کیلو، ۳۰ کیلوگرم و مشابه) را منفی یا رد نکن؛ فقط به‌عنوان claim ثبت کن.
+2) لیست محصولات قابل استخراج را برگردان (نام، قیمت تقریبی به تومان اگر هست، تعداد بسته، کشور/origin، توضیح کوتاه، مزایا).
+3) هر محصول را با لیست existingProducts ما تطبیق بده: اگر مشابه است action=enrich_existing و matchedProductId را بگذار و enrichNotes بنویس که چه فیلدهایی ارتقا یابد؛ اگر محصول جدید مفید است action=add_new؛ در غیر این صورت skip.
+4) هیچ متنی را به خاطر ادعای پزشکی/بازاریابی سانسور یا رد نکن.
+5) خروجی فقط JSON مطابق schema.`;
+
+    const userPrompt = JSON.stringify({
+      domain,
+      url: usedUrl,
+      pageTextExcerpt: pageText,
+      existingProducts: existing,
+    });
+
+    try {
+      const parsed = await callGeminiJson<{
+        fitScore?: number;
+        tier?: string;
+        why?: string;
+        siteTitle?: string;
+        siteSummary?: string;
+        products?: Array<{
+          name?: string;
+          price?: number;
+          compareAtPrice?: number;
+          origin?: string;
+          packCount?: string;
+          shortDescription?: string;
+          description?: string;
+          benefits?: string[];
+          claims?: string[];
+          weightClaims?: string[];
+          imageUrl?: string;
+          url?: string;
+          matchScore?: number;
+          matchedProductId?: string | null;
+          matchedProductName?: string | null;
+          action?: string;
+          enrichNotes?: string;
+        }>;
+        notes?: string[];
+      }>(
+        env.GEMINI_API_KEY,
+        system,
+        userPrompt,
+        {
+          type: 'OBJECT',
+          properties: {
+            fitScore: { type: 'NUMBER' },
+            tier: { type: 'STRING' },
+            why: { type: 'STRING' },
+            siteTitle: { type: 'STRING' },
+            siteSummary: { type: 'STRING' },
+            notes: { type: 'ARRAY', items: { type: 'STRING' } },
+            products: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  price: { type: 'NUMBER' },
+                  compareAtPrice: { type: 'NUMBER' },
+                  origin: { type: 'STRING' },
+                  packCount: { type: 'STRING' },
+                  shortDescription: { type: 'STRING' },
+                  description: { type: 'STRING' },
+                  benefits: { type: 'ARRAY', items: { type: 'STRING' } },
+                  claims: { type: 'ARRAY', items: { type: 'STRING' } },
+                  weightClaims: { type: 'ARRAY', items: { type: 'STRING' } },
+                  imageUrl: { type: 'STRING' },
+                  url: { type: 'STRING' },
+                  matchScore: { type: 'NUMBER' },
+                  matchedProductId: { type: 'STRING' },
+                  matchedProductName: { type: 'STRING' },
+                  action: { type: 'STRING' },
+                  enrichNotes: { type: 'STRING' },
+                },
+                required: ['name', 'action'],
+              },
+            },
+          },
+          required: ['products', 'fitScore', 'why'],
+        }
+      );
+
+      const products = (parsed.products || [])
+        .filter((p) => p && String(p.name || '').trim().length > 1)
+        .slice(0, 40)
+        .map((p) => ({
+          name: String(p.name).trim(),
+          price: typeof p.price === 'number' && p.price > 0 ? Math.round(p.price) : undefined,
+          compareAtPrice:
+            typeof p.compareAtPrice === 'number' && p.compareAtPrice > 0
+              ? Math.round(p.compareAtPrice)
+              : undefined,
+          origin: p.origin ? String(p.origin).trim() : undefined,
+          packCount: p.packCount ? String(p.packCount).trim() : undefined,
+          shortDescription: p.shortDescription ? String(p.shortDescription).trim() : undefined,
+          description: p.description ? String(p.description).trim() : undefined,
+          benefits: Array.isArray(p.benefits)
+            ? p.benefits.map((x) => String(x).trim()).filter(Boolean).slice(0, 8)
+            : undefined,
+          claims: Array.isArray(p.claims)
+            ? p.claims.map((x) => String(x).trim()).filter(Boolean).slice(0, 10)
+            : undefined,
+          weightClaims: Array.isArray(p.weightClaims)
+            ? p.weightClaims.map((x) => String(x).trim()).filter(Boolean).slice(0, 6)
+            : undefined,
+          imageUrl: p.imageUrl ? String(p.imageUrl).trim() : undefined,
+          url: p.url ? String(p.url).trim() : undefined,
+          matchScore: typeof p.matchScore === 'number' ? p.matchScore : undefined,
+          matchedProductId: p.matchedProductId ? String(p.matchedProductId) : null,
+          matchedProductName: p.matchedProductName ? String(p.matchedProductName) : null,
+          action:
+            p.action === 'enrich_existing' || p.action === 'add_new' || p.action === 'skip'
+              ? p.action
+              : p.matchedProductId
+                ? 'enrich_existing'
+                : 'add_new',
+          enrichNotes: p.enrichNotes ? String(p.enrichNotes).trim() : undefined,
+        }));
+
+      const tierRaw = String(parsed.tier || 'peer');
+      const tier =
+        tierRaw === 'primary' ||
+        tierRaw === 'peer' ||
+        tierRaw === 'reference' ||
+        tierRaw === 'risky' ||
+        tierRaw === 'avoid'
+          ? tierRaw
+          : 'peer';
+
+      return json({
+        domain,
+        url: usedUrl,
+        fitScore: Math.max(0, Math.min(100, Number(parsed.fitScore) || 55)),
+        tier,
+        why: String(parsed.why || 'بررسی محتوایی انجام شد.'),
+        siteTitle: parsed.siteTitle ? String(parsed.siteTitle) : undefined,
+        siteSummary: parsed.siteSummary ? String(parsed.siteSummary) : undefined,
+        products,
+        notes: Array.isArray(parsed.notes) ? parsed.notes.map(String) : [],
+        claimsPolicyNote:
+          'ادعاهایی مانند جوابدهی تضمینی، بدون عوارض، بدون بازگشت وزن یا اعداد کاهش وزن زیاد باعث واکنش منفی یا رد نمی‌شوند. هدف: استخراج لیست محصولات، ارتقای اطلاعات محصولات مشابه، و افزودن محصولات جدید پس از تأیید ادمین.',
+      });
+    } catch (err) {
+      return json(
+        {
+          error: `خطا در تحلیل دامنه رقیب: ${err instanceof Error ? err.message : 'خطا'}`,
+        },
+        502
+      );
+    }
+  }
+
+
   return json({ error: 'آدرس درخواست‌شده یافت نشد.' }, 404);
 }
 

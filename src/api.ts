@@ -444,4 +444,41 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) },
       true
     ),
+  competitorDomainScan: (body: {
+    domain?: string;
+    url?: string;
+    existingProducts?: Array<{ id: string; name: string; category?: string; price?: number }>;
+  }) =>
+    request<{
+      domain: string;
+      url: string;
+      fitScore: number;
+      tier: string;
+      why: string;
+      siteTitle?: string;
+      siteSummary?: string;
+      products: Array<{
+        name: string;
+        price?: number;
+        compareAtPrice?: number;
+        origin?: string;
+        packCount?: string;
+        shortDescription?: string;
+        description?: string;
+        benefits?: string[];
+        claims?: string[];
+        weightClaims?: string[];
+        imageUrl?: string;
+        url?: string;
+        matchScore?: number;
+        matchedProductId?: string | null;
+        matchedProductName?: string | null;
+        action?: 'enrich_existing' | 'add_new' | 'skip';
+        enrichNotes?: string;
+      }>;
+      notes: string[];
+      claimsPolicyNote: string;
+      error?: string;
+    }>('/api/ai/competitor-domain-scan', { method: 'POST', body: JSON.stringify(body) }, true),
+
 };
