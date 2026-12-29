@@ -20,7 +20,18 @@ export interface Env {
   ASSETS?: Fetcher;
   BARBIBASH_KV?: KVNamespace;
   ADMIN_PASSWORD?: string;
+  /** Primary Gemini key */
   GEMINI_API_KEY?: string;
+  /** Optional failover keys (Cloudflare Secrets) */
+  GEMINI_API_KEY_2?: string;
+  GEMINI_API_KEY_3?: string;
+  GEMINI_API_KEY_4?: string;
+  GEMINI_API_KEY_5?: string;
+  /**
+   * Optional comma/newline-separated list of extra keys.
+   * Example secret value: keyA,keyB,keyC
+   */
+  GEMINI_API_KEYS?: string;
 }
 
 type CategoryId = 'slim' | 'fatburn' | 'detox' | 'beauty' | 'body' | 'metabolism';
@@ -485,7 +496,36 @@ async function readJsonBody<T = Record<string, unknown>>(request: Request): Prom
   }
 }
 
-async function callGeminiJson<T>(
+/** Collect all configured Gemini API keys (primary + failover). */
+function getGeminiApiKeys(env: Env): string[] {
+  const keys: string[] = [];
+  const push = (v?: string) => {
+    const s = String(v || '').trim();
+    if (!s) return;
+    // support comma / newline separated blobs
+    for (const part of s.split(/[\s,;]+/)) {
+      const k = part.trim();
+      if (k && !keys.includes(k)) keys.push(k);
+    }
+  };
+  push(env.GEMINI_API_KEY);
+  push(env.GEMINI_API_KEY_2);
+  push(env.GEMINI_API_KEY_3);
+  push(env.GEMINI_API_KEY_4);
+  push(env.GEMINI_API_KEY_5);
+  push(env.GEMINI_API_KEYS);
+  return keys;
+}
+
+function hasGeminiKey(env: Env): boolean {
+  return getGeminiApiKeys(env).length > 0;
+}
+
+function isRetryableGeminiStatus(status: number): boolean {
+  return status === 429 || status === 503 || status === 500 || status === 502;
+}
+
+async function callGeminiJsonWithKey<T>(
   apiKey: string,
   systemInstruction: string,
   prompt: string,
@@ -510,7 +550,11 @@ async function callGeminiJson<T>(
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 180)}`);
+    const err = new Error(`Gemini API ${res.status}: ${errText.slice(0, 180)}`) as Error & {
+      status?: number;
+    };
+    err.status = res.status;
+    throw err;
   }
   const data = (await res.json()) as {
     candidates?: Array<{
@@ -518,17 +562,54 @@ async function callGeminiJson<T>(
     }>;
   };
   const parts = data.candidates?.[0]?.content?.parts || [];
-  const text = parts
+  const textBody = parts
     .filter((p) => !p.thought && typeof p.text === 'string')
     .map((p) => p.text || '')
     .join('');
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const cleaned = textBody
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
   if (!cleaned) throw new Error('پاسخ خالی از سرویس هوش مصنوعی دریافت شد.');
   return JSON.parse(cleaned) as T;
 }
 
-
-
+/**
+ * Call Gemini with automatic failover across all configured keys
+ * on 429/503/5xx (quota / high demand / transient errors).
+ */
+async function callGeminiJson<T>(
+  apiKeyOrEnv: string | Env,
+  systemInstruction: string,
+  prompt: string,
+  responseSchema: Record<string, unknown>
+): Promise<T> {
+  const keys =
+    typeof apiKeyOrEnv === 'string'
+      ? [apiKeyOrEnv.trim()].filter(Boolean)
+      : getGeminiApiKeys(apiKeyOrEnv);
+  if (keys.length === 0) {
+    throw new Error('هیچ کلید GEMINI_API_KEY در Secrets تعریف نشده است.');
+  }
+  let lastError: Error | null = null;
+  for (let i = 0; i < keys.length; i++) {
+    try {
+      return await callGeminiJsonWithKey<T>(keys[i], systemInstruction, prompt, responseSchema);
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error(String(e));
+      const status = (e as { status?: number })?.status;
+      const msg = lastError.message || '';
+      const retryable =
+        (typeof status === 'number' && isRetryableGeminiStatus(status)) ||
+        /\b(429|503|502|500)\b/.test(msg) ||
+        /high demand|unavailable|resource.?exhausted|quota/i.test(msg);
+      if (!retryable || i === keys.length - 1) throw lastError;
+      // try next key
+    }
+  }
+  throw lastError || new Error('خطای ناشناخته Gemini');
+}
 
 async function handleApiRequest(request: Request, url: URL, env: Env): Promise<Response> {
   const { pathname } = url;
@@ -828,7 +909,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
   // Public AI Advisor
   if (pathname === '/api/ai/advisor' && method === 'POST') {
-    if (!env.GEMINI_API_KEY) {
+    if (!hasGeminiKey(env)) {
       return json(
         { error: 'سرویس مشاوره هوشمند روی Cloudflare هنوز کلید GEMINI_API_KEY ندارد.' },
         503
@@ -871,7 +952,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         recommendations: Array<{ productId: string; reason: string }>;
         safetyDisclaimer: string;
       }>(
-        env.GEMINI_API_KEY,
+        env,
         'تو مشاور متخصص سبک زندگی سالم فروشگاه باربی باش هستی. به فارسی روان و بدون اغراق تبلیغاتی پاسخ بده و حداکثر ۳ محصول را فقط با id دقیق از فهرست انتخاب کن.',
         prompt,
         {
@@ -1660,7 +1741,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
   // Admin AI helpers
   if (pathname === '/api/ai/product-copy' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const b = await readJsonBody<{
       name?: string;
@@ -1671,8 +1752,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }>(request);
     if (String(b.name || '').trim().length < 2) return json({ error: 'ابتدا نام محصول را وارد کنید.' }, 400);
     try {
-      const parsed = await callGeminiJson(
-        env.GEMINI_API_KEY,
+      const parsed = await callGeminiJson(env,
         'تو نویسنده ارشد محتوا و متخصص سئو فارسی فروشگاه «باربی باش» هستی. توضیحات را روان و کامل بدون بریدگی متن و بدون ادعای پزشکی غیرایمن بنویس.',
         `نام: ${b.name}\nدسته: ${b.category || 'لاغری'}\nکشور: ${b.origin || ''}\nتعداد: ${b.packCount || ''}\nکلیدواژه‌ها: ${b.keywords || ''}`,
         {
@@ -1698,13 +1778,12 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   }
 
   if (pathname === '/api/ai/article-draft' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const b = await readJsonBody<{ topic?: string }>(request);
     if (String(b.topic || '').trim().length < 3) return json({ error: 'موضوع مقاله را وارد کنید.' }, 400);
     try {
-      const parsed = await callGeminiJson(
-        env.GEMINI_API_KEY,
+      const parsed = await callGeminiJson(env,
         'تو سردبیر مجله سلامت فروشگاه «باربی باش» هستی. مقاله خواندنی و سئومحور به فارسی بنویس.',
         `موضوع مقاله: ${b.topic}`,
         {
@@ -1731,7 +1810,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
 
   if (pathname === '/api/ai/article-topics' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const body = await readJsonBody<{ seed?: string }>(request);
     const seed = String(body.seed || '').trim();
@@ -1747,7 +1826,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       const parsed = await callGeminiJson<{
         topics: Array<{ title: string; angle: string; category: string }>;
       }>(
-        env.GEMINI_API_KEY,
+        env,
         'تو استراتژیست محتوای سئو فروشگاه مکمل لاغری ایرانی «باربی باش» هستی. فقط JSON معتبر برگردان.',
         `۶ ایده موضوع مقاله فارسی برای جذب ترافیک گوگل و اعتماد خریدار پیشنهاد بده.
 ${seed ? `تمرکز یا کلمه کلیدی: ${seed}` : 'موضوعات متنوع: مقایسه محصول، راهنمای خرید، مکانیسم مکمل، اشتباهات رایج رژیم، دمنوش و چربی‌سوز.'}
@@ -1779,7 +1858,7 @@ ${searchHint}
   }
 
   if (pathname === '/api/ai/article-image' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const body = await readJsonBody<{ title?: string; excerpt?: string }>(request);
     const title = String(body.title || '').trim();
@@ -1801,39 +1880,45 @@ ${searchHint}
       ];
       let dataUrl: string | undefined;
       let lastErr = '';
-      for (const model of models) {
-        const res = await fetch(`https://${host}/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': env.GEMINI_API_KEY.trim(),
-          },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseModalities: ['TEXT', 'IMAGE'],
+      const geminiKeys = getGeminiApiKeys(env);
+      outer: for (const apiKey of geminiKeys) {
+        for (const model of models) {
+          const res = await fetch(`https://${host}/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
             },
-          }),
-        });
-        if (!res.ok) {
-          lastErr = `${model}: ${res.status}`;
-          continue;
-        }
-        const data = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string; inlineData?: { mimeType?: string; data?: string } }> };
-          }>;
-        };
-        const parts = data.candidates?.[0]?.content?.parts || [];
-        for (const p of parts) {
-          if (p.inlineData?.data) {
-            const mime = p.inlineData.mimeType || 'image/png';
-            dataUrl = `data:${mime};base64,${p.inlineData.data}`;
-            break;
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseModalities: ['TEXT', 'IMAGE'],
+              },
+            }),
+          });
+          if (!res.ok) {
+            lastErr = `${model}: ${res.status}`;
+            if (res.status === 429 || res.status === 503) continue; // try next model/key
+            continue;
           }
+          const data = (await res.json()) as {
+            candidates?: Array<{
+              content?: {
+                parts?: Array<{ text?: string; inlineData?: { mimeType?: string; data?: string } }>;
+              };
+            }>;
+          };
+          const parts = data.candidates?.[0]?.content?.parts || [];
+          for (const p of parts) {
+            if (p.inlineData?.data) {
+              const mime = p.inlineData.mimeType || 'image/png';
+              dataUrl = `data:${mime};base64,${p.inlineData.data}`;
+              break;
+            }
+          }
+          if (dataUrl) break outer;
+          lastErr = `${model}: no image part`;
         }
-        if (dataUrl) break;
-        lastErr = `${model}: no image part`;
       }
 
       if (dataUrl && env.BARBIBASH_KV) {
@@ -1863,7 +1948,7 @@ ${searchHint}
 
 
   if (pathname === '/api/ai/bulk-product-copy' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const body = await readJsonBody<{ mode?: string }>(request);
     const mode = body.mode === 'all' ? 'all' : 'missing';
@@ -1885,7 +1970,7 @@ ${searchHint}
           seoMeta: string;
           keywords?: string[];
         }>(
-          env.GEMINI_API_KEY,
+          env,
           'تو کپی‌رایتر فروشگاه مکمل ایرانی باربی باش هستی. لحن شفاف، بدون اغراق پزشکی. فقط JSON.',
           `برای محصول «${p.name}» دسته ${p.category} مبدأ ${p.origin || 'نامشخص'} متن فروشگاهی بنویس.`,
           {
@@ -1929,7 +2014,7 @@ ${searchHint}
   }
 
   if (pathname === '/api/ai/generate-keywords' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const b = await readJsonBody<{ mode?: 'missing' | 'all' }>(request);
     const mode = b.mode === 'all' ? 'all' : 'missing';
@@ -1943,7 +2028,7 @@ ${searchHint}
       for (let i = 0; i < targets.length; i += 12) {
         const batch = targets.slice(i, i + 12);
         const parsed = await callGeminiJson<{ items: Array<{ id: string; keywords: string[] }> }>(
-          env.GEMINI_API_KEY,
+          env,
           'برای هر محصول ۶ تا ۸ کلمه کلیدی سئو فارسی/انگلیسی تولید کن.',
           JSON.stringify(batch.map((p) => ({ id: p.id, name: p.name, category: p.category }))),
           {
@@ -1987,7 +2072,7 @@ ${searchHint}
 
   // Smart competitor domain scan: fetch page text + Gemini extract products (claims-neutral)
   if (pathname === '/api/ai/competitor-domain-scan' && method === 'POST') {
-    if (!env.GEMINI_API_KEY)
+    if (!hasGeminiKey(env))
       return json({ error: 'کلید GEMINI_API_KEY در Secrets تنظیمات Cloudflare تعریف نشده است.' }, 503);
     const b = await readJsonBody<{
       domain?: string;
@@ -2335,7 +2420,7 @@ function absolutize(href: string, baseDomain: string): string | null {
         }>;
         notes?: string[];
       }>(
-        env.GEMINI_API_KEY,
+        env,
         system,
         userPrompt,
         {
@@ -2487,12 +2572,14 @@ const tierRaw = String(parsed.tier || 'peer');
 
 
   // Auto-fill missing product images from approved competitor domains
+
   if (pathname === '/api/admin/auto-fill-missing-images' && method === 'POST') {
     const b = await readJsonBody<{
       domains?: string[];
       productIds?: string[];
       maxDomains?: number;
       maxProductsPerDomain?: number;
+      minScore?: number;
     }>(request);
     const domainsIn = Array.isArray(b.domains)
       ? b.domains.map((d) => String(d || '').trim()).filter(Boolean)
@@ -2526,12 +2613,25 @@ const tierRaw = String(parsed.tier || 'peer');
         .toLowerCase()
         .replace(/[ي]/g, 'ی')
         .replace(/[ك]/g, 'ک')
-        .replace(/[\u200c\s_\-–—]+/g, ' ')
+        .replace(/[‌]/g, ' ')
         .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-        .replace(/[0-9]+/g, ' ')
-        .replace(/(عدد|عددی|عده|قرص|کپسول|ساشه|بسته|پک|pack|caps|tab)/gi, ' ')
+        .replace(/&amp;/g, ' ')
+        .replace(/[^\u0600-\u06FFa-z0-9\s]/gi, ' ')
+        .replace(/\b(https?|www|com|ir|shop|product|html)\b/gi, ' ')
+        .replace(
+          /\b(عدد|عددی|عده|قرص|کپسول|ساشه|بسته|پک|خرید|قیمت|فروش|اصل|اورجینال|اوریجینال|pack|caps|tab|mg|mcg)\b/gi,
+          ' '
+        )
+        .replace(/\b\d+\b/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+    }
+
+    function tokensOf(s: string): string[] {
+      return normName(s)
+        .split(' ')
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2);
     }
 
     function nameScore(a: string, b: string): number {
@@ -2539,14 +2639,35 @@ const tierRaw = String(parsed.tier || 'peer');
       const nb = normName(b);
       if (!na || !nb) return 0;
       if (na === nb) return 100;
-      if (na.includes(nb) || nb.includes(na)) return 88;
-      const ta = new Set(na.split(' ').filter((t) => t.length > 1));
-      const tb = new Set(nb.split(' ').filter((t) => t.length > 1));
-      if (ta.size === 0 || tb.size === 0) return 0;
+      if (na.includes(nb) || nb.includes(na)) return 92;
+      const ta = tokensOf(a);
+      const tb = tokensOf(b);
+      if (ta.length === 0 || tb.length === 0) return 0;
       let inter = 0;
-      for (const t of ta) if (tb.has(t)) inter++;
-      const union = ta.size + tb.size - inter;
-      return Math.round((inter / union) * 100);
+      for (const t of ta) if (tb.includes(t)) inter++;
+      // partial token: slim vs اسلیم already normalized separately; check startsWith
+      for (const x of ta) {
+        for (const y of tb) {
+          if (x === y) continue;
+          if (x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x))) inter += 0.5;
+        }
+      }
+      const union = ta.length + tb.length - inter;
+      const jaccard = union > 0 ? (inter / union) * 100 : 0;
+      // boost if 2+ meaningful shared tokens
+      const shared = ta.filter((t) => tb.includes(t)).length;
+      const boost = shared >= 2 ? 12 : shared === 1 ? 4 : 0;
+      return Math.min(100, Math.round(jaccard + boost));
+    }
+
+    function slugToName(url: string): string {
+      try {
+        const path = decodeURIComponent(new URL(url).pathname);
+        const part = path.split('/').filter(Boolean).pop() || '';
+        return part.replace(/[-_+/]/g, ' ').replace(/\.(html?|php)$/i, ' ').trim();
+      } catch {
+        return '';
+      }
     }
 
     async function fetchHtml(u: string): Promise<string> {
@@ -2571,44 +2692,24 @@ const tierRaw = String(parsed.tier || 'peer');
       }
     }
 
-    function absolutize(href: string, baseDomain: string): string | null {
+    function absolutize(href: string, baseDomain: string, pageUrl?: string): string | null {
       const h = href.trim();
       if (!h || h.startsWith('#') || h.startsWith('mailto:') || h.startsWith('javascript:')) return null;
       try {
         if (/^https?:\/\//i.test(h)) {
           const u = new URL(h);
-          if (!u.hostname.replace(/^www\./, '').endsWith(baseDomain.replace(/^www\./, ''))) return null;
+          const host = u.hostname.replace(/^www\./, '');
+          const base = baseDomain.replace(/^www\./, '');
+          if (!host.endsWith(base)) return null;
           return u.toString();
         }
         if (h.startsWith('//')) return `https:${h}`;
         if (h.startsWith('/')) return `https://${baseDomain}${h}`;
+        if (pageUrl) return new URL(h, pageUrl).toString();
         return `https://${baseDomain}/${h}`;
       } catch {
         return null;
       }
-    }
-
-    function extractProductLinks(html: string, baseDomain: string): string[] {
-      const hrefs = Array.from(html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)).map((m) => m[1]);
-      const out: string[] = [];
-      const seen = new Set<string>();
-      for (const raw of hrefs) {
-        const abs = absolutize(raw, baseDomain);
-        if (!abs) continue;
-        let path = '';
-        try {
-          path = new URL(abs).pathname.toLowerCase();
-        } catch {
-          continue;
-        }
-        if (!/\/product[s]?\//i.test(path) || /product-category/i.test(path)) continue;
-        if (/\.(jpg|png|css|js)(\?|$)/i.test(path)) continue;
-        const key = abs.split('#')[0].replace(/\/$/, '');
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push(key);
-      }
-      return out;
     }
 
     function extractPrimaryImages(html: string, baseDomain: string, pageUrl: string): string[] {
@@ -2616,43 +2717,71 @@ const tierRaw = String(parsed.tier || 'peer');
       const push = (raw?: string) => {
         if (!raw) return;
         let u = raw.trim().replace(/&amp;/g, '&');
-        if (u.startsWith('//')) u = 'https:' + u;
-        else if (u.startsWith('/')) u = `https://${baseDomain}${u}`;
-        else if (!/^https?:\/\//i.test(u)) {
-          try {
-            u = new URL(u, pageUrl).toString();
-          } catch {
-            return;
-          }
-        }
-        if (!/^https?:\/\//i.test(u)) return;
-        if (/\.svg(\?|$)/i.test(u)) return;
-        if (/logo|icon|sprite|placeholder|avatar|favicon|badge/i.test(u)) return;
-        if (!out.includes(u)) out.push(u);
+        const abs = absolutize(u, baseDomain, pageUrl);
+        if (!abs) return;
+        if (/\.svg(\?|$)/i.test(abs)) return;
+        if (/logo|icon|sprite|placeholder|avatar|favicon|badge|spinner|loading/i.test(abs)) return;
+        if (!out.includes(abs)) out.push(abs);
       };
       const og =
         html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
         html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
       if (og) push(og[1]);
       for (const m of html.matchAll(/data-large_image=["']([^"']+)["']/gi)) push(m[1]);
+      for (const m of html.matchAll(/data-src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) push(m[1]);
       for (const m of html.matchAll(/"image"\s*:\s*\[?\s*"([^"]+)"/gi)) push(m[1]);
       for (const m of html.matchAll(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/gi)) {
         const cls = (m[0].match(/class=["']([^"']+)["']/i) || [])[1] || '';
-        if (/product|wp-post|woocommerce|attachment|gallery|main/i.test(cls + ' ' + m[1])) push(m[1]);
+        if (/product|wp-post|woocommerce|attachment|gallery|main|thumb/i.test(cls + ' ' + m[1])) push(m[1]);
+        else if (out.length < 2) push(m[1]);
       }
-      return out.slice(0, 5);
+      return out.slice(0, 8);
     }
 
     function extractProductName(html: string): string {
       const og =
         html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
         html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
-      if (og?.[1]) return og[1].trim();
+      if (og?.[1]) return og[1].replace(/\s*[|\-–].*$/, '').trim();
       const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
       if (h1) return h1[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       if (title) return title[1].replace(/\s*[|\-–].*$/, '').replace(/\s+/g, ' ').trim();
       return '';
+    }
+
+    /** Pull product URL + nearby image + text from listing HTML */
+    function extractCards(html: string, baseDomain: string, pageUrl: string): Array<{ url: string; imageUrl?: string; name?: string }> {
+      const cards: Array<{ url: string; imageUrl?: string; name?: string }> = [];
+      const seen = new Set<string>();
+      // anchors to product pages
+      for (const m of html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+        const abs = absolutize(m[1], baseDomain, pageUrl);
+        if (!abs) continue;
+        let path = '';
+        try {
+          path = new URL(abs).pathname.toLowerCase();
+        } catch {
+          continue;
+        }
+        if (!/\/product/.test(path) || /product-category|product-tag/.test(path)) continue;
+        const key = abs.split('#')[0].replace(/\/$/, '');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const inner = m[2] || '';
+        const img =
+          (inner.match(/data-src=["']([^"']+)["']/i) ||
+            inner.match(/data-large_image=["']([^"']+)["']/i) ||
+            inner.match(/src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i) || [])[1];
+        const textName = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        const imageUrl = img ? absolutize(img, baseDomain, pageUrl) || undefined : undefined;
+        cards.push({
+          url: key,
+          imageUrl: imageUrl || undefined,
+          name: textName || slugToName(key) || undefined,
+        });
+      }
+      return cards;
     }
 
     async function importImageToKv(remote: string): Promise<string | undefined> {
@@ -2665,6 +2794,7 @@ const tierRaw = String(parsed.tier || 'peer');
             'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
             Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+            Referer: remote,
           },
           redirect: 'follow',
         });
@@ -2699,13 +2829,25 @@ const tierRaw = String(parsed.tier || 'peer');
       }
     }
 
-    const maxDomains = Math.min(8, Math.max(1, Number(b.maxDomains) || 5));
-    const maxPerDomain = Math.min(20, Math.max(3, Number(b.maxProductsPerDomain) || 12));
+    const maxDomains = Math.min(8, Math.max(1, Number(b.maxDomains) || 6));
+    const maxPerDomain = Math.min(25, Math.max(5, Number(b.maxProductsPerDomain) || 16));
+    const minScore = Math.min(90, Math.max(45, Number(b.minScore) || 55));
     const domains = domainsIn.slice(0, maxDomains);
 
     type Cand = { name: string; imageUrl: string; sourceDomain: string; pageUrl: string };
     const candidates: Cand[] = [];
+    const crawlLog: string[] = [];
 
+    function addCand(name: string, imageUrl: string, sourceDomain: string, pageUrl: string) {
+      if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) return;
+      const n = (name || slugToName(pageUrl) || '').trim();
+      if (!n) return;
+      // dedupe by image
+      if (candidates.some((c) => c.imageUrl === imageUrl && c.sourceDomain === sourceDomain)) return;
+      candidates.push({ name: n, imageUrl, sourceDomain, pageUrl });
+    }
+
+    // 1) Domain catalog crawl
     for (const domainRaw of domains) {
       const domain = domainRaw
         .trim()
@@ -2719,29 +2861,59 @@ const tierRaw = String(parsed.tier || 'peer');
         seeds.push(
           `https://${host}/`,
           `https://${host}/shop/`,
+          `https://${host}/products/`,
           `https://${host}/product-category/weight-loss/`,
           `https://${host}/product-category/کاهش-وزن/`,
           `https://${host}/category/لاغری/`,
-          `https://${host}/?s=لاغری&post_type=product`
+          `https://${host}/?s=لاغری&post_type=product`,
+          `https://${host}/?s=اسلیم&post_type=product`,
+          `https://${host}/?post_type=product`
         );
       }
+
       const productLinks: string[] = [];
       for (const seed of seeds) {
         const html = await fetchHtml(seed);
         if (!html) continue;
-        for (const link of extractProductLinks(html, domain)) {
-          if (!productLinks.includes(link)) productLinks.push(link);
+        const cards = extractCards(html, domain, seed);
+        for (const card of cards) {
+          if (card.imageUrl) addCand(card.name || '', card.imageUrl, domain, card.url);
+          if (!productLinks.includes(card.url)) productLinks.push(card.url);
         }
         if (productLinks.length >= maxPerDomain) break;
       }
+
+      // 2) Per missing product: search by name on this domain (smarter)
+      for (const product of missing.slice(0, 15)) {
+        const q = encodeURIComponent(product.name.slice(0, 60));
+        for (const host of hosts.slice(0, 1)) {
+          const searchUrls = [
+            `https://${host}/?s=${q}&post_type=product`,
+            `https://${host}/?s=${q}`,
+            `https://${host}/search?q=${q}`,
+          ];
+          for (const su of searchUrls) {
+            const html = await fetchHtml(su);
+            if (!html) continue;
+            const cards = extractCards(html, domain, su);
+            for (const card of cards.slice(0, 6)) {
+              if (card.imageUrl) addCand(card.name || product.name, card.imageUrl, domain, card.url);
+              if (!productLinks.includes(card.url)) productLinks.push(card.url);
+            }
+            break;
+          }
+        }
+      }
+
+      // 3) Visit product pages for richer og:image
       for (const pageUrl of productLinks.slice(0, maxPerDomain)) {
         const html = await fetchHtml(pageUrl);
         if (!html) continue;
-        const name = extractProductName(html);
+        const name = extractProductName(html) || slugToName(pageUrl);
         const imgs = extractPrimaryImages(html, domain, pageUrl);
-        if (!name || imgs.length === 0) continue;
-        candidates.push({ name, imageUrl: imgs[0], sourceDomain: domain, pageUrl });
+        if (imgs[0]) addCand(name, imgs[0], domain, pageUrl);
       }
+      crawlLog.push(`${domain}: links=${productLinks.length}`);
     }
 
     const updated: Array<{
@@ -2752,18 +2924,44 @@ const tierRaw = String(parsed.tier || 'peer');
       matchedName: string;
       score: number;
     }> = [];
-    const skipped: Array<{ id: string; name: string; reason: string }> = [];
-    const stillMissing = [...missing];
+    const skipped: Array<{ id: string; name: string; reason: string; bestScore?: number; bestName?: string }> =
+      [];
 
-    for (const product of stillMissing) {
+    for (const product of missing) {
       let best: { cand: Cand; score: number } | null = null;
       for (const cand of candidates) {
         const score = nameScore(product.name, cand.name);
-        if (score < 72) continue;
+        if (score < minScore) continue;
         if (!best || score > best.score) best = { cand, score };
       }
       if (!best) {
-        skipped.push({ id: product.id, name: product.name, reason: 'مشابه با تصویر در منابع یافت نشد' });
+        // second chance: match against URL slug only
+        for (const cand of candidates) {
+          const score = Math.max(nameScore(product.name, cand.name), nameScore(product.name, slugToName(cand.pageUrl)));
+          if (score < minScore) continue;
+          if (!best || score > best.score) best = { cand, score };
+        }
+      }
+      if (!best) {
+        let top = 0;
+        let topName = '';
+        for (const cand of candidates) {
+          const s = nameScore(product.name, cand.name);
+          if (s > top) {
+            top = s;
+            topName = cand.name;
+          }
+        }
+        skipped.push({
+          id: product.id,
+          name: product.name,
+          reason:
+            candidates.length === 0
+              ? 'از منابع تأییدشده هیچ تصویر/محصولی استخراج نشد (crawl خالی)'
+              : `شباهت ناکافی (بهترین ${top}٪ با «${topName || '—'}»؛ حداقل ${minScore}٪)`,
+          bestScore: top || undefined,
+          bestName: topName || undefined,
+        });
         continue;
       }
       const localUrl = (await importImageToKv(best.cand.imageUrl)) || best.cand.imageUrl;
@@ -2792,12 +2990,21 @@ const tierRaw = String(parsed.tier || 'peer');
       missingCount: missing.length,
       candidateCount: candidates.length,
       domainsScanned: domains.length,
+      crawlLog,
+      minScore,
+      sampleCandidates: candidates.slice(0, 8).map((c) => ({
+        name: c.name,
+        sourceDomain: c.sourceDomain,
+        pageUrl: c.pageUrl,
+      })),
       updated,
       skipped,
       message:
         updated.length > 0
           ? `${updated.length} محصول بدون تصویر از منابع تأییدشده به‌روزرسانی شد.`
-          : 'تصویر قابل‌انطباق در منابع تأییدشده پیدا نشد.',
+          : candidates.length === 0
+            ? 'از منابع تأییدشده تصویری استخراج نشد؛ دامنه یا دسترسی crawl را بررسی کنید.'
+            : 'تصویر قابل‌انطباق با آستانهٔ شباهت فعلی پیدا نشد (جزئیات در skipped).',
     });
   }
 

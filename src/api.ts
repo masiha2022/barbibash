@@ -512,7 +512,9 @@ export const api = {
         matchedName: string;
         score: number;
       }>;
-      skipped: Array<{ id: string; name: string; reason: string }>;
+      skipped: Array<{ id: string; name: string; reason: string; bestScore?: number; bestName?: string }>;
+      candidateCount?: number;
+      sampleCandidates?: Array<{ name: string; sourceDomain: string; pageUrl: string }>;
       message?: string;
       error?: string;
     }>('/api/admin/auto-fill-missing-images', { method: 'POST', body: JSON.stringify(body) }, true),

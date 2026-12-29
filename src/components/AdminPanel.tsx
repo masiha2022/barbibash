@@ -2434,8 +2434,13 @@ export function AdminPanel({
                           maxProductsPerDomain: 14,
                         });
                         await onDataChange();
+                        const cand = (res as { candidateCount?: number }).candidateCount ?? 0;
+                        const detail =
+                          res.skipped?.[0]?.reason
+                            ? ` نمونه علت: ${res.skipped[0].reason}`
+                            : '';
                         setAutoFillImagesReport({
-                          message: res.message || 'انجام شد.',
+                          message: `${res.message || 'انجام شد.'}${cand ? ` · کاندید تصویر: ${toPersianDigits(cand)}` : ''}${detail}`,
                           updated: res.updated?.length || 0,
                           skipped: res.skipped?.length || 0,
                           missing: res.missingCount || 0,
@@ -2443,7 +2448,7 @@ export function AdminPanel({
                         onNotify(
                           res.updated?.length
                             ? `${toPersianDigits(res.updated.length)} تصویر از منابع تأییدشده اضافه شد.`
-                            : res.message || 'تصویر جدیدی اعمال نشد.'
+                            : `${res.message || 'تصویر جدیدی اعمال نشد.'}${cand ? ` (کاندید: ${toPersianDigits(cand)})` : ''}`
                         );
                       } catch (err) {
                         onNotify(err instanceof Error ? err.message : 'خطا در تکمیل خودکار تصاویر.');
