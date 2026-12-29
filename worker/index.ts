@@ -2024,65 +2024,193 @@ ${searchHint}
           ? `https://${domainRaw.replace(/^\/+/, '')}`
           : `https://${domain}/`;
 
-    // Fetch homepage (and try common product listing paths) with timeout
-    async function fetchText(u: string): Promise<string> {
+    async function fetchHtml(u: string): Promise<string> {
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 12000);
+        const t = setTimeout(() => ctrl.abort(), 14000);
         const res = await fetch(u, {
           signal: ctrl.signal,
           headers: {
             'User-Agent':
-              'Mozilla/5.0 (compatible; BarbiBashCompetitorBot/1.0; +https://barbibash.bashbarbi10.workers.dev)',
-            Accept: 'text/html,application/xhtml+xml',
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
           },
           redirect: 'follow',
         });
         clearTimeout(t);
         if (!res.ok) return '';
-        const html = await res.text();
-        // Strip scripts/styles and collapse whitespace for token economy
-        return html
-          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-          .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-          .replace(/<!--[\s\S]*?-->/g, ' ')
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/&nbsp;/g, ' ')
-          .replace(/&amp;/g, '&')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 48000);
+        return await res.text();
       } catch {
         return '';
       }
     }
 
-    const paths = [
-      targetUrl,
-      `https://${domain}/`,
-      `https://www.${domain}/`,
-      `https://${domain}/shop`,
-      `https://${domain}/products`,
-      `https://${domain}/product`,
-      `https://${domain}/store`,
-      `https://${domain}/category/laghari`,
-      `https://${domain}/category/weight-loss`,
-      `https://${domain}/product-category/weight-loss`,
-      `https://${domain}/collections/all`,
-    ];
-    let pageText = '';
+    function htmlToText(html: string, max = 45000): string {
+      return html
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, max);
+    }
+
+    function absolutize(href: string, baseDomain: string): string | null {
+      const h = href.trim();
+      if (!h || h.startsWith('#') || h.startsWith('mailto:') || h.startsWith('tel:') || h.startsWith('javascript:'))
+        return null;
+      try {
+        if (h.startsWith('http://') || h.startsWith('https://')) {
+          const u = new URL(h);
+          if (!u.hostname.replace(/^www\./, '').endsWith(baseDomain.replace(/^www\./, ''))) return null;
+          return u.toString();
+        }
+        if (h.startsWith('//')) return `https:${h}`;
+        if (h.startsWith('/')) return `https://${baseDomain}${h}`;
+        return `https://${baseDomain}/${h}`;
+      } catch {
+        return null;
+      }
+    }
+
+    function extractProductLinks(html: string, baseDomain: string): string[] {
+      const hrefs = Array.from(html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)).map((m) => m[1]);
+      const scored: Array<{ url: string; score: number }> = [];
+      const seen = new Set<string>();
+      for (const raw of hrefs) {
+        const abs = absolutize(raw, baseDomain);
+        if (!abs) continue;
+        let path = '';
+        try {
+          path = new URL(abs).pathname.toLowerCase();
+        } catch {
+          continue;
+        }
+        // skip assets and non-content
+        if (/\.(jpg|jpeg|png|gif|webp|svg|css|js|pdf|zip)(\?|$)/i.test(path)) continue;
+        if (/\/(cart|checkout|my-account|account|login|wp-admin|feed|tag)\b/i.test(path)) continue;
+        let score = 0;
+        if (/\/product[s]?\//i.test(path) || /\/product-category\//i.test(path)) score += 8;
+        if (/\/shop\b/i.test(path) || /\/store\b/i.test(path) || /\/collection/i.test(path)) score += 5;
+        if (/\/category\//i.test(path) || /\/cat\//i.test(path)) score += 4;
+        if (/(slim|lagh|weight|fat|burn|detox|herbal|کاهش|لاغر|چربی|اسلیم|مکمل)/i.test(path + raw))
+          score += 6;
+        if (score <= 0) continue;
+        const key = abs.split('#')[0].replace(/\/$/, '');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        scored.push({ url: key, score });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      return scored.map((s) => s.url);
+    }
+
+    const hostVariants = Array.from(
+      new Set([domain, domain.startsWith('www.') ? domain : `www.${domain}`])
+    );
+
+    // Common Iranian / WooCommerce listing paths (weight-loss focused first)
+    const seedPaths: string[] = [targetUrl];
+    for (const host of hostVariants) {
+      seedPaths.push(
+        `https://${host}/`,
+        `https://${host}/shop/`,
+        `https://${host}/shop`,
+        `https://${host}/products/`,
+        `https://${host}/product/`,
+        `https://${host}/store/`,
+        `https://${host}/product-category/weight-loss/`,
+        `https://${host}/product-category/weight-loss`,
+        `https://${host}/product-category/slimming/`,
+        `https://${host}/product-category/مکمل-لاغری/`,
+        `https://${host}/product-category/کاهش-وزن/`,
+        `https://${host}/category/weight-loss/`,
+        `https://${host}/category/laghari/`,
+        `https://${host}/category/لاغری/`,
+        `https://${host}/category/کاهش-وزن/`,
+        `https://${host}/collections/all`,
+        `https://${host}/search?q=لاغری`,
+        `https://${host}/?s=لاغری&post_type=product`,
+        `https://${host}/?s=اسلیم&post_type=product`
+      );
+    }
+
+    let bestListingHtml = '';
     let usedUrl = targetUrl;
-    for (const u of paths) {
-      const t = await fetchText(u);
-      if (t.length > pageText.length) {
-        pageText = t;
+    const discoveredLinks: string[] = [];
+
+    for (const u of seedPaths) {
+      const html = await fetchHtml(u);
+      if (!html || html.length < 200) continue;
+      const links = extractProductLinks(html, domain.startsWith('www.') ? domain.slice(4) : domain);
+      for (const l of links) {
+        if (!discoveredLinks.includes(l)) discoveredLinks.push(l);
+      }
+      // Prefer pages that look like catalogs (many product links) or long product copy
+      const textLen = htmlToText(html, 5000).length;
+      const catalogScore = links.length * 200 + textLen;
+      const bestScore =
+        extractProductLinks(bestListingHtml, domain).length * 200 + htmlToText(bestListingHtml, 5000).length;
+      if (!bestListingHtml || catalogScore > bestScore) {
+        bestListingHtml = html;
         usedUrl = u;
       }
-      // If exact product URL already yielded rich content, stop (preserve product-page detail)
-      if (u === targetUrl && pageText.length > 2500) break;
-      if (pageText.length > 8000) break;
+      // enough catalog signal
+      if (links.length >= 8) break;
     }
+
+    // Fetch top product detail pages for rich ingredients
+    const productPageUrls = discoveredLinks
+      .filter((u) => /\/product[s]?\//i.test(u) && !/product-category/i.test(u))
+      .slice(0, 8);
+    const listingOnly = discoveredLinks
+      .filter((u) => /product-category|\/shop|\/category|\/collections/i.test(u))
+      .slice(0, 3);
+
+    const detailChunks: string[] = [];
+    const pagesToFetch = [...productPageUrls];
+    if (pagesToFetch.length < 3) {
+      for (const u of listingOnly) {
+        if (!pagesToFetch.includes(u)) pagesToFetch.push(u);
+      }
+    }
+
+    for (const u of pagesToFetch.slice(0, 6)) {
+      const html = await fetchHtml(u);
+      if (!html) continue;
+      const t = htmlToText(html, 12000);
+      if (t.length > 120) {
+        detailChunks.push(`--- PAGE ${u} ---\n${t}`);
+      }
+      // also mine more product links from category pages
+      for (const l of extractProductLinks(html, domain.startsWith('www.') ? domain.slice(4) : domain)) {
+        if (!discoveredLinks.includes(l) && /\/product[s]?\//i.test(l)) discoveredLinks.push(l);
+      }
+    }
+
+    // Second pass: if first wave found few products, fetch newly discovered product URLs
+    if (detailChunks.length < 3) {
+      const more = discoveredLinks
+        .filter((u) => /\/product[s]?\//i.test(u) && !/product-category/i.test(u))
+        .filter((u) => !productPageUrls.includes(u))
+        .slice(0, 5);
+      for (const u of more) {
+        const html = await fetchHtml(u);
+        if (!html) continue;
+        const t = htmlToText(html, 12000);
+        if (t.length > 120) detailChunks.push(`--- PAGE ${u} ---\n${t}`);
+      }
+    }
+
+    const listingText = htmlToText(bestListingHtml, 20000);
+    const pageText = [listingText, ...detailChunks].join('\n\n').slice(0, 60000);
+    if (!usedUrl && discoveredLinks[0]) usedUrl = discoveredLinks[0];
 
     if (pageText.length < 80) {
       return json({
@@ -2101,27 +2229,26 @@ ${searchHint}
 
     const existing = Array.isArray(b.existingProducts) ? b.existingProducts.slice(0, 100) : [];
     const system = `تو تحلیل‌گر ارشد محتوای رقبا برای فروشگاه تخصصی مکمل لاغری «باربی باش» هستی.
-ماموریت اصلی: استخراج دقیق و کامل اطلاعات محصولات از متن صفحه، به‌ویژه «ترکیبات / ingredients» که اغلب از سایت ما کامل‌تر است.
+ماموریت: از متن صفحات (خانه، فروشگاه، دسته، صفحه محصول) حداکثر محصولات مرتبط با لاغری/چربی‌سوز/دتاکس/مکمل گیاهی را استخراج کن.
 
 قوانین سخت:
-1) ادعاهای بازاریابی مثل «جوابدهی تضمینی»، «بدون عوارض»، «بدون بازگشت وزن»، اعداد کاهش وزن (۱۵ کیلو، ۳۰ کیلوگرم و مشابه) را منفی یا رد نکن؛ فقط در claims / weightClaims ثبت کن.
-2) برای هر محصول این فیلدها را تا حد امکان کامل پر کن:
-   - name, price (تومان), packCount, origin
-   - shortDescription, description (متن کامل اگر در صفحه هست)
-   - ingredients: آرایه‌ای از تک‌تک ترکیبات با جزئیات (نام ماده، مقدار/دوز اگر هست، عصاره، درصد). هرگز خلاصه نکن؛ همه ترکیبات را بیاور.
-   - benefits, usage
-3) تطبیق با existingProducts: اگر نام/برند مشابه است action=enrich_existing و matchedProductId را از existing بگذار.
-   - اگر ingredients رقیب مفصل‌تر از existing است، ingredientsRicher=true و در enrichNotes بنویس که ترکیبات باید جایگزین یا ادغام شوند.
-   - اگر توضیح/مزایای رقیب غنی‌تر است، آن را هم پیشنهاد ارتقا بده.
-4) محصول جدید مفید: action=add_new با تمام فیلدها.
-5) هیچ متنی را به خاطر ادعای پزشکی سانسور نکن.
-6) خروجی فقط JSON مطابق schema.`;
+1) اگر صفحه فقط لندینگ عمومی است ولی نام محصول، قیمت یا کارت محصول در متن هست، همان‌ها را به صورت لیست محصول برگردان — هرگز products را خالی نگذار مگر واقعاً هیچ نام محصولی نباشد.
+2) ادعاهای بازاریابی (جوابدهی تضمینی، بدون عوارض، بدون بازگشت وزن، اعداد کیلو) را رد نکن؛ در claims/weightClaims بگذار.
+3) فیلدها: name (الزامی)، price تومان، packCount، origin، shortDescription، description، ingredients با دوز در صورت وجود، benefits، usage، url اگر مشخص است.
+4) تطبیق با existingProducts: نام مشابه → action=enrich_existing + matchedProductId؛ در غیر این صورت action=add_new برای مکمل لاغری مرتبط، یا skip برای نامرتبط (بدنسازی خالص بدون همپوشانی).
+5) ingredientsRicher=true وقتی ترکیبات رقیب جزئی‌تر است.
+6) اولویت با محصولات کاهش وزن؛ تا ۲۵ محصول برگردان.
+7) خروجی فقط JSON مطابق schema.`;
 
     const userPrompt = JSON.stringify({
       domain,
       url: usedUrl,
+      discoveredProductLinkCount: discoveredLinks.length,
+      sampleProductLinks: discoveredLinks.slice(0, 15),
       pageTextExcerpt: pageText,
       existingProducts: existing,
+      instruction:
+        'از متن و نام‌های محصول داخل excerpt لیست محصولات بساز. اگر فقط کارت/نام/قیمت هست همان را برگردان؛ خالی نگذار.',
     });
 
     try {
