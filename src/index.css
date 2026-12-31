@@ -287,21 +287,18 @@
 }
 
 
-/* Sticky catalog filter bar — sits under sticky header (h-16) */
+/* Sticky catalog category bar under header */
 .bb-filter-sticky {
   position: sticky;
-  top: 3.75rem; /* ~header */
+  top: 3.75rem;
   z-index: 30;
   margin-inline: -0.25rem;
-  padding: 0.65rem 0.25rem 0.75rem;
+  padding: 0.55rem 0.25rem;
   background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
 }
 @media (min-width: 768px) {
-  .bb-filter-sticky {
-    top: 4rem;
-    padding-block: 0.85rem;
-  }
+  .bb-filter-sticky { top: 4rem; padding-block: 0.7rem; }
 }

@@ -500,7 +500,7 @@ export function CartDrawer({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={(e) => {
+                  onClick={() => {
                     api.trackEvent('whatsapp', 'checkout');
                     handleWhatsappClick();
                   }}

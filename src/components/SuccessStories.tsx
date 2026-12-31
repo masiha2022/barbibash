@@ -53,11 +53,11 @@ export const SuccessStories = memo(function SuccessStories({
   return (
     <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 lg:py-10 space-y-6">
       <div className="space-y-1.5 text-center sm:text-right">
-        <p className="text-xs font-medium text-[#C62872]">اعتماد مشتریان</p>
-        <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">
+        <p className="text-xs font-medium text-[var(--color-berry)]">اعتماد مشتریان</p>
+        <h2 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] dark:text-[#FDF2F6]">
           نتایج واقعی خریداران {brandName}
         </h2>
-        <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] max-w-2xl">
+        <p className="text-xs text-[var(--color-ink-muted)] dark:text-[#C0B1B8] max-w-2xl">
           بدون عوارض آزاردهنده · تمرکز روی کاهش وزن پایدار و بدون بازگشت · پشتیبانی تا ثبت سفارش در واتساپ
         </p>
       </div>
@@ -66,7 +66,7 @@ export const SuccessStories = memo(function SuccessStories({
         {stories.map((s) => (
           <figure
             key={s.id}
-            className="rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] p-5 flex flex-col gap-3"
+            className="rounded-2xl border border-[var(--color-line)] dark:border-[#3A2233] bg-[var(--color-surface)] dark:bg-[#1E111A] p-5 flex flex-col gap-3"
           >
             <div className="flex items-center gap-0.5 text-[#B88428]" aria-hidden>
               {Array.from({ length: 5 }).map((_, i) => (
@@ -74,7 +74,7 @@ export const SuccessStories = memo(function SuccessStories({
               ))}
             </div>
             {(s.kg || s.months) && (
-              <p className="text-sm font-extrabold text-[#C62872]">
+              <p className="text-sm font-extrabold text-[var(--color-berry)]">
                 {s.kg ? `${s.kg} کیلو کاهش وزن` : ''}
                 {s.kg && s.months ? ' · ' : ''}
                 {s.months ? `حدود ${s.months} ماه` : ''}
@@ -83,8 +83,8 @@ export const SuccessStories = memo(function SuccessStories({
             <blockquote className="text-sm leading-7 text-[#473B41] dark:text-[#C0B1B8] flex-1">
               «{s.quote}»
             </blockquote>
-            <figcaption className="text-xs text-[#8E6E7F]">
-              <span className="font-bold text-[#2A1320] dark:text-white">{s.name}</span>
+            <figcaption className="text-xs text-[var(--color-ink-subtle)]">
+              <span className="font-bold text-[var(--color-ink)] dark:text-white">{s.name}</span>
               {s.role ? ` · ${s.role}` : ''}
             </figcaption>
           </figure>

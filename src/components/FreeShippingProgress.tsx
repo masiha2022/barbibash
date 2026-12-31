@@ -1,6 +1,5 @@
 /**
- * نوار پیشرفت ارسال رایگان (نسخه بهبودیافته)
- * مسیر پیشنهادی: src/components/FreeShippingProgress.tsx
+ * نوار پیشرفت ارسال رایگان
  */
 interface FreeShippingProgressProps {
   currentTotal: number;
@@ -22,22 +21,32 @@ export function FreeShippingProgress({
   const reached = remaining === 0;
 
   return (
-    <div className={`rounded-xl bg-[#FFF7FA] border border-[#F1DBE4] p-3 ${className}`}>
-      <div className="flex items-center justify-between text-xs mb-2">
+    <div
+      className={`rounded-xl bg-[var(--color-surface-muted)] border border-[var(--color-line)] p-3 ${className}`}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center justify-between text-xs mb-2 gap-2">
         {reached ? (
-          <span className="text-emerald-600 font-semibold">✓ ارسال رایگان فعال شد!</span>
+          <span className="text-[var(--color-success)] font-semibold">✓ ارسال رایگان فعال شد</span>
         ) : (
-          <span className="text-[#6C4F5E]">
-            فقط <strong className="text-[#C62872]">{formatToman(remaining)}</strong> تا ارسال رایگان
+          <span className="text-[var(--color-ink-muted)]">
+            فقط <strong className="text-[var(--color-berry)]">{formatToman(remaining)}</strong> تا ارسال رایگان
           </span>
         )}
-        <span className="text-[10px] text-[#9A7A88]">{percent}٪</span>
+        <span className="text-[10px] text-[var(--color-ink-subtle)] tabular-nums">{percent}٪</span>
       </div>
-
-      <div className="h-2 bg-[#F1DBE4] rounded-full overflow-hidden">
+      <div
+        className="h-2 bg-[var(--color-line)] rounded-full overflow-hidden"
+        role="progressbar"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="پیشرفت ارسال رایگان"
+      >
         <div
           className={`h-full rounded-full transition-all duration-500 ease-out ${
-            reached ? 'bg-emerald-500' : 'bg-[#C62872]'
+            reached ? 'bg-[var(--color-success)]' : 'bg-[var(--color-berry)]'
           }`}
           style={{ width: `${percent}%` }}
         />

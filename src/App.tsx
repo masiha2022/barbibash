@@ -1316,7 +1316,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Category filter bar + In-stock toggle (sticky on scroll) */}
+              {/* Category filter bar + In-stock toggle (sticky) */}
               <div className="bb-filter-sticky flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-1.5 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto max-w-full">
                   <button
@@ -1375,14 +1375,17 @@ export default function App() {
 
               {/* Uniform 3-column Product Grid */}
               {filteredProducts.length === 0 ? (
-                <div className="py-16 text-center bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] space-y-2">
-                  <p className="text-sm font-semibold text-[#2A1320] dark:text-[#FDF2F6]">
+                <div className="py-16 px-4 text-center bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] space-y-3">
+                  <p className="text-sm font-semibold text-[var(--color-ink)]">
                     محصولی با این مشخصات پیدا نشد.
+                  </p>
+                  <p className="text-xs text-[var(--color-ink-muted)] max-w-sm mx-auto leading-relaxed">
+                    فیلترها را تغییر دهید یا همه محصولات را ببینید تا گزینه‌های بیشتری پیدا کنید.
                   </p>
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="text-xs font-medium text-[#C62872] dark:text-[#F48FB1] hover:underline cursor-pointer"
+                    className="bb-btn bb-btn-primary text-xs mx-auto"
                   >
                     نمایش همه محصولات
                   </button>

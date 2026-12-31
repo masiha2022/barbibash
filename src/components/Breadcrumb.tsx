@@ -12,10 +12,7 @@ interface BreadcrumbProps {
   className?: string;
 }
 
-/**
- * RTL breadcrumb — last item is current page (no link).
- * Uses ChevronLeft as separator in RTL reading order.
- */
+/** RTL breadcrumb — last item is current page */
 export function Breadcrumb({ items, className = '' }: BreadcrumbProps) {
   if (!items.length) return null;
   return (

@@ -35,10 +35,10 @@ export function TrustBadges({ compact = false }: { compact?: boolean }) {
 
   if (compact) {
     return (
-      <div className="flex flex-wrap justify-center gap-3 text-xs text-[#6B4A55]">
+      <div className="flex flex-wrap justify-center gap-3 text-xs text-[var(--color-ink-muted)]">
         {items.slice(0, 4).map((item) => (
-          <div key={item.title} className="flex items-center gap-1.5 bg-white/70 px-2.5 py-1.5 rounded-full border border-[#F1DBE4]">
-            <item.icon className="w-3.5 h-3.5 text-[#C45C7A]" />
+          <div key={item.title} className="flex items-center gap-1.5 bg-[var(--color-surface)]/70 px-2.5 py-1.5 rounded-full border border-[var(--color-line)]">
+            <item.icon className="w-3.5 h-3.5 text-[var(--color-berry)]" />
             <span>{item.title}</span>
           </div>
         ))}
@@ -51,13 +51,13 @@ export function TrustBadges({ compact = false }: { compact?: boolean }) {
       {items.map((item) => (
         <div
           key={item.title}
-          className="flex flex-col items-center text-center p-4 rounded-2xl bg-white border border-[#F1DBE4] shadow-sm"
+          className="flex flex-col items-center text-center p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-line)] shadow-sm"
         >
-          <div className="w-11 h-11 rounded-full bg-[#FDF6F8] flex items-center justify-center mb-3">
-            <item.icon className="w-5 h-5 text-[#C45C7A]" />
+          <div className="w-11 h-11 rounded-full bg-[var(--color-surface-muted)] flex items-center justify-center mb-3">
+            <item.icon className="w-5 h-5 text-[var(--color-berry)]" />
           </div>
-          <h4 className="font-semibold text-[#2A1320] text-sm mb-1">{item.title}</h4>
-          <p className="text-xs text-[#8B5A6B] leading-relaxed">{item.desc}</p>
+          <h4 className="font-semibold text-[var(--color-ink)] text-sm mb-1">{item.title}</h4>
+          <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">{item.desc}</p>
         </div>
       ))}
     </div>
