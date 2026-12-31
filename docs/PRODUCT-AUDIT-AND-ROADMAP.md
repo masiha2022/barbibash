@@ -1,17 +1,15 @@
 # BarbiBash — Product Audit & Roadmap
 
-## Phase 1–6 (done)
-- Design system, token migration (storefront + AdminPanel), Web Vitals observer, trustStats utility
+## Phase 1–7 (done)
+- Design system, full storefront + AdminPanel token migration, Web Vitals, real trust stats wiring
+- Fake orders/viewers removed; stable end-of-day discount timer
 
-## Phase 7 (this pack)
-- **Removed fake social proof**: `ordersToday={12}` and `viewersOnline={7}` no longer hardcoded
-- **MobileStatsBar**: hides order/viewer segments when value is 0; removed artificial viewer jitter
-- **discountEndsAt**: end of local calendar day (stable), not `Date.now()+6h` per load
-- **ClaimTrustStrip**: optional `realStatsLine` from `computeTrustStats` (approved reviews + in-stock products)
-- **TrustCounter**: tokens only; no fake fluctuation
-- **App.tsx**: wires `trustStats` / `trustStatsLine` from real `reviews` + `publishedProducts`
+## Phase 8 (this pack)
+- **App.tsx**: remaining hardcode hex → design tokens (215 → 0)
+- **Admin SEO**: `noindex, nofollow` while `view === 'admin'` (in addition to `robots.txt` Disallow: /admin)
+- Confirmed: public nav/footer already without «مدیریت» button; access only via `/admin`
 
-## Pending
-- Public API for real “orders today” / concurrent viewers (if desired later)
-- Field Web Vitals in Search Console after deploy
-- Visual QA 320–1920 after deploy
+## Pending (needs deploy / product decision)
+- Optional public metrics API for real concurrent viewers
+- Field CWV in Search Console
+- Visual QA matrix 320–1920 on live URL
