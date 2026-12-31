@@ -903,7 +903,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] text-[#2A1320] dark:text-[#FDF2F6] flex flex-col transition-colors">
+    <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)] flex flex-col transition-colors">
+      <a href="#products" className="bb-skip-link no-print">
+        پرش به محصولات
+      </a>
       {/* Slim dismissible announcement strip */}
       {settings.announcementEnabled && settings.announcementText && !announcementDismissed && view === 'store' && (
         <div className="bg-[#281020] text-[#F5ECEF] h-9 px-4 flex items-center justify-between text-[12px] no-print">
@@ -921,7 +924,7 @@ export default function App() {
       )}
 
       {/* Strict 3-zone Top Bar Contract */}
-      <header className="sticky top-0 z-40 bg-[#FFF7FA]/95 dark:bg-[#150B13]/95 backdrop-blur-sm border-b border-[#F1DBE4] dark:border-[#3A2233] no-print">
+      <header role="banner" className="sticky top-0 z-40 bg-[var(--color-canvas)]/95 backdrop-blur-sm border-b border-[var(--color-line)] no-print">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
@@ -939,7 +942,7 @@ export default function App() {
           </button>
 
           {/* Zone 2: nav links (بدون پنل مدیریت) */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+          <nav aria-label="منوی اصلی" className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--color-ink-muted)]">
             <button
               type="button"
               onClick={() => scrollToSection('products')}
@@ -1139,7 +1142,7 @@ export default function App() {
             </section>
 
             {/* Section 2: Featured Catalog */}
-            <section id="products" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7">
+            <section id="products" tabIndex={-1} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7 outline-none">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
