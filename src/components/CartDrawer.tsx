@@ -170,14 +170,14 @@ export function CartDrawer({
       aria-label="سبد خرید"
     >
       <div
-        className="w-full max-w-md h-full bg-white dark:bg-[#1E111A] shadow-2xl flex flex-col animate-slide-in-drawer"
+        className="w-full max-w-md h-full bg-[var(--color-surface)] shadow-2xl flex flex-col animate-slide-in-drawer"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[var(--color-line)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-4 h-4 text-[#C62872] dark:text-[#F48FB1]" />
-            <h2 className="text-base font-bold text-[#2A1320] dark:text-white">
+            <ShoppingBag className="w-4 h-4 text-[var(--color-berry)]" />
+            <h2 className="text-base font-bold text-[var(--color-ink)]">
               {step === 'bag'
                 ? `سبد خرید (${toPersianDigits(resolvedItems.reduce((s, i) => s + i.quantity, 0))})`
                 : 'ارسال سفارش در واتساپ'}
@@ -187,7 +187,7 @@ export function CartDrawer({
             type="button"
             onClick={handleClose}
             aria-label="بستن سبد خرید"
-            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[#FBEBF2] dark:hover:bg-[#241B21] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[var(--color-surface-muted)] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -197,14 +197,14 @@ export function CartDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {resolvedItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center py-16 gap-3">
-              <ShoppingBag className="w-8 h-8 text-[#D6C6C2]" />
-              <p className="text-sm font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+              <ShoppingBag className="w-8 h-8 text-[var(--color-ink-subtle)]" />
+              <p className="text-sm font-medium text-[var(--color-ink-muted)]">
                 سبد خرید شما در حال حاضر خالی است
               </p>
               <button
                 type="button"
                 onClick={handleClose}
-                className="mt-2 px-5 py-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-semibold cursor-pointer"
+                className="mt-2 px-5 py-2.5 rounded-lg border border-[var(--color-line)] text-xs font-semibold cursor-pointer"
               >
                 مرور محصولات
               </button>
@@ -214,30 +214,30 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={() => setStep('bag')}
-                className="text-xs font-medium text-[#C62872] dark:text-[#F48FB1] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[var(--color-berry)] hover:underline cursor-pointer"
               >
                 بازگشت به اقلام سبد خرید
               </button>
 
-              <p className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3A2233] text-xs leading-relaxed text-[#473B41] dark:text-[#E0D5DA]">
+              <p className="p-3.5 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] text-xs leading-relaxed text-[var(--color-ink-muted)]">
                 فعلاً ثبت نهایی سفارش به‌صورت مستقیم از طریق <strong>ارسال متن سفارش در واتساپ</strong> انجام می‌شود. مشخصات زیر اختیاری است و برای کامل‌تر شدن پیام شما اضافه می‌گردد.
               </p>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                <label className="text-xs font-medium text-[var(--color-ink-muted)]">
                   نام و نام خانوادگی
                 </label>
                 <input
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="مثلاً: سارا محمدی"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-[#2A1320] dark:text-white"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                  <label className="text-xs font-medium text-[var(--color-ink-muted)]">
                     شماره تماس
                   </label>
                   <input
@@ -246,24 +246,24 @@ export function CartDrawer({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="09123456789"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-[#2A1320] dark:text-white text-left font-mono"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink)] text-left font-mono"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                  <label className="text-xs font-medium text-[var(--color-ink-muted)]">
                     شهر
                   </label>
                   <input
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="تهران"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-[#2A1320] dark:text-white"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                <label className="text-xs font-medium text-[var(--color-ink-muted)]">
                   نشانی پستی
                 </label>
                 <textarea
@@ -271,38 +271,38 @@ export function CartDrawer({
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="آدرس دقیق تحویل سفارش"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-[#2A1320] dark:text-white"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                <label className="text-xs font-medium text-[var(--color-ink-muted)]">
                   توضیحات تکمیلی
                 </label>
                 <input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="سوال یا زمان مناسب هماهنگی..."
-                  className="w-full px-3.5 py-2 text-xs rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-[#2A1320] dark:text-white"
+                  className="w-full px-3.5 py-2 text-xs rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
                 />
               </div>
 
               {/* Formatted WhatsApp message preview */}
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#2A1320] dark:text-white">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">
                     پیش‌نمایش متن سفارش
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyMessage}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#C62872] dark:text-[#F48FB1] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-berry)] hover:underline cursor-pointer"
                   >
                     {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? 'کپی شد' : 'کپی متن'}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#140F13] border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] leading-relaxed text-[#473B41] dark:text-[#E0D5DA] whitespace-pre-wrap font-sans max-h-44 overflow-y-auto">
+                <pre className="p-3.5 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] text-[11px] leading-relaxed text-[var(--color-ink-muted)] whitespace-pre-wrap font-sans max-h-44 overflow-y-auto">
                   {whatsappMessage}
                 </pre>
               </div>
@@ -310,18 +310,18 @@ export function CartDrawer({
           ) : (
             <div className="space-y-5">
               {/* Temporary WhatsApp-only ordering notice */}
-              <div className="p-3 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3A2233] text-xs leading-relaxed text-[#473B41] dark:text-[#E0D5DA]">
+              <div className="p-3 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] text-xs leading-relaxed text-[var(--color-ink-muted)]">
                 ثبت نهایی سفارش در حال حاضر فقط با ارسال توضیحات سفارش در <strong>واتساپ</strong> انجام می‌شود.
               </div>
 
               {/* Items */}
-              <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+              <div className="divide-y divide-[var(--color-line)]">
                 {resolvedItems.map((item) => (
                   <div
                     key={`${item.productId}-${item.variantId || 'base'}`}
                     className="py-4 flex gap-3.5"
                   >
-                    <div className="w-20 h-16 rounded-lg overflow-hidden shrink-0 border border-[#F1DBE4] dark:border-[#3A2233] bg-white">
+                    <div className="w-20 h-16 rounded-lg overflow-hidden shrink-0 border border-[var(--color-line)] bg-white">
                       <StudioVessel
                         theme={item.product.vesselTheme}
                         imageUrl={item.product.imageUrl}
@@ -331,20 +331,20 @@ export function CartDrawer({
                     </div>
                     <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#2A1320] dark:text-white truncate">
+                        <p className="text-sm font-semibold text-[var(--color-ink)] truncate">
                           {item.product.name}
                         </p>
                         <button
                           type="button"
                           onClick={() => onRemoveItem(item.productId, item.variantId)}
                           aria-label="حذف از سبد"
-                          className="text-[#8E6E7F] hover:text-[#9E2A4F] p-1 cursor-pointer"
+                          className="text-[var(--color-ink-subtle)] hover:text-[var(--color-danger)] p-1 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center border border-[#F1DBE4] dark:border-[#3B2C36] rounded-md bg-[#FFF7FA] dark:bg-[#241B21]">
+                        <div className="flex items-center border border-[var(--color-line)] rounded-md bg-[var(--color-surface-muted)]">
                           <button
                             type="button"
                             onClick={() =>
@@ -373,7 +373,7 @@ export function CartDrawer({
                             <Plus className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <span className="text-sm font-semibold text-[#2A1320] dark:text-white tabular-nums">
+                        <span className="text-sm font-semibold text-[var(--color-ink)] tabular-nums">
                           {formatToman(item.lineTotal)}
                         </span>
                       </div>
@@ -383,8 +383,8 @@ export function CartDrawer({
               </div>
 
               {/* Coupon code box */}
-              <div className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3A2233] space-y-2">
-                <div className="flex items-center gap-1.5 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+              <div className="p-3.5 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] space-y-2">
+                <div className="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
                   <Tag className="w-3.5 h-3.5" />
                   <span>
                     کد تخفیف (نمونه: <span className="font-mono">WELCOME5</span>)
@@ -396,12 +396,12 @@ export function CartDrawer({
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
                     placeholder="WELCOME5"
-                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-left uppercase"
+                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] text-left uppercase"
                   />
                   <button
                     type="button"
                     onClick={handleApplyCoupon}
-                    className="px-3.5 py-1.5 rounded-md border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] text-xs font-semibold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md border border-[var(--color-berry)] text-[var(--color-berry)] text-xs font-semibold cursor-pointer"
                   >
                     اعمال
                   </button>
@@ -409,7 +409,7 @@ export function CartDrawer({
                 {couponMsg && (
                   <p
                     className={`text-[11px] ${
-                      appliedCoupon ? 'text-[#C62872] dark:text-[#F48FB1]' : 'text-[#9E2A4F]'
+                      appliedCoupon ? 'text-[var(--color-berry)]' : 'text-[var(--color-danger)]'
                     }`}
                   >
                     {couponMsg}
@@ -422,22 +422,22 @@ export function CartDrawer({
 
         {/* Sticky summary footer */}
         {resolvedItems.length > 0 && (
-          <div className="px-6 py-5 border-t border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#140F13] space-y-3.5">
+          <div className="px-6 py-5 border-t border-[var(--color-line)] bg-[var(--color-surface-muted)] space-y-3.5">
             {freeThreshold > 0 && (
               <div className="space-y-1.5 pb-1">
-                <div className="flex items-center justify-between text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8]">
+                <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-muted)]">
                   <span>
                     {remainingForFree === 0
                       ? 'ارسال این سفارش برای شما رایگان است.'
                       : `${formatToman(remainingForFree)} تا ارسال رایگان`}
                   </span>
-                  <span className="tabular-nums font-semibold text-[#C62872] dark:text-[#F48FB1]">
+                  <span className="tabular-nums font-semibold text-[var(--color-berry)]">
                     {toPersianDigits(freeProgress)}٪
                   </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-[#EAE0DE] dark:bg-[#3A2233] overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-[var(--color-line)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#C62872] dark:bg-[#F48FB1] transition-all duration-300"
+                    className="h-full rounded-full bg-[var(--color-berry)] transition-all duration-300"
                     style={{ width: `${freeProgress}%` }}
                   />
                 </div>
@@ -445,23 +445,23 @@ export function CartDrawer({
             )}
 
             <div className="space-y-1.5 text-xs sm:text-sm">
-              <div className="flex justify-between text-[#6C4F5E] dark:text-[#C0B1B8]">
+              <div className="flex justify-between text-[var(--color-ink-muted)]">
                 <span>جمع کل اقلام</span>
                 <span className="tabular-nums">{formatToman(subtotal)}</span>
               </div>
               {discountAmount > 0 && (
-                <div className="flex justify-between text-[#C62872] dark:text-[#F48FB1] font-medium">
+                <div className="flex justify-between text-[var(--color-berry)] font-medium">
                   <span>تخفیف ({appliedCoupon?.code})</span>
                   <span className="tabular-nums">− {formatToman(discountAmount)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-[#6C4F5E] dark:text-[#C0B1B8]">
+              <div className="flex justify-between text-[var(--color-ink-muted)]">
                 <span>هزینه ارسال</span>
                 <span className="tabular-nums">
                   {shippingFee === 0 ? 'رایگان' : formatToman(shippingFee)}
                 </span>
               </div>
-              <div className="flex justify-between text-base font-bold text-[#2A1320] dark:text-white pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+              <div className="flex justify-between text-base font-bold text-[var(--color-ink)] pt-2 border-t border-[var(--color-line)]">
                 <span>مبلغ قابل پرداخت</span>
                 <span className="tabular-nums">{formatToman(total)}</span>
               </div>
@@ -472,7 +472,7 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={() => setStep('whatsapp')}
-                  className="w-full py-3 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-3 rounded-lg bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>تکمیل توضیحات و ثبت در واتساپ</span>
@@ -489,7 +489,7 @@ export function CartDrawer({
                     } catch { /* ignore */ }
                     handleWhatsappClick();
                   }}
-                  className="w-full py-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#C62872] text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] inline-flex items-center justify-center transition-colors"
+                  className="w-full py-2.5 rounded-lg border border-[var(--color-line)] hover:border-[var(--color-berry)] text-xs font-semibold text-[var(--color-ink)] dark:text-[var(--color-ink)] inline-flex items-center justify-center transition-colors"
                 >
                   ارسال سریع فقط لیست اقلام در واتساپ
                 </a>
@@ -504,7 +504,7 @@ export function CartDrawer({
                     api.trackEvent('whatsapp', 'checkout');
                     handleWhatsappClick();
                   }}
-                  className="w-full min-h-[48px] py-3 rounded-xl bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-md shadow-[#C62872]/25"
+                  className="w-full min-h-[48px] py-3 rounded-xl bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-md shadow-[var(--color-berry)]/25"
                 >
                   <MessageCircle className="w-5 h-5" aria-hidden />
                   <span>ثبت سفارش در واتساپ</span>
@@ -516,7 +516,7 @@ export function CartDrawer({
                   <button
                     type="button"
                     onClick={handleCopyMessage}
-                    className="py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-medium text-[#2A1320] dark:text-[#E0D5DA] hover:border-[#C62872] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2 rounded-lg border border-[var(--color-line)] text-xs font-medium text-[var(--color-ink)] dark:text-[var(--color-ink-muted)] hover:border-[var(--color-berry)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? 'کپی شد' : 'کپی متن'}</span>
@@ -529,7 +529,7 @@ export function CartDrawer({
                       setCouponInput('');
                       setStep('bag');
                     }}
-                    className="py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#9E2A4F] cursor-pointer"
+                    className="py-2 rounded-lg border border-[var(--color-line)] text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] cursor-pointer"
                   >
                     خالی کردن سبد
                   </button>

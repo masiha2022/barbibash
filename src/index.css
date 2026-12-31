@@ -302,3 +302,45 @@
 @media (min-width: 768px) {
   .bb-filter-sticky { top: 4rem; padding-block: 0.7rem; }
 }
+
+
+/* Form field primitive */
+.bb-input {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.bb-input:focus {
+  outline: none;
+  border-color: var(--color-berry);
+  box-shadow: var(--shadow-focus);
+}
+.bb-input::placeholder { color: var(--color-ink-subtle); }
+
+/* Mobile: keep filter sticky under header; search stays in header */
+@media (max-width: 767px) {
+  .bb-filter-sticky {
+    top: 3.5rem;
+    z-index: 30;
+    background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    margin-inline: -0.25rem;
+    padding-inline: 0.25rem;
+  }
+}
+
+/* Empty catalog primary CTA already uses tokens; reinforce surface */
+.bb-empty-state {
+  padding-block: 3.5rem;
+  padding-inline: 1rem;
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-2xl);
+}

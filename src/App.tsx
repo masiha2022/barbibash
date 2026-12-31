@@ -774,7 +774,7 @@ export default function App() {
             <div className="h-4 w-72 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
           </div>
           <SkeletonGrid count={8} />
-          <p className="mt-8 text-center text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">
+          <p className="mt-8 text-center text-sm text-[var(--color-ink-muted)]">
             در حال بارگذاری فروشگاه باربی باش...
           </p>
         </div>
@@ -785,11 +785,11 @@ export default function App() {
   if (loadError || !settings) {
     return (
       <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-[#1E111A] p-8 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] text-center space-y-4">
+        <div className="max-w-md w-full bg-white dark:bg-[#1E111A] p-8 rounded-xl border border-[var(--color-line)] text-center space-y-4">
           <h1 className="text-lg font-bold text-[#2A1320] dark:text-[#FDF2F6]">
             امکان دریافت اطلاعات وجود ندارد
           </h1>
-          <p className="text-sm text-[#6C4F5E] dark:text-[#C0B1B8]">
+          <p className="text-sm text-[var(--color-ink-muted)]">
             {loadError || 'اتصال با سرور برقرار نشد.'}
           </p>
           <button
@@ -987,7 +987,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="منو"
-              className="md:hidden w-10 h-10 flex items-center justify-center rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-[#2A1320] dark:text-[#FDF2F6] cursor-pointer"
+              className="md:hidden w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--color-line)] text-[#2A1320] dark:text-[#FDF2F6] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -996,7 +996,7 @@ export default function App() {
 
         {/* Mobile menu dropdown */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] px-5 py-3 flex flex-col gap-1 text-sm font-medium text-[#473B41] dark:text-[#E0D5DA]">
+          <div className="md:hidden border-t border-[var(--color-line)] bg-white dark:bg-[#1E111A] px-5 py-3 flex flex-col gap-1 text-sm font-medium text-[#473B41] dark:text-[#E0D5DA]">
             <button
               type="button"
               onClick={() => scrollToSection('products')}
@@ -1114,7 +1114,7 @@ export default function App() {
                       type="button"
                       onClick={() => openProductPage(item)}
                       style={{ animationDelay: `${idx * 70}ms` }}
-                      className="animate-card-rise group flex items-center gap-4 p-3.5 rounded-2xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#EC4899]/60 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#C62872]/10 transition-all duration-200 text-right cursor-pointer"
+                      className="animate-card-rise group flex items-center gap-4 p-3.5 rounded-2xl bg-white dark:bg-[#1E111A] border border-[var(--color-line)] hover:border-[#EC4899]/60 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#C62872]/10 transition-all duration-200 text-right cursor-pointer"
                     >
                       <div className="w-24 h-20 rounded-xl overflow-hidden bg-white border border-[#F8E9F0] shrink-0 transition-transform duration-300 group-hover:scale-105">
                         <StudioVessel
@@ -1145,7 +1145,7 @@ export default function App() {
             <section id="products" tabIndex={-1} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7 outline-none">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                  <p className="text-xs font-medium text-[var(--color-ink-muted)]">
                     مجموعه منتخب باربی باش
                   </p>
                   <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">
@@ -1165,7 +1165,7 @@ export default function App() {
                         setSearchFocused(true);
                       }}
                       placeholder="جستجوی محصول، کشور یا کد..."
-                      className="w-full pr-9 pl-8 py-2 text-xs rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                      className="w-full pr-9 pl-8 py-2 text-xs rounded-lg border border-[var(--color-line)] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
                     />
                     {searchQuery && (
                       <button
@@ -1180,9 +1180,9 @@ export default function App() {
 
                     {/* Instant Search Preview Dropdown */}
                     {searchFocused && searchQuery.trim().length > 0 && (
-                      <div className="absolute right-0 left-0 top-full mt-1.5 z-30 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] shadow-xl overflow-hidden">
+                      <div className="absolute right-0 left-0 top-full mt-1.5 z-30 rounded-xl border border-[var(--color-line)] bg-white dark:bg-[#1E111A] shadow-xl overflow-hidden">
                         {instantMatches.length === 0 ? (
-                          <p className="px-4 py-3 text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+                          <p className="px-4 py-3 text-xs text-[var(--color-ink-muted)]">
                             نتیجه‌ای برای «{searchQuery}» یافت نشد.
                           </p>
                         ) : (
@@ -1197,7 +1197,7 @@ export default function App() {
                                 }}
                                 className="w-full px-3 py-2.5 flex items-center gap-3 text-right hover:bg-[#FFF7FA] dark:hover:bg-[#241B21] transition-colors cursor-pointer"
                               >
-                                <div className="w-11 h-9 rounded-md overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-[#FFFFFF] dark:bg-[#241B21]">
+                                <div className="w-11 h-9 rounded-md overflow-hidden border border-[var(--color-line)] shrink-0 bg-[#FFFFFF] dark:bg-[#241B21]">
                                   <StudioVessel
                                     theme={item.vesselTheme}
                                     imageUrl={item.imageUrl}
@@ -1209,7 +1209,7 @@ export default function App() {
                                   <p className="text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] truncate">
                                     {item.name}
                                   </p>
-                                  <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] tabular-nums">
+                                  <p className="text-[11px] text-[var(--color-ink-muted)] tabular-nums">
                                     {formatToman(item.price)}
                                     {!item.inStock || item.stock <= 0 ? ' · ناموجود' : ''}
                                   </p>
@@ -1227,7 +1227,7 @@ export default function App() {
                       value={selectedOrigin}
                       onChange={(e) => setSelectedOrigin(e.target.value)}
                       aria-label="فیلتر کشور سازنده"
-                      className="px-3 py-2 text-xs font-medium rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                      className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-line)] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
                     >
                       <option value="all">همه کشورها</option>
                       {availableOrigins.map((origin) => (
@@ -1252,7 +1252,7 @@ export default function App() {
                           className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border cursor-pointer ${
                             priceMax === opt.value
                               ? 'bg-[#C62872] text-white border-[#C62872]'
-                              : 'border-[#F1DBE4] dark:border-[#3A2233] text-[#6C4F5E] dark:text-[#C0B1B8] hover:border-[#C62872]'
+                              : 'border-[var(--color-line)] text-[var(--color-ink-muted)] hover:border-[#C62872]'
                           }`}
                         >
                           {opt.label}
@@ -1264,7 +1264,7 @@ export default function App() {
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                     aria-label="مرتب‌سازی محصولات"
-                    className="px-3 py-2 text-xs font-medium rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                    className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-line)] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
                   >
                     <option value="featured">پیشنهاد ویژه</option>
                     <option value="price-asc">ارزان‌ترین</option>
@@ -1276,7 +1276,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setCompareOpen(true)}
-                    className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] hover:border-[#C62872] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--color-line)] bg-white dark:bg-[#1E111A] text-[#2A1320] dark:text-[#FDF2F6] hover:border-[#C62872] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     <Scale className="w-3.5 h-3.5 text-[#C62872] dark:text-[#F48FB1]" />
                     <span className="tabular-nums">
@@ -1287,7 +1287,7 @@ export default function App() {
               </div>
 
               {/* Curated collection tabs: پرفروش / محبوب / تخفیف ویژه */}
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-line)] pb-3">
                 <div className="flex items-center gap-6 overflow-x-auto max-w-full">
                   {(
                     [
@@ -1303,8 +1303,8 @@ export default function App() {
                       onClick={() => setSelectedTag(item.id)}
                       className={`relative pb-2 -mb-[13px] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         selectedTag === item.id
-                          ? 'text-[#C62872] dark:text-[#F48FB1] border-b-2 border-[#C62872] dark:border-[#F48FB1]'
-                          : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white border-b-2 border-transparent'
+                          ? 'text-[var(--color-berry)] border-b-2 border-[var(--color-berry)]'
+                          : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] border-b-2 border-transparent'
                       }`}
                     >
                       <span>{item.label}</span>
@@ -1318,7 +1318,7 @@ export default function App() {
 
               {/* Category filter bar + In-stock toggle (sticky) */}
               <div className="bb-filter-sticky flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-1.5 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto max-w-full">
+                <div className="flex items-center gap-1.5 p-1 bg-[var(--color-surface-muted)] rounded-lg overflow-x-auto max-w-full">
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('all')}
@@ -1347,12 +1347,12 @@ export default function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4">
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8] cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--color-ink-muted)] cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={onlyInStock}
                       onChange={(e) => setOnlyInStock(e.target.checked)}
-                      className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                      className="w-4 h-4 accent-[var(--color-berry)] rounded cursor-pointer"
                     />
                     <span>فقط کالاهای موجود</span>
                   </label>
@@ -1361,8 +1361,8 @@ export default function App() {
                     onClick={() => setOnlyWishlist((v) => !v)}
                     className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       onlyWishlist
-                        ? 'text-[#C62872] dark:text-[#F48FB1]'
-                        : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320]'
+                        ? 'text-[var(--color-berry)]'
+                        : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
                     }`}
                   >
                     <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-current' : ''}`} />
@@ -1406,7 +1406,7 @@ export default function App() {
                       <article
                         key={product.id}
                         style={{ animationDelay: `${Math.min(idx % 9, 8) * 45}ms` }}
-                        className="animate-card-rise group bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:border-[#EC4899]/55 hover:shadow-xl hover:shadow-[#C62872]/12"
+                        className="animate-card-rise group bg-white dark:bg-[#1E111A] rounded-2xl border border-[var(--color-line)] overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:border-[#EC4899]/55 hover:shadow-xl hover:shadow-[#C62872]/12"
                       >
                         <div className="relative aspect-[4/3] w-full bg-white border-b border-[#F8E9F0] dark:border-[#3A2233] overflow-hidden">
                           <button
@@ -1485,7 +1485,7 @@ export default function App() {
                               {product.name}
                             </h3>
                             {rating && (
-                              <div className="flex items-center gap-1 text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8]">
+                              <div className="flex items-center gap-1 text-[11px] text-[var(--color-ink-muted)]">
                                 <Star className="w-3 h-3 fill-[#C99145] text-[#C99145]" />
                                 <span className="font-semibold text-[#2A1320] dark:text-[#FDF2F6] tabular-nums">
                                   {toPersianDigits(rating.avg.toFixed(1))}
@@ -1528,7 +1528,7 @@ export default function App() {
                                 className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                                   isCompared
                                     ? 'border-[#C62872] bg-[#C62872]/10 text-[#C62872] dark:text-[#F48FB1]'
-                                    : 'border-[#F1DBE4] dark:border-[#3A2233] text-[#8E6E7F] hover:border-[#C62872] hover:text-[#C62872]'
+                                    : 'border-[var(--color-line)] text-[#8E6E7F] hover:border-[#C62872] hover:text-[#C62872]'
                                 }`}
                               >
                                 <Scale className="w-3.5 h-3.5" />
@@ -1539,7 +1539,7 @@ export default function App() {
                                 onClick={() =>
                                   handleAddToCart(product.id, product.variants?.[0]?.id, 1)
                                 }
-                                className="px-4 py-2 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] hover:border-[#C62872] hover:bg-gradient-to-l hover:from-[#C62872] hover:to-[#EC4899] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
+                                className="px-4 py-2 rounded-xl border border-[var(--color-line)] bg-[#FFF7FA] dark:bg-[#281823] hover:border-[#C62872] hover:bg-gradient-to-l hover:from-[#C62872] hover:to-[#EC4899] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[#2A1320] dark:text-[#FDF2F6] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>افزودن</span>
@@ -1565,7 +1565,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setVisibleCount(filteredProducts.length)}
-                    className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white underline cursor-pointer"
+                    className="text-xs font-medium text-[var(--color-ink-muted)] hover:text-[#2A1320] dark:hover:text-white underline cursor-pointer"
                   >
                     نمایش همه {toPersianDigits(filteredProducts.length)} محصول
                   </button>
@@ -1587,13 +1587,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openAdvisorPage}
-                  className="text-right rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] p-5 sm:p-6 hover:border-[#C62872]/50 transition-colors cursor-pointer group"
+                  className="text-right rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[#1E111A] p-5 sm:p-6 hover:border-[#C62872]/50 transition-colors cursor-pointer group"
                 >
                   <p className="text-xs font-medium text-[#C62872] mb-1">ابزار تخصصی</p>
                   <p className="text-base font-bold text-[#2A1320] dark:text-white group-hover:text-[#C62872] transition-colors">
                     مشاور هوشمند تناسب اندام
                   </p>
-                  <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] mt-2 leading-relaxed">
+                  <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">
                     محاسبه BMI، کالری و پیشنهاد محصول مناسب — در صفحه اختصاصی
                   </p>
                   <span className="inline-block mt-3 text-xs font-semibold text-[#C62872]">ورود به مشاور ←</span>
@@ -1601,13 +1601,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openJournalPage}
-                  className="text-right rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] p-5 sm:p-6 hover:border-[#C62872]/50 transition-colors cursor-pointer group"
+                  className="text-right rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[#1E111A] p-5 sm:p-6 hover:border-[#C62872]/50 transition-colors cursor-pointer group"
                 >
                   <p className="text-xs font-medium text-[#C62872] mb-1">محتوا و آموزش</p>
                   <p className="text-base font-bold text-[#2A1320] dark:text-white group-hover:text-[#C62872] transition-colors">
                     مجله سلامت
                   </p>
-                  <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] mt-2 leading-relaxed">
+                  <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">
                     همه مقالات علمی و کاربردی در یک صفحه — بدون شلوغی صفحه اصلی
                   </p>
                   <span className="inline-block mt-3 text-xs font-semibold text-[#C62872]">مشاهده مقالات ←</span>
@@ -1643,7 +1643,7 @@ export default function App() {
                         key={product.id}
                         type="button"
                         onClick={() => openProductPage(product)}
-                        className="min-w-[140px] max-w-[140px] p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-right hover:border-[#C62872] cursor-pointer"
+                        className="min-w-[140px] max-w-[140px] p-3 rounded-xl border border-[var(--color-line)] bg-white dark:bg-[#1E111A] text-right hover:border-[#C62872] cursor-pointer"
                       >
                         <div className="w-full h-20 rounded-lg overflow-hidden mb-2 bg-[#FFF7FA]">
                           <StudioVessel theme={product.vesselTheme} imageUrl={product.imageUrl} alt={product.name} sku={product.sku} />
@@ -1659,14 +1659,14 @@ export default function App() {
             <section id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 lg:py-10 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+                  <p className="text-xs font-medium text-[var(--color-ink-muted)]">
                     مجله سلامت و سبک زندگی
                   </p>
                   <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1320] dark:text-[#FDF2F6]">
                     راهنمای علمی و کاربردی
                   </h2>
                 </div>
-                <p className="text-xs text-[#6C4F5E] dark:text-[#C0B1B8] max-w-sm leading-relaxed">
+                <p className="text-xs text-[var(--color-ink-muted)] max-w-sm leading-relaxed">
                   راهنمای انتخاب مکمل، نکات کاهش وزن و مقالات کاربردی تناسب اندام — همه در یک‌جا.
                 </p>
               </div>
@@ -1687,10 +1687,10 @@ export default function App() {
                     key={article.id}
                     type="button"
                     onClick={() => openArticlePage(article)}
-                    className="text-right rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#D6C6C2] dark:hover:border-[#4A3944] transition-colors flex flex-col overflow-hidden cursor-pointer group"
+                    className="text-right rounded-xl bg-white dark:bg-[#1E111A] border border-[var(--color-line)] hover:border-[#D6C6C2] dark:hover:border-[#4A3944] transition-colors flex flex-col overflow-hidden cursor-pointer group"
                   >
                     {article.imageUrl && (
-                      <div className="aspect-[16/10] w-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden border-b border-[#F1DBE4] dark:border-[#3A2233]">
+                      <div className="aspect-[16/10] w-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden border-b border-[var(--color-line)]">
                         <img
                           src={article.imageUrl}
                           alt={article.title}
@@ -1701,7 +1701,7 @@ export default function App() {
                       </div>
                     )}
                     <div className="p-6 flex-1 flex flex-col gap-3.5">
-                      <div className="flex items-center justify-between text-xs text-[#6C4F5E] dark:text-[#C0B1B8]">
+                      <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)]">
                         <span>{article.category} · {article.readTime}</span>
                         <span className="font-serif text-lg text-[#8E6E7F]">
                           {toPersianDigits(`0${index + 1}`)}
@@ -1726,7 +1726,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] no-print">
+      <footer className="border-t border-[var(--color-line)] bg-white dark:bg-[#1E111A] no-print">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 flex flex-col gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -1735,7 +1735,7 @@ export default function App() {
                 بدون عوارض آزاردهنده · بدون بازگشت وزن با مصرف منظم · تضمین بهترین قیمت · مکمل غذایی است.
               </p>
             </div>
-            <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[var(--color-ink-muted)]">
               <button type="button" onClick={() => scrollToSection('products')} className="hover:text-[#C62872] cursor-pointer">فروشگاه</button>
               <button type="button" onClick={openAdvisorPage} className="hover:text-[#C62872] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[#C62872] cursor-pointer">مجله</button>
@@ -1743,7 +1743,7 @@ export default function App() {
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[#C62872] cursor-pointer">سوالات متداول</button>
             </nav>
           </div>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#F1DBE4] dark:border-[#3A2233] pt-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[var(--color-line)] pt-4">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               {settings.whatsappNumber ? (
                 <a
@@ -1760,7 +1760,7 @@ export default function App() {
                   href={`https://instagram.com/${settings.instagramHandle.replace(/^@/, '')}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#C62872] text-[#6C4F5E] dark:text-[#C0B1B8]"
+                  className="hover:text-[#C62872] text-[var(--color-ink-muted)]"
                 >
                   اینستاگرام
                 </a>
@@ -1770,7 +1770,7 @@ export default function App() {
                   href={`https://t.me/${settings.telegramHandle.replace(/^@/, '')}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#C62872] text-[#6C4F5E] dark:text-[#C0B1B8]"
+                  className="hover:text-[#C62872] text-[var(--color-ink-muted)]"
                 >
                   تلگرام
                 </a>
