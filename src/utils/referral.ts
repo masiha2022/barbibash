@@ -1,49 +1,61 @@
-/**
- * سیستم ارجاع ساده (کد معرف)
- * پوشش پیشنهاد: 71
- * کد در localStorage ذخیره می‌شود و هنگام ثبت سفارش به پیام واتساپ اضافه می‌گردد.
- */
+/** توابع کمکی رفرال */
 
-const REF_KEY = 'bb_ref_code';
-const REF_PARAM = 'ref';
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export function captureReferralFromUrl() {
-  if (typeof window === 'undefined') return;
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get(REF_PARAM);
-  if (code && code.length >= 3 && code.length <= 20) {
-    try {
-      localStorage.setItem(REF_KEY, code.trim().toUpperCase());
-    } catch {
-      /* ignore */
-    }
+/** تولید کد رفرال کوتاه و خوانا */
+export function generateReferralCode(prefix = 'BB'): string {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
   }
+  return `${prefix}-${code}`;
 }
 
-export function getReferralCode(): string | null {
+/** ساخت لینک رفرال */
+export function buildReferralLink(baseUrl: string, code: string): string {
+  const url = new URL(baseUrl);
+  url.searchParams.set('ref', code);
+  return url.toString();
+}
+
+/** جایگزینی placeholderها در متن پست */
+export function renderPromoPost(
+  template: string,
+  code: string,
+  baseUrl: string
+): string {
+  const link = buildReferralLink(baseUrl, code);
+  return template
+    .replace(/\{\{link\}\}/g, link)
+    .replace(/\{\{code\}\}/g, code)
+    .replace(/\{\{url\}\}/g, link);
+}
+
+/** خواندن کد رفرال از URL فعلی */
+export function getRefFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const ref = params.get('ref') || params.get('referral');
+  return ref ? ref.trim().toUpperCase() : null;
+}
+
+/** ذخیره موقت کد معرف در localStorage تا زمان ثبت‌نام */
+export function savePendingReferral(code: string) {
   try {
-    return localStorage.getItem(REF_KEY);
+    localStorage.setItem('pending_ref', code);
+  } catch {}
+}
+
+export function getPendingReferral(): string | null {
+  try {
+    return localStorage.getItem('pending_ref');
   } catch {
     return null;
   }
 }
 
-export function clearReferralCode() {
+export function clearPendingReferral() {
   try {
-    localStorage.removeItem(REF_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-/** افزودن کد معرف به پیام واتساپ */
-export function appendReferralToMessage(message: string): string {
-  const code = getReferralCode();
-  if (!code) return message;
-  return message + `\n\nکد معرف: ${code}`;
-}
-
-/** تولید لینک ارجاع برای مشتری */
-export function buildReferralLink(baseUrl: string, code: string): string {
-  return `${baseUrl}?${REF_PARAM}=${encodeURIComponent(code)}`;
+    localStorage.removeItem('pending_ref');
+  } catch {}
 }
