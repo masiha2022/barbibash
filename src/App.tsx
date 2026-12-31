@@ -1171,6 +1171,23 @@ export default function App() {
                 </div>
               )}
             </section>
+            {/* طرح معرفی — بنر و دکمه‌های ثبت‌نام / ورود / داشبورد */}
+            <ReferralPromoSection
+              brandName={settings?.brandName || 'باربی باش'}
+              onRegister={() => {
+                setReferralTab('register');
+                setReferralOpen(true);
+              }}
+              onLogin={() => {
+                setReferralTab('login');
+                setReferralOpen(true);
+              }}
+              onDashboard={() => {
+                setReferralTab('dashboard');
+                setReferralOpen(true);
+              }}
+            />
+
 
             {/* Section 2: Featured Catalog */}
             <section id="products" tabIndex={-1} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-12 space-y-5 outline-none">
