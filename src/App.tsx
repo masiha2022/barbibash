@@ -34,8 +34,8 @@ import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
-import { ReferralModal } from './components/ReferralModal';
-import { ReferralPromoSection } from './components/ReferralPromoSection';
+import { CustomerAuthModal } from './components/CustomerAuthModal';
+import { ClubIntroPopup } from './components/ClubIntroPopup';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { captureReferralFromUrl } from './utils/referral';
@@ -101,8 +101,8 @@ export default function App() {
   });
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [referralOpen, setReferralOpen] = useState(false);
-  const [referralTab, setReferralTab] = useState<'register' | 'login' | 'dashboard' | 'profile'>('register');
+  const [customerAuthOpen, setCustomerAuthOpen] = useState(false);
+  const [customerAuthView, setCustomerAuthView] = useState<'auth' | 'dashboard' | 'profile'>('auth');
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -1006,6 +1006,16 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setCustomerAuthView('auth');
+                setCustomerAuthOpen(true);
+              }}
+              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-[var(--color-berry)] hover:opacity-95 cursor-pointer shrink-0"
+            >
+              ورود
+            </button>
+            <button
+              type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="منو"
               className="md:hidden w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--color-line)] text-[var(--color-ink)] dark:text-[var(--color-ink)] cursor-pointer"
@@ -1053,11 +1063,11 @@ export default function App() {
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                setReferralOpen(true);
+                setCustomerAuthView('auth'); setCustomerAuthOpen(true);
               }}
               className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
-              ثبت‌نام طرح معرفی دوستان
+              ورود / باشگاه مشتریان
             </button>
           </div>
         )}
@@ -1171,25 +1181,7 @@ export default function App() {
                 </div>
               )}
             </section>
-            {/* طرح معرفی — بنر و دکمه‌های ثبت‌نام / ورود / داشبورد */}
-            <ReferralPromoSection
-              brandName={settings?.brandName || 'باربی باش'}
-              onRegister={() => {
-                setReferralTab('register');
-                setReferralOpen(true);
-              }}
-              onLogin={() => {
-                setReferralTab('login');
-                setReferralOpen(true);
-              }}
-              onDashboard={() => {
-                setReferralTab('dashboard');
-                setReferralOpen(true);
-              }}
-            />
-
-
-            {/* Section 2: Featured Catalog */}
+{/* Section 2: Featured Catalog */}
             <section id="products" tabIndex={-1} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-12 space-y-5 outline-none">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-1.5">
@@ -1723,7 +1715,7 @@ export default function App() {
               <button type="button" onClick={openAdvisorPage} className="hover:text-[var(--color-berry)] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[var(--color-berry)] cursor-pointer">مجله</button>
               <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">پیگیری سفارش</button>
-              <button type="button" onClick={() => setReferralOpen(true)} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">ثبت‌نام طرح معرفی / کد معرف</button>
+              <button type="button" onClick={() => { setCustomerAuthView('auth'); setCustomerAuthOpen(true); }} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">باشگاه مشتریان</button>
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[var(--color-berry)] cursor-pointer">سوالات متداول</button>
             </nav>
           </div>
@@ -1787,7 +1779,21 @@ export default function App() {
         onAddToCart={handleAddToCart}
       />
 
-      <ReferralModal open={referralOpen} initialTab={referralTab} onClose={() => setReferralOpen(false)} />
+      
+
+      <CustomerAuthModal
+        open={customerAuthOpen}
+        initialView={customerAuthView}
+        onClose={() => setCustomerAuthOpen(false)}
+      />
+
+      <ClubIntroPopup
+        enabled={view === 'store'}
+        onJoin={() => {
+          setCustomerAuthView('auth');
+          setCustomerAuthOpen(true);
+        }}
+      />
 
       <AboutFaqModal
         key={infoModalTab}

@@ -1,10 +1,11 @@
-/** توابع کمکی رفرال + پروفایل محلی */
+/** رفرال + نشست باشگاه مشتریان */
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PENDING_KEY = 'pending_ref';
-const SESSION_KEY = 'barbibash_referral_session';
+const SESSION_KEY = 'barbibash_customer_session';
+const POPUP_KEY = 'barbibash_club_popup_seen';
 
-export type ReferralSession = {
+export type CustomerSession = {
   phone: string;
   referralCode: string;
   name: string;
@@ -83,7 +84,7 @@ export function captureReferralFromUrl(): string | null {
   }
 }
 
-export function saveSession(session: ReferralSession) {
+export function saveSession(session: CustomerSession) {
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
@@ -91,10 +92,10 @@ export function saveSession(session: ReferralSession) {
   }
 }
 
-export function getSession(): ReferralSession | null {
+export function getSession(): CustomerSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as ReferralSession) : null;
+    return raw ? (JSON.parse(raw) as CustomerSession) : null;
   } catch {
     return null;
   }
@@ -108,6 +109,21 @@ export function clearSession() {
   }
 }
 
-/** سازگاری با نام‌های قبلی */
+export function hasSeenClubPopup(): boolean {
+  try {
+    return localStorage.getItem(POPUP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markClubPopupSeen() {
+  try {
+    localStorage.setItem(POPUP_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
 export const saveLocalReferralUser = saveSession;
 export const getLocalReferralUser = getSession;

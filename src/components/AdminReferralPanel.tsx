@@ -1,6 +1,5 @@
 /**
- * پنل ادمین: تنظیمات طرح + لیست اعضا
- * در AdminPanel با tab === 'referral' رندر شود
+ * ادمین: باشگاه مشتریان — تنظیمات طرح + بانک اعضا
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { ReferralSettings, ReferralUser } from '../types-referral';
@@ -12,6 +11,7 @@ export function AdminReferralPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [q, setQ] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -25,7 +25,7 @@ export function AdminReferralPanel() {
       if (sData.settings) setSettings({ ...DEFAULT_REFERRAL_SETTINGS, ...sData.settings });
       if (uData.users) setUsers(uData.users);
     } catch {
-      setMsg('خطا در بارگذاری');
+      setMsg('خطا در بارگذاری باشگاه مشتریان');
     } finally {
       setLoading(false);
     }
@@ -56,23 +56,34 @@ export function AdminReferralPanel() {
     }
   }
 
+  const filtered = users.filter((u) => {
+    if (!q.trim()) return true;
+    const s = q.trim().toLowerCase();
+    return (
+      u.name.toLowerCase().includes(s) ||
+      u.phone.includes(s) ||
+      u.referralCode.toLowerCase().includes(s) ||
+      (u.referredBy || '').toLowerCase().includes(s)
+    );
+  });
+
   if (loading) {
-    return <p className="text-sm text-[var(--color-ink-muted)] p-4">در حال بارگذاری طرح معرف...</p>;
+    return <p className="text-sm text-[var(--color-ink-muted)] p-4">در حال بارگذاری باشگاه مشتریان…</p>;
   }
 
   return (
     <div className="space-y-6" dir="rtl">
       <div>
-        <h2 className="text-lg font-bold text-[var(--color-ink)]">مدیریت طرح معرفی</h2>
+        <h2 className="text-lg font-bold text-[var(--color-ink)]">باشگاه مشتریان</h2>
         <p className="text-xs text-[var(--color-ink-muted)] mt-1">
-          تنظیم درصد تخفیف، سقف، متن پست تبلیغاتی و رصد اعضای ثبت‌نام‌شده
+          مدیریت اعضا، کدهای معرف، درصد تخفیف و متن پیام تبلیغاتی
         </p>
       </div>
 
       {msg && <p className="text-xs text-[var(--color-berry)]">{msg}</p>}
 
       <section className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 space-y-3">
-        <h3 className="text-sm font-bold">تنظیمات</h3>
+        <h3 className="text-sm font-bold">تنظیمات طرح معرفی</h3>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -83,15 +94,13 @@ export function AdminReferralPanel() {
         </label>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-[11px] text-[var(--color-ink-muted)]">درصد به ازای هر نفر</label>
+            <label className="text-[11px] text-[var(--color-ink-muted)]">٪ تخفیف به ازای هر نفر</label>
             <input
               type="number"
               min={1}
               max={20}
               value={settings.percentPerReferral}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, percentPerReferral: Number(e.target.value) || 1 }))
-              }
+              onChange={(e) => setSettings((s) => ({ ...s, percentPerReferral: Number(e.target.value) || 1 }))}
               className="w-full h-10 px-2 rounded-lg border border-[var(--color-line)] text-sm"
             />
           </div>
@@ -102,16 +111,14 @@ export function AdminReferralPanel() {
               min={1}
               max={100}
               value={settings.maxDiscountPercent}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, maxDiscountPercent: Number(e.target.value) || 30 }))
-              }
+              onChange={(e) => setSettings((s) => ({ ...s, maxDiscountPercent: Number(e.target.value) || 30 }))}
               className="w-full h-10 px-2 rounded-lg border border-[var(--color-line)] text-sm"
             />
           </div>
         </div>
         <div>
           <label className="text-[11px] text-[var(--color-ink-muted)]">
-            متن پست تبلیغاتی (از {'{{link}}'} و {'{{code}}'} استفاده کنید)
+            متن پیام تبلیغاتی ({'{{link}}'} و {'{{code}}'})
           </label>
           <textarea
             rows={8}
@@ -131,11 +138,19 @@ export function AdminReferralPanel() {
       </section>
 
       <section className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-bold">بانک اعضا ({users.length})</h3>
-          <button type="button" onClick={() => void load()} className="text-xs text-[var(--color-berry)]">
-            بروزرسانی
-          </button>
+          <div className="flex gap-2">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="جستجو نام / موبایل / کد"
+              className="h-9 px-2 rounded-lg border border-[var(--color-line)] text-xs w-44"
+            />
+            <button type="button" onClick={() => void load()} className="text-xs text-[var(--color-berry)] px-2">
+              بروزرسانی
+            </button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-right">
@@ -147,10 +162,11 @@ export function AdminReferralPanel() {
                 <th className="py-2 px-1">معرف</th>
                 <th className="py-2 px-1">امتیاز</th>
                 <th className="py-2 px-1">تخفیف</th>
+                <th className="py-2 px-1">وضعیت</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {filtered.map((u) => (
                 <tr key={u.id} className="border-b border-[var(--color-line)]/60">
                   <td className="py-2 px-1">{u.name}</td>
                   <td className="py-2 px-1 font-mono">{u.phone}</td>
@@ -158,12 +174,13 @@ export function AdminReferralPanel() {
                   <td className="py-2 px-1 font-mono">{u.referredBy || '—'}</td>
                   <td className="py-2 px-1">{u.points}</td>
                   <td className="py-2 px-1">{u.discountPercent}٪</td>
+                  <td className="py-2 px-1">{u.status === 'active' ? 'فعال' : 'مسدود'}</td>
                 </tr>
               ))}
-              {users.length === 0 && (
+              {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-[var(--color-ink-muted)]">
-                    هنوز عضوی ثبت نشده
+                  <td colSpan={7} className="py-6 text-center text-[var(--color-ink-muted)]">
+                    عضوی یافت نشد
                   </td>
                 </tr>
               )}

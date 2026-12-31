@@ -932,7 +932,7 @@ export function AdminPanel({
                     { id: 'products' as const, label: 'محصولات', badge: toPersianDigits(products.length) },
                     { id: 'orders' as const, label: 'سفارش‌ها', badge: pendingOrders ? toPersianDigits(pendingOrders) : undefined },
                     { id: 'engagement' as const, label: 'تعامل', badge: pendingReviews ? toPersianDigits(pendingReviews) : undefined },
-                    { id: 'referral' as const, label: 'طرح معرف', badge: undefined as string | undefined },
+                    { id: 'referral' as const, label: 'باشگاه مشتریان', badge: undefined as string | undefined },
                   ] as const
                 ).map((item) => (
                   <button
