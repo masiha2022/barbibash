@@ -1,110 +1,133 @@
-import React, { useState } from 'react';
+/**
+ * داشبورد معرف: امتیاز، تخفیف، لینک و پست
+ */
+import { useEffect, useState } from 'react';
+import { buildReferralLink, getLocalReferralUser } from '../utils/referral';
+import type { ReferralUser } from '../types-referral';
 
 interface Props {
-  apiBase?: string;
+  onClose?: () => void;
 }
 
-export function ReferralDashboard({ apiBase = '' }: Props) {
+export function ReferralDashboard({ onClose }: Props) {
   const [phone, setPhone] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<{ user: any; promoPost: string } | null>(null);
+  const [user, setUser] = useState<ReferralUser | null>(null);
+  const [promoPost, setPromoPost] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  async function load() {
-    if (!phone.trim()) return;
+  useEffect(() => {
+    const local = getLocalReferralUser();
+    if (local?.phone) {
+      setPhone(local.phone);
+      void load(local.phone);
+    }
+  }, []);
+
+  async function load(p: string) {
     setLoading(true);
     setError('');
-    setData(null);
-
     try {
-      const res = await fetch(
-        `${apiBase}/api/referral/me?phone=${encodeURIComponent(phone.trim())}`
-      );
-      const json = await res.json();
-      if (!json.success) {
-        setError(json.error || 'یافت نشد');
+      const res = await fetch(`/api/referral/me?phone=${encodeURIComponent(p.replace(/\D/g, ''))}`);
+      const data = await res.json();
+      if (!data.success || !data.user) {
+        setError(data.error || 'کاربر یافت نشد');
+        setUser(null);
         return;
       }
-      setData({ user: json.user, promoPost: json.promoPost });
+      setUser(data.user);
+      setPromoPost(data.promoPost || '');
     } catch {
-      setError('خطا در ارتباط');
+      setError('خطا در ارتباط با سرور');
     } finally {
       setLoading(false);
     }
   }
 
+  const link =
+    user && typeof window !== 'undefined'
+      ? buildReferralLink(window.location.origin, user.referralCode)
+      : '';
+
   return (
-    <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 shadow-lg border border-zinc-200 dark:border-zinc-700">
-      <h3 className="text-lg font-bold mb-4">مشاهده وضعیت معرف من</h3>
+    <div className="bg-white dark:bg-[#1E111A] rounded-2xl p-5 sm:p-6 border border-[#F1DBE4] dark:border-[#3A2233] max-w-md w-full" dir="rtl">
+      <h3 className="text-lg font-bold text-[#2A1320] dark:text-white mb-3">داشبورد معرف</h3>
 
-      <div className="flex gap-2 mb-4">
-        <input
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="شماره موبایل ثبت‌نام‌شده"
-          className="flex-1 border rounded-xl px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800 outline-none focus:ring-2 focus:ring-emerald-500"
-          dir="ltr"
-        />
-        <button
-          onClick={load}
-          disabled={loading}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 rounded-xl font-medium disabled:opacity-60"
-        >
-          {loading ? '...' : 'مشاهده'}
-        </button>
-      </div>
-
-      {error && (
-        <div className="text-sm text-red-600 mb-3">{error}</div>
+      {!user && (
+        <div className="space-y-3">
+          <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="شماره موبایل ثبت‌نام‌شده"
+            className="w-full h-11 px-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#190E16] text-sm"
+          />
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => load(phone)}
+            className="w-full h-11 rounded-xl bg-[#C62872] text-white text-sm font-semibold"
+          >
+            {loading ? '...' : 'مشاهده وضعیت'}
+          </button>
+        </div>
       )}
 
-      {data && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3">
-              <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
-                {data.user.points}
-              </div>
-              <div className="text-xs text-zinc-500">معرف موفق</div>
+      {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
+
+      {user && (
+        <div className="space-y-4 mt-2">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-[#FFF0F5] dark:bg-[#2A1520] p-3 text-center">
+              <p className="text-[10px] text-[#6C4F5E]">معرفی موفق</p>
+              <p className="text-xl font-bold text-[#C62872]">{user.points}</p>
             </div>
-            <div className="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-3">
-              <div className="text-2xl font-bold text-amber-700 dark:text-amber-400">
-                {data.user.discountPercent}٪
-              </div>
-              <div className="text-xs text-zinc-500">تخفیف شما</div>
+            <div className="rounded-xl bg-[#FFF0F5] dark:bg-[#2A1520] p-3 text-center">
+              <p className="text-[10px] text-[#6C4F5E]">تخفیف شما</p>
+              <p className="text-xl font-bold text-[#C62872]">{user.discountPercent}٪</p>
             </div>
           </div>
 
           <div>
-            <p className="text-sm font-medium mb-1">کد معرف شما:</p>
-            <div className="font-mono text-lg bg-zinc-100 dark:bg-zinc-800 px-3 py-2 rounded-xl inline-block">
-              {data.user.referralCode}
-            </div>
+            <p className="text-xs text-[#6C4F5E] mb-1">کد معرف</p>
+            <p className="font-mono font-bold text-[#2A1320] dark:text-white">{user.referralCode}</p>
           </div>
 
           <div>
-            <p className="text-sm font-medium mb-1">پست آماده برای اشتراک‌گذاری:</p>
+            <p className="text-xs text-[#6C4F5E] mb-1">لینک اختصاصی</p>
+            <p className="text-xs break-all font-mono bg-[#FFF7FA] dark:bg-[#190E16] p-2 rounded-lg">{link}</p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold mb-1">پست تبلیغاتی</p>
             <textarea
               readOnly
-              value={data.promoPost}
+              value={promoPost}
               rows={7}
-              className="w-full text-sm bg-zinc-50 dark:bg-zinc-800 border rounded-xl p-3 font-mono"
-              onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+              className="w-full text-sm bg-[#FFF7FA] dark:bg-[#190E16] border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl p-3 font-mono"
             />
             <button
               type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(data.promoPost);
-                alert('کپی شد');
+              onClick={async () => {
+                await navigator.clipboard.writeText(promoPost || link);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
               }}
-              className="mt-2 w-full border border-emerald-600 text-emerald-700 dark:text-emerald-400 py-2 rounded-xl text-sm font-medium"
+              className="mt-2 w-full py-2.5 rounded-xl border border-[#C62872] text-[#C62872] text-sm font-semibold"
             >
-              کپی پست
+              {copied ? 'کپی شد ✓' : 'کپی پست'}
             </button>
           </div>
         </div>
       )}
+
+      {onClose && (
+        <button type="button" onClick={onClose} className="mt-4 w-full py-2 text-sm text-[#6C4F5E]">
+          بستن
+        </button>
+      )}
     </div>
   );
 }
+
+export default ReferralDashboard;

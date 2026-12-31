@@ -1,34 +1,34 @@
-/** تایپ‌های سیستم رفرال - به src/types.ts اضافه یا import شود */
+/** تایپ‌های سیستم رفرال */
 
 export interface ReferralUser {
-  id: string;                    // شناسه یکتا (معمولاً بر اساس phone یا telegramId)
+  id: string;
   name: string;
   phone: string;
   telegramId?: string;
-  referralCode: string;          // کد اختصاصی این کاربر (مثلاً BB-A1B2C3)
-  referredBy?: string;           // کد معرف
+  referralCode: string;
+  referredBy?: string;
   referredByUserId?: string;
-  points: number;                // تعداد معرف‌های موفق
-  discountPercent: number;       // درصد تخفیف فعلی (points * percentPerReferral)
+  points: number;
+  discountPercent: number;
   createdAt: string;
   lastActivityAt: string;
   status: 'active' | 'blocked';
 }
 
 export interface ReferralSettings {
-  percentPerReferral: number;    // پیش‌فرض: ۱
-  maxDiscountPercent: number;    // سقف تخفیف (مثلاً ۳۰)
-  promoPostTemplate: string;     // متن پست با placeholderهای {{link}} و {{code}}
-  minOrderForDiscount?: number;  // حداقل مبلغ سفارش برای اعمال تخفیف
+  percentPerReferral: number;
+  maxDiscountPercent: number;
+  promoPostTemplate: string;
+  minOrderForDiscount?: number;
   enabled: boolean;
   requirePhoneVerification?: boolean;
 }
 
 export interface ReferralLog {
   id: string;
-  userId: string;                // کسی که امتیاز گرفت
-  referredUserId: string;        // کسی که ثبت‌نام کرد
-  amount: number;                // مقدار امتیاز اضافه شده (معمولاً ۱)
+  userId: string;
+  referredUserId: string;
+  amount: number;
   createdAt: string;
   note?: string;
 }
@@ -37,7 +37,7 @@ export interface ReferralRegisterPayload {
   name: string;
   phone: string;
   telegramId?: string;
-  referralCode?: string;         // کد معرف (از URL)
+  referralCode?: string;
 }
 
 export interface ReferralRegisterResponse {

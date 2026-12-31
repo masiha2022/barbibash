@@ -34,6 +34,7 @@ import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
+import { ReferralModal } from './components/ReferralModal';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { captureReferralFromUrl } from './utils/referral';
@@ -99,6 +100,7 @@ export default function App() {
   });
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [referralOpen, setReferralOpen] = useState(false);
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -1045,6 +1047,16 @@ export default function App() {
             >
               پیگیری سفارش
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setReferralOpen(true);
+              }}
+              className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
+            >
+              باشگاه معرف‌ها / ثبت‌نام
+            </button>
           </div>
         )}
       </header>
@@ -1692,6 +1704,7 @@ export default function App() {
               <button type="button" onClick={openAdvisorPage} className="hover:text-[var(--color-berry)] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[var(--color-berry)] cursor-pointer">مجله</button>
               <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">پیگیری سفارش</button>
+              <button type="button" onClick={() => setReferralOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">باشگاه معرف‌ها</button>
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[var(--color-berry)] cursor-pointer">سوالات متداول</button>
             </nav>
           </div>
@@ -1754,6 +1767,8 @@ export default function App() {
         onToggleProduct={toggleCompareProduct}
         onAddToCart={handleAddToCart}
       />
+
+      <ReferralModal open={referralOpen} onClose={() => setReferralOpen(false)} />
 
       <AboutFaqModal
         key={infoModalTab}

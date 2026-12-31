@@ -2,6 +2,7 @@
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PENDING_KEY = 'pending_ref';
+const USER_KEY = 'barbibash_referral_user';
 
 /** تولید کد رفرال کوتاه و خوانا */
 export function generateReferralCode(prefix = 'BB'): string {
@@ -14,17 +15,18 @@ export function generateReferralCode(prefix = 'BB'): string {
 
 /** ساخت لینک رفرال */
 export function buildReferralLink(baseUrl: string, code: string): string {
-  const url = new URL(baseUrl);
-  url.searchParams.set('ref', code);
-  return url.toString();
+  try {
+    const url = new URL(baseUrl);
+    url.searchParams.set('ref', code);
+    return url.toString();
+  } catch {
+    const base = baseUrl.replace(/\/$/, '');
+    return `${base}/?ref=${encodeURIComponent(code)}`;
+  }
 }
 
 /** جایگزینی placeholderها در متن پست */
-export function renderPromoPost(
-  template: string,
-  code: string,
-  baseUrl: string
-): string {
+export function renderPromoPost(template: string, code: string, baseUrl: string): string {
   const link = buildReferralLink(baseUrl, code);
   return template
     .replace(/\{\{link\}\}/g, link)
@@ -40,7 +42,6 @@ export function getRefFromUrl(): string | null {
   return ref ? ref.trim().toUpperCase() : null;
 }
 
-/** ذخیره موقت کد معرف در localStorage تا زمان ثبت‌نام */
 export function savePendingReferral(code: string) {
   try {
     localStorage.setItem(PENDING_KEY, code.trim().toUpperCase());
@@ -65,10 +66,7 @@ export function clearPendingReferral() {
   }
 }
 
-/**
- * روی لود اول صفحه: کد ?ref= را از URL می‌خواند و ذخیره می‌کند.
- * همین تابعی است که App.tsx وارد می‌کند (رفع خطای MISSING_EXPORT).
- */
+/** App.tsx این را صدا می‌زند */
 export function captureReferralFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -83,5 +81,19 @@ export function captureReferralFromUrl(): string | null {
   }
 }
 
-/** alias سازگاری */
-export const captureRefFromUrl = captureReferralFromUrl;
+export function saveLocalReferralUser(user: { phone: string; referralCode: string; name?: string }) {
+  try {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getLocalReferralUser(): { phone: string; referralCode: string; name?: string } | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}

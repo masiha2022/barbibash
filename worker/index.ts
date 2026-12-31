@@ -1,4 +1,5 @@
 import seedData from './seed.json';
+import { handleReferralRequest } from './referral';
 
 interface KVNamespace {
   get(key: string, type?: 'text'): Promise<string | null>;
@@ -733,6 +734,12 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       }
     }
     return new Response('Not Found', { status: 404 });
+  }
+
+  // Referral system (register, me, settings, leaderboard)
+  {
+    const referralRes = await handleReferralRequest(request, url, env);
+    if (referralRes) return referralRes;
   }
 
   // Health

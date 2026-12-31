@@ -1,11 +1,19 @@
 /**
- * ماژول رفرال برای Cloudflare Worker
- * این فایل را در worker/ قرار دهید و از index.ts فراخوانی کنید.
+ * ماژول رفرال Cloudflare Worker
+ * از worker/index.ts با handleReferralRequest فراخوانی شود.
  */
 
-import type { Env } from './index'; // فرض بر وجود Env
+interface KVNamespace {
+  get(key: string, type?: 'text'): Promise<string | null>;
+  get(key: string, type: 'json'): Promise<unknown>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
 
-// اگر تایپ‌ها را جدا نگه می‌دارید، از types-referral کپی کنید
+export interface ReferralEnv {
+  BARBIBASH_KV?: KVNamespace;
+}
+
 interface ReferralUser {
   id: string;
   name: string;
@@ -57,6 +65,16 @@ const DEFAULT_SETTINGS: ReferralSettings = {
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
 function generateCode(prefix = 'BB'): string {
   let code = '';
   for (let i = 0; i < 6; i++) {
@@ -66,7 +84,7 @@ function generateCode(prefix = 'BB'): string {
 }
 
 function renderPromo(template: string, code: string, baseUrl: string): string {
-  const link = `${baseUrl.replace(/\/$/, '')}/?ref=${code}`;
+  const link = `${baseUrl.replace(/\/$/, '')}/?ref=${encodeURIComponent(code)}`;
   return template
     .replace(/\{\{link\}\}/g, link)
     .replace(/\{\{code\}\}/g, code)
@@ -85,7 +103,7 @@ async function getCodes(kv: KVNamespace): Promise<Record<string, string>> {
 
 async function getSettings(kv: KVNamespace): Promise<ReferralSettings> {
   const raw = await kv.get('referral:settings', 'json');
-  return { ...DEFAULT_SETTINGS, ...(raw as Partial<ReferralSettings> || {}) };
+  return { ...DEFAULT_SETTINGS, ...((raw as Partial<ReferralSettings>) || {}) };
 }
 
 async function saveUsers(kv: KVNamespace, users: Record<string, ReferralUser>) {
@@ -98,39 +116,27 @@ async function saveCodes(kv: KVNamespace, codes: Record<string, string>) {
 
 async function appendLog(kv: KVNamespace, log: ReferralLog) {
   const raw = await kv.get('referral:logs', 'json');
-  const logs = (raw as ReferralLog[]) || [];
+  const logs = Array.isArray(raw) ? (raw as ReferralLog[]) : [];
   logs.unshift(log);
-  // نگه داشتن فقط ۵۰۰ لاگ آخر
   await kv.put('referral:logs', JSON.stringify(logs.slice(0, 500)));
 }
 
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    },
-  });
-}
-
-/** هندلر اصلی رفرال - در index.ts صدا زده شود */
+/**
+ * اگر مسیر مربوط به رفرال بود Response برمی‌گرداند، وگرنه null
+ */
 export async function handleReferralRequest(
   request: Request,
-  env: Env,
-  pathname: string
+  url: URL,
+  env: ReferralEnv
 ): Promise<Response | null> {
-  if (!env.BARBIBASH_KV) {
-    return jsonResponse({ error: 'KV not configured' }, 500);
-  }
-
   const kv = env.BARBIBASH_KV;
-  const url = new URL(request.url);
+  if (!kv) return null;
+
+  const { pathname } = url;
   const method = request.method;
 
-  // CORS preflight
+  if (!pathname.startsWith('/api/referral')) return null;
+
   if (method === 'OPTIONS') {
     return new Response(null, {
       headers: {
@@ -141,39 +147,40 @@ export async function handleReferralRequest(
     });
   }
 
-  // ---------- GET /api/referral/settings ----------
+  // GET /api/referral/settings
   if (pathname === '/api/referral/settings' && method === 'GET') {
     const settings = await getSettings(kv);
     return jsonResponse({ success: true, settings });
   }
 
-  // ---------- POST /api/referral/settings (ادمین) ----------
+  // POST /api/referral/settings (ادمین ساده — بعداً با auth سفت شود)
   if (pathname === '/api/referral/settings' && method === 'POST') {
-    // اینجا باید احراز هویت ادمین را چک کنید (مثل بقیه APIهای ادمین)
     try {
-      const body = await request.json() as Partial<ReferralSettings>;
+      const body = (await request.json()) as Partial<ReferralSettings>;
       const current = await getSettings(kv);
       const updated = { ...current, ...body };
       await kv.put('referral:settings', JSON.stringify(updated));
       return jsonResponse({ success: true, settings: updated });
-    } catch (e) {
-      return jsonResponse({ error: 'Invalid body' }, 400);
+    } catch {
+      return jsonResponse({ success: false, error: 'Invalid body' }, 400);
     }
   }
 
-  // ---------- POST /api/referral/register ----------
+  // POST /api/referral/register
   if (pathname === '/api/referral/register' && method === 'POST') {
     try {
-      const body = await request.json() as {
-        name: string;
-        phone: string;
+      const body = (await request.json()) as {
+        name?: string;
+        phone?: string;
         telegramId?: string;
         referralCode?: string;
       };
 
-      const name = (body.name || '').trim();
-      const phone = (body.phone || '').replace(/\D/g, '');
-      const incomingCode = (body.referralCode || '').trim().toUpperCase();
+      const name = String(body.name || '').trim();
+      const phone = String(body.phone || '').replace(/\D/g, '');
+      const incomingCode = String(body.referralCode || '')
+        .trim()
+        .toUpperCase();
 
       if (!name || phone.length < 10) {
         return jsonResponse({ success: false, error: 'نام و شماره موبایل معتبر الزامی است' }, 400);
@@ -187,8 +194,7 @@ export async function handleReferralRequest(
       const users = await getUsers(kv);
       const codes = await getCodes(kv);
 
-      // جلوگیری از ثبت‌نام تکراری بر اساس شماره
-      const existing = Object.values(users).find(u => u.phone === phone);
+      const existing = Object.values(users).find((u) => u.phone === phone);
       if (existing) {
         const promo = renderPromo(settings.promoPostTemplate, existing.referralCode, url.origin);
         return jsonResponse({
@@ -199,57 +205,51 @@ export async function handleReferralRequest(
         });
       }
 
-      // ساخت کاربر جدید
-      const userId = `u_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      let newCode = generateCode();
-      // اطمینان از یکتایی کد
-      while (codes[newCode]) {
-        newCode = generateCode();
-      }
-
-      let referredByUserId: string | undefined;
       let referredBy: string | undefined;
+      let referredByUserId: string | undefined;
 
       if (incomingCode && codes[incomingCode]) {
-        const referrerId = codes[incomingCode];
-        const referrer = users[referrerId];
-        if (referrer && referrer.status === 'active' && referrer.phone !== phone) {
+        const referrer = users[codes[incomingCode]];
+        if (referrer && referrer.phone !== phone) {
           referredBy = incomingCode;
-          referredByUserId = referrerId;
+          referredByUserId = referrer.id;
 
-          // افزایش امتیاز معرف
-          referrer.points += 1;
+          referrer.points = (referrer.points || 0) + 1;
           referrer.discountPercent = Math.min(
             settings.maxDiscountPercent,
             referrer.points * settings.percentPerReferral
           );
           referrer.lastActivityAt = new Date().toISOString();
-          users[referrerId] = referrer;
+          users[referrer.id] = referrer;
 
-          // لاگ
           await appendLog(kv, {
             id: `log_${Date.now()}`,
-            userId: referrerId,
-            referredUserId: userId,
+            userId: referrer.id,
+            referredUserId: `pending_${phone}`,
             amount: 1,
             createdAt: new Date().toISOString(),
-            note: `ثبت‌نام ${name} با کد ${incomingCode}`,
+            note: `معرفی ${name}`,
           });
         }
       }
 
+      let newCode = generateCode('BB');
+      while (codes[newCode]) newCode = generateCode('BB');
+
+      const userId = `u_${phone}`;
+      const now = new Date().toISOString();
       const newUser: ReferralUser = {
         id: userId,
         name,
         phone,
-        telegramId: body.telegramId,
+        telegramId: body.telegramId ? String(body.telegramId) : undefined,
         referralCode: newCode,
         referredBy,
         referredByUserId,
         points: 0,
         discountPercent: 0,
-        createdAt: new Date().toISOString(),
-        lastActivityAt: new Date().toISOString(),
+        createdAt: now,
+        lastActivityAt: now,
         status: 'active',
       };
 
@@ -269,44 +269,38 @@ export async function handleReferralRequest(
           ? `ثبت‌نام موفق! شما با کد ${referredBy} معرفی شده‌اید.`
           : 'ثبت‌نام موفق!',
       });
-    } catch (e: any) {
-      return jsonResponse({ success: false, error: e.message || 'خطای سرور' }, 500);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'خطای سرور';
+      return jsonResponse({ success: false, error: msg }, 500);
     }
   }
 
-  // ---------- GET /api/referral/me?phone=... یا ?code=... ----------
+  // GET /api/referral/me?phone= یا ?code=
   if (pathname === '/api/referral/me' && method === 'GET') {
     const phone = url.searchParams.get('phone')?.replace(/\D/g, '');
     const code = url.searchParams.get('code')?.toUpperCase();
-
     const users = await getUsers(kv);
     const codes = await getCodes(kv);
 
     let user: ReferralUser | undefined;
-    if (phone) {
-      user = Object.values(users).find(u => u.phone === phone);
-    } else if (code && codes[code]) {
-      user = users[codes[code]];
-    }
+    if (phone) user = Object.values(users).find((u) => u.phone === phone);
+    else if (code && codes[code]) user = users[codes[code]];
 
-    if (!user) {
-      return jsonResponse({ success: false, error: 'کاربر یافت نشد' }, 404);
-    }
+    if (!user) return jsonResponse({ success: false, error: 'کاربر یافت نشد' }, 404);
 
     const settings = await getSettings(kv);
     const promoPost = renderPromo(settings.promoPostTemplate, user.referralCode, url.origin);
-
     return jsonResponse({ success: true, user, promoPost });
   }
 
-  // ---------- GET /api/referral/leaderboard ----------
+  // GET /api/referral/leaderboard
   if (pathname === '/api/referral/leaderboard' && method === 'GET') {
     const users = await getUsers(kv);
     const list = Object.values(users)
-      .filter(u => u.status === 'active' && u.points > 0)
+      .filter((u) => u.status === 'active' && u.points > 0)
       .sort((a, b) => b.points - a.points)
       .slice(0, 20)
-      .map(u => ({
+      .map((u) => ({
         name: u.name.split(' ')[0] + ' ***',
         points: u.points,
         discountPercent: u.discountPercent,
@@ -314,12 +308,11 @@ export async function handleReferralRequest(
     return jsonResponse({ success: true, leaderboard: list });
   }
 
-  // ---------- GET /api/referral/admin/users (ادمین) ----------
+  // GET /api/referral/admin/users
   if (pathname === '/api/referral/admin/users' && method === 'GET') {
-    // TODO: چک کردن دسترسی ادمین
     const users = await getUsers(kv);
     return jsonResponse({ success: true, users: Object.values(users) });
   }
 
-  return null; // این مسیر مربوط به رفرال نیست
+  return jsonResponse({ success: false, error: 'Not found' }, 404);
 }
