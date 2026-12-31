@@ -1,6 +1,7 @@
 /** توابع کمکی رفرال */
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PENDING_KEY = 'pending_ref';
 
 /** تولید کد رفرال کوتاه و خوانا */
 export function generateReferralCode(prefix = 'BB'): string {
@@ -42,13 +43,15 @@ export function getRefFromUrl(): string | null {
 /** ذخیره موقت کد معرف در localStorage تا زمان ثبت‌نام */
 export function savePendingReferral(code: string) {
   try {
-    localStorage.setItem('pending_ref', code);
-  } catch {}
+    localStorage.setItem(PENDING_KEY, code.trim().toUpperCase());
+  } catch {
+    /* ignore */
+  }
 }
 
 export function getPendingReferral(): string | null {
   try {
-    return localStorage.getItem('pending_ref');
+    return localStorage.getItem(PENDING_KEY);
   } catch {
     return null;
   }
@@ -56,6 +59,29 @@ export function getPendingReferral(): string | null {
 
 export function clearPendingReferral() {
   try {
-    localStorage.removeItem('pending_ref');
-  } catch {}
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* ignore */
+  }
 }
+
+/**
+ * روی لود اول صفحه: کد ?ref= را از URL می‌خواند و ذخیره می‌کند.
+ * همین تابعی است که App.tsx وارد می‌کند (رفع خطای MISSING_EXPORT).
+ */
+export function captureReferralFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const ref = getRefFromUrl();
+    if (ref) {
+      savePendingReferral(ref);
+      return ref;
+    }
+    return getPendingReferral();
+  } catch {
+    return null;
+  }
+}
+
+/** alias سازگاری */
+export const captureRefFromUrl = captureReferralFromUrl;
