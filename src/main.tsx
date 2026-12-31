@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initWebVitals } from './utils/webVitals';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -38,17 +39,17 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
       return (
         <div
           dir="rtl"
-          className="min-h-screen bg-[#FFF7FA] text-[#2A1320] flex items-center justify-center p-6"
+          className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)] flex items-center justify-center p-6"
         >
-          <div className="max-w-md w-full bg-white border border-[#F1DBE4] rounded-2xl p-6 text-center space-y-4 shadow-sm">
+          <div className="max-w-md w-full bg-[var(--color-surface)] border border-[var(--color-line)] rounded-2xl p-6 text-center space-y-4 shadow-sm">
             <h1 className="text-lg font-bold">خطا در نمایش صفحه</h1>
-            <p className="text-xs text-[#6C4F5E] leading-relaxed break-words">
+            <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed break-words">
               {this.state.errorMessage}
             </p>
             <button
               type="button"
               onClick={() => void this.handleReset()}
-              className="px-5 py-2.5 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[var(--color-berry)] text-white text-xs font-semibold cursor-pointer"
             >
               پاکسازی کش و بارگذاری مجدد
             </button>
@@ -60,7 +61,6 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   }
 }
 
-// Keep existing service worker updated & never trap users on stale cached HTML
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
@@ -68,9 +68,18 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       .then((reg) => {
         void reg.update();
       })
-      .catch(() => {
-        // Ignore service worker registration errors in restricted iframes
-      });
+      .catch(() => {});
+  });
+}
+
+// Observe Core Web Vitals when supported (reports to gtag if configured)
+if (typeof window !== 'undefined') {
+  window.addEventListener('load', () => {
+    try {
+      initWebVitals();
+    } catch {
+      // non-blocking
+    }
   });
 }
 

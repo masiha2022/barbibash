@@ -838,7 +838,7 @@ export function AdminPanel({
   if (!authChecked) {
     return (
       <div className="max-w-7xl mx-auto px-6 py-24 flex justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-[#C62872]" />
+        <Loader2 className="w-6 h-6 animate-spin text-[var(--color-berry)]" />
       </div>
     );
   }
@@ -846,10 +846,10 @@ export function AdminPanel({
   if (!authenticated) {
     return (
       <div className="max-w-md mx-auto px-5 py-20">
-        <div className="p-8 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-6">
+        <div className="p-8 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-6">
           <div className="space-y-1.5">
-            <h1 className="text-xl font-bold text-[#2A1320] dark:text-white">ورود به پنل مدیریت باربی باش</h1>
-            <p className="text-xs text-[#6C4F5E] leading-relaxed">
+            <h1 className="text-xl font-bold text-[var(--color-ink)]">ورود به پنل مدیریت باربی باش</h1>
+            <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
               مدیریت محصولات، تخفیف سراسری، سفارش‌ها، کدهای تخفیف، آمار فروش و بکاپ بدون Firebase.
             </p>
           </div>
@@ -861,21 +861,21 @@ export function AdminPanel({
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="رمز عبور مدیریت"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left"
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left"
             />
-            {loginError && <p className="text-xs text-[#9E2A4F]">{loginError}</p>}
+            {loginError && <p className="text-xs text-[var(--color-danger)]">{loginError}</p>}
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full py-2.5 rounded-lg bg-[#C62872] text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-[var(--color-berry)] text-white text-sm font-semibold cursor-pointer"
             >
               {loginLoading ? 'در حال بررسی...' : 'ورود به پنل'}
             </button>
           </form>
-          <p className="text-xs text-[#8E6E7F] pt-3 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+          <p className="text-xs text-[var(--color-ink-subtle)] pt-3 border-t border-[var(--color-line)]">
             دسترسی فقط مخصوص مدیر فروشگاه است. پس از ورود، از بخش تنظیمات و بکاپ می‌توانید رمز را تغییر دهید.
           </p>
-          <button type="button" onClick={onExit} className="text-xs text-[#6C4F5E] cursor-pointer">
+          <button type="button" onClick={onExit} className="text-xs text-[var(--color-ink-muted)] cursor-pointer">
             بازگشت به فروشگاه
           </button>
         </div>
@@ -886,23 +886,23 @@ export function AdminPanel({
   return (
     <div className="min-h-[70vh] max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Slim header */}
-      <div className="flex items-center justify-between gap-3 border-b border-[#F1DBE4] dark:border-[#3A2233] pb-4 mb-5 no-print">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-line)] pb-4 mb-5 no-print">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#2A1320] dark:text-white tracking-tight">پنل مدیریت</h1>
-          <p className="text-[11px] text-[#8E6E7F] mt-0.5">{settings.brandName || 'باربی باش'}</p>
+          <h1 className="text-lg sm:text-xl font-bold text-[var(--color-ink)] tracking-tight">پنل مدیریت</h1>
+          <p className="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{settings.brandName || 'باربی باش'}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-[11px] font-medium cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[11px] font-medium cursor-pointer"
           >
             فروشگاه
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="px-3 py-1.5 rounded-lg text-[11px] text-[#9E2A4F] inline-flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg text-[11px] text-[var(--color-danger)] inline-flex items-center gap-1 cursor-pointer"
             title="خروج"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -922,7 +922,7 @@ export function AdminPanel({
         <aside className="lg:w-52 shrink-0 no-print">
           <nav className="lg:sticky lg:top-4 space-y-4">
             <div>
-              <p className="text-[10px] font-semibold text-[#8E6E7F] px-2 mb-1.5 uppercase tracking-wide">روزمره</p>
+              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 uppercase tracking-wide">روزمره</p>
               <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
                 {(
                   [
@@ -938,15 +938,15 @@ export function AdminPanel({
                     onClick={() => setTab(item.id)}
                     className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                       tab === item.id
-                        ? 'bg-[#C62872] text-white shadow-sm'
-                        : 'text-[#473B41] dark:text-[#E0D5DA] hover:bg-[#FBEBF2] dark:hover:bg-[#241B21]'
+                        ? 'bg-[var(--color-berry)] text-white shadow-sm'
+                        : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)]'
                     }`}
                   >
                     <span>{item.label}</span>
                     {item.badge != null && (
                       <span
                         className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
-                          tab === item.id ? 'bg-white/20' : 'bg-[#F1DBE4] dark:bg-[#3A2233] text-[#6C4F5E]'
+                          tab === item.id ? 'bg-white/20' : 'bg-[var(--color-line)] dark:bg-[var(--color-line)] text-[var(--color-ink-muted)]'
                         }`}
                       >
                         {item.badge}
@@ -957,7 +957,7 @@ export function AdminPanel({
               </div>
             </div>
             <div>
-              <p className="text-[10px] font-semibold text-[#8E6E7F] px-2 mb-1.5 uppercase tracking-wide">استودیو</p>
+              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 uppercase tracking-wide">استودیو</p>
               <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
                 {(
                   [
@@ -972,8 +972,8 @@ export function AdminPanel({
                     onClick={() => setTab(item.id)}
                     className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                       tab === item.id
-                        ? 'bg-[#2A1320] dark:bg-[#FCEEF4] text-white dark:text-[#2A1320] shadow-sm'
-                        : 'text-[#473B41] dark:text-[#E0D5DA] hover:bg-[#F5F0F2] dark:hover:bg-[#241B21]'
+                        ? 'bg-[var(--color-ink)] dark:bg-[var(--color-surface-muted)] text-white dark:text-[var(--color-ink)] shadow-sm'
+                        : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -987,14 +987,14 @@ export function AdminPanel({
               </div>
             </div>
             <div>
-              <p className="text-[10px] font-semibold text-[#8E6E7F] px-2 mb-1.5 uppercase tracking-wide">سیستم</p>
+              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 uppercase tracking-wide">سیستم</p>
               <button
                 type="button"
                 onClick={() => setTab('settings')}
                 className={`w-full text-right px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                   tab === 'settings'
-                    ? 'bg-[#2A1320] dark:bg-[#FCEEF4] text-white dark:text-[#2A1320]'
-                    : 'text-[#473B41] dark:text-[#E0D5DA] hover:bg-[#F5F0F2] dark:hover:bg-[#241B21]'
+                    ? 'bg-[var(--color-ink)] dark:bg-[var(--color-surface-muted)] text-white dark:text-[var(--color-ink)]'
+                    : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)]'
                 }`}
               >
                 تنظیمات و بکاپ
@@ -1010,8 +1010,8 @@ export function AdminPanel({
       {tab === 'dashboard' && (
         <div className="space-y-5">
           <div>
-            <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">خلاصه وضعیت</h2>
-            <p className="text-[11px] text-[#8E6E7F] mt-0.5">اقدامات مهم و وضعیت فروشگاه در یک نگاه</p>
+            <h2 className="text-sm font-bold text-[var(--color-ink)]">خلاصه وضعیت</h2>
+            <p className="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">اقدامات مهم و وضعیت فروشگاه در یک نگاه</p>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
@@ -1024,14 +1024,14 @@ export function AdminPanel({
                 key={item.label}
                 type="button"
                 onClick={() => setTab(item.go)}
-                className={`text-right p-4 rounded-xl border cursor-pointer transition-colors hover:border-[#C62872]/50 ${
+                className={`text-right p-4 rounded-xl border cursor-pointer transition-colors hover:border-[var(--color-berry)]/50 ${
                   item.alert
-                    ? 'bg-[#FFF0F3] dark:bg-[#2A1218] border-[#F5C2D0]'
-                    : 'bg-white dark:bg-[#1E111A] border-[#F1DBE4] dark:border-[#3A2233]'
+                    ? 'bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] border-[var(--color-berry-soft)]'
+                    : 'bg-[var(--color-surface)] border-[var(--color-line)]'
                 }`}
               >
-                <p className="text-[10px] text-[#8E6E7F]">{item.label}</p>
-                <p className={`text-lg font-bold tabular-nums mt-1 ${item.alert ? 'text-[#9E2A4F]' : 'text-[#2A1320] dark:text-white'}`}>
+                <p className="text-[10px] text-[var(--color-ink-subtle)]">{item.label}</p>
+                <p className={`text-lg font-bold tabular-nums mt-1 ${item.alert ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink)]'}`}>
                   {item.value}
                 </p>
               </button>
@@ -1039,16 +1039,16 @@ export function AdminPanel({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-3">
+            <div className="p-4 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] space-y-3">
               <p className="text-xs font-bold">اقدام بعدی</p>
               <div className="space-y-2">
                 {pendingOrders > 0 && (
-                  <button type="button" onClick={() => setTab('orders')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg bg-[#FCEEF4] text-[#C62872] font-semibold cursor-pointer">
+                  <button type="button" onClick={() => setTab('orders')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg bg-[var(--color-surface-muted)] text-[var(--color-berry)] font-semibold cursor-pointer">
                     بررسی {toPersianDigits(pendingOrders)} سفارش در انتظار
                   </button>
                 )}
                 {pendingReviews > 0 && (
-                  <button type="button" onClick={() => setTab('engagement')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-[#F1DBE4] cursor-pointer">
+                  <button type="button" onClick={() => setTab('engagement')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-[var(--color-line)] cursor-pointer">
                     تأیید {toPersianDigits(pendingReviews)} نظر در انتظار
                   </button>
                 )}
@@ -1058,33 +1058,33 @@ export function AdminPanel({
                   </button>
                 )}
                 {activeAlerts > 0 && (
-                  <button type="button" onClick={() => setTab('engagement')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-[#F1DBE4] cursor-pointer">
+                  <button type="button" onClick={() => setTab('engagement')} className="w-full text-right text-[11px] px-3 py-2 rounded-lg border border-[var(--color-line)] cursor-pointer">
                     {toPersianDigits(activeAlerts)} درخواست موجودی
                   </button>
                 )}
                 {pendingOrders === 0 && pendingReviews === 0 && pendingSources.length === 0 && activeAlerts === 0 && (
-                  <p className="text-[11px] text-[#8E6E7F]">مورد فوری نیست. می‌توانید محصولات یا رصد رقبا را مرور کنید.</p>
+                  <p className="text-[11px] text-[var(--color-ink-subtle)]">مورد فوری نیست. می‌توانید محصولات یا رصد رقبا را مرور کنید.</p>
                 )}
               </div>
             </div>
-            <div className="p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-3">
+            <div className="p-4 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] space-y-3">
               <p className="text-xs font-bold">دسترسی سریع</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => { setTab('products'); openNewProductModal(); }} className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-[11px] font-semibold cursor-pointer">
+                <button type="button" onClick={() => { setTab('products'); openNewProductModal(); }} className="px-3 py-2 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-semibold cursor-pointer">
                   محصول جدید
                 </button>
-                <button type="button" onClick={() => setTab('competitors')} className="px-3 py-2 rounded-lg border border-[#F1DBE4] text-[11px] font-semibold cursor-pointer">
+                <button type="button" onClick={() => setTab('competitors')} className="px-3 py-2 rounded-lg border border-[var(--color-line)] text-[11px] font-semibold cursor-pointer">
                   رصد رقبا
                 </button>
-                <button type="button" onClick={() => setTab('analytics')} className="px-3 py-2 rounded-lg border border-[#F1DBE4] text-[11px] font-semibold cursor-pointer">
+                <button type="button" onClick={() => setTab('analytics')} className="px-3 py-2 rounded-lg border border-[var(--color-line)] text-[11px] font-semibold cursor-pointer">
                   گزارش بازار
                 </button>
-                <button type="button" onClick={() => setTab('settings')} className="px-3 py-2 rounded-lg border border-[#F1DBE4] text-[11px] font-semibold cursor-pointer">
+                <button type="button" onClick={() => setTab('settings')} className="px-3 py-2 rounded-lg border border-[var(--color-line)] text-[11px] font-semibold cursor-pointer">
                   بکاپ
                 </button>
               </div>
               {health && (
-                <p className="text-[10px] text-[#8E6E7F] pt-1">
+                <p className="text-[10px] text-[var(--color-ink-subtle)] pt-1">
                   ذخیره: {health.storageMode === 'kv' ? 'Cloudflare KV' : health.storageMode || '—'}
                   {' · '}
                   مقالات {toPersianDigits(health.articlesCount ?? articles.length)}
@@ -1098,14 +1098,14 @@ export function AdminPanel({
         {tab === 'products' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-            <p className="text-xs text-[#8E6E7F]">
+            <p className="text-xs text-[var(--color-ink-subtle)]">
               {toPersianDigits(products.length)} محصول · مدیریت قیمت، موجودی و انتشار
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
-                className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--color-line)] text-[11px] font-semibold cursor-pointer"
               >
                 {toolsOpen ? 'بستن ابزارها' : 'ابزارهای پیشرفته'}
               </button>
@@ -1116,14 +1116,14 @@ export function AdminPanel({
                     (err) => onNotify(err instanceof Error ? err.message : 'دانلود ناموفق')
                   )
                 }
-                className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-[11px] font-medium cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--color-line)] text-[11px] font-medium cursor-pointer"
               >
                 CSV
               </button>
               <button
                 type="button"
                 onClick={openNewProductModal}
-                className="px-3 py-1.5 rounded-lg bg-[#C62872] text-white text-[11px] font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-semibold cursor-pointer"
               >
                 محصول جدید
               </button>
@@ -1132,11 +1132,11 @@ export function AdminPanel({
           <div className={toolsOpen ? 'block space-y-3' : 'hidden'}>
 
           
-        <div className="mb-4 p-4 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#1E111A] space-y-3 no-print">
+        <div className="mb-4 p-4 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)] space-y-3 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-bold text-[#2A1320] dark:text-white">استاندارد تصویر و بهینه‌سازی</p>
-              <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] mt-0.5">
+              <p className="text-sm font-bold text-[var(--color-ink)]">استاندارد تصویر و بهینه‌سازی</p>
+              <p className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">
                 آپلودها به‌صورت خودکار WebP و کوچک می‌شوند. ابعاد توصیه‌شده: محصول {toPersianDigits(IMAGE_SPECS.productMain.maxWidth)}×{toPersianDigits(IMAGE_SPECS.productMain.maxHeight)}
                 ، کاور مقاله {toPersianDigits(IMAGE_SPECS.articleCover.maxWidth)}×{toPersianDigits(IMAGE_SPECS.articleCover.maxHeight)} (۱۶:۹).
               </p>
@@ -1147,14 +1147,14 @@ export function AdminPanel({
                   type="checkbox"
                   checked={uploadWatermark}
                   onChange={(e) => setUploadWatermark(e.target.checked)}
-                  className="accent-[#C62872]"
+                  className="accent-[var(--color-berry)]"
                 />
                 واترمارک سبک هنگام آپلود
               </label>
               <button
                 type="button"
                 onClick={() => setShowImageAudit((v) => !v)}
-                className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#F1DBE4] dark:border-[#3A2233] cursor-pointer hover:border-[#C62872]"
+                className="px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--color-line)] cursor-pointer hover:border-[var(--color-berry)]"
               >
                 {showImageAudit ? 'بستن گزارش تصاویر' : `گزارش تصاویر ناقص (${toPersianDigits(imageAuditList.length)})`}
               </button>
@@ -1173,7 +1173,7 @@ export function AdminPanel({
                     setBulkCopyLoading(false);
                   }
                 }}
-                className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#C62872] text-white disabled:opacity-60 cursor-pointer inline-flex items-center gap-1"
+                className="px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--color-berry)] text-white disabled:opacity-60 cursor-pointer inline-flex items-center gap-1"
               >
                 {bulkCopyLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 تکمیل متن محصولات ناقص (AI)
@@ -1183,36 +1183,36 @@ export function AdminPanel({
           {lastOptimizePreview && (
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <p className="text-[10px] text-[#8E6E7F]">قبل از بهینه‌سازی</p>
+                <p className="text-[10px] text-[var(--color-ink-subtle)]">قبل از بهینه‌سازی</p>
                 {lastOptimizePreview.before ? (
-                  <img src={lastOptimizePreview.before} alt="قبل" className="w-full h-28 object-contain rounded-lg border border-[#F1DBE4] bg-white" />
+                  <img src={lastOptimizePreview.before} alt="قبل" className="w-full h-28 object-contain rounded-lg border border-[var(--color-line)] bg-white" />
                 ) : (
-                  <div className="h-28 rounded-lg border border-dashed border-[#F1DBE4] flex items-center justify-center text-[10px] text-[#8E6E7F]">—</div>
+                  <div className="h-28 rounded-lg border border-dashed border-[var(--color-line)] flex items-center justify-center text-[10px] text-[var(--color-ink-subtle)]">—</div>
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-[10px] text-[#8E6E7F]">بعد (WebP) · {lastOptimizePreview.meta}</p>
-                <img src={lastOptimizePreview.after} alt="بعد" className="w-full h-28 object-contain rounded-lg border border-[#F1DBE4] bg-white" />
+                <p className="text-[10px] text-[var(--color-ink-subtle)]">بعد (WebP) · {lastOptimizePreview.meta}</p>
+                <img src={lastOptimizePreview.after} alt="بعد" className="w-full h-28 object-contain rounded-lg border border-[var(--color-line)] bg-white" />
               </div>
             </div>
           )}
           {showImageAudit && (
             <div className="max-h-56 overflow-y-auto space-y-1.5 text-xs">
               {imageAuditList.length === 0 ? (
-                <p className="text-[#6C4F5E]">همه محصولات تصویر قابل قبول دارند.</p>
+                <p className="text-[var(--color-ink-muted)]">همه محصولات تصویر قابل قبول دارند.</p>
               ) : (
                 imageAuditList.map(({ product: p, assessment }) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#150B13] border border-[#F1DBE4] dark:border-[#3A2233]">
+                  <div key={p.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-line)]">
                     <div className="min-w-0">
                       <p className="font-semibold truncate">{p.name}</p>
-                      <p className={assessment.level === 'bad' ? 'text-[#9E2A4F]' : 'text-amber-700 dark:text-amber-300'}>
+                      <p className={assessment.level === 'bad' ? 'text-[var(--color-danger)]' : 'text-amber-700 dark:text-amber-300'}>
                         {assessment.reasons.join(' · ')}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => openEditProductModal(p)}
-                      className="shrink-0 px-2 py-1 rounded bg-[#C62872] text-white text-[11px] cursor-pointer"
+                      className="shrink-0 px-2 py-1 rounded bg-[var(--color-berry)] text-white text-[11px] cursor-pointer"
                     >
                       اصلاح
                     </button>
@@ -1223,16 +1223,16 @@ export function AdminPanel({
           )}
         </div>
 {/* Quick Global & Bulk Pricing Toolbar */}
-          <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-2">
-              <span className="text-[#6C4F5E]">تخفیف سراسری (٪):</span>
+              <span className="text-[var(--color-ink-muted)]">تخفیف سراسری (٪):</span>
               <input
                 type="number"
                 min={0}
                 max={80}
                 value={globalDiscountDraft}
                 onChange={(e) => setGlobalDiscountDraft(e.target.value)}
-                className="w-16 px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] tabular-nums text-center"
+                className="w-16 px-2 py-1 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] tabular-nums text-center"
               />
               <button
                 type="button"
@@ -1255,7 +1255,7 @@ export function AdminPanel({
                     setGlobalDiscountLoading(false);
                   }
                 }}
-                className="px-3 py-1 rounded bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1 rounded bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {globalDiscountLoading && <Loader2 className="w-3 h-3 animate-spin" />}
                 <span>اعمال</span>
@@ -1263,12 +1263,12 @@ export function AdminPanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[#6C4F5E] dark:text-[#D7BCCB]">تغییر گروهی قیمت:</span>
+              <span className="text-[var(--color-ink-muted)] dark:text-[var(--color-line)]">تغییر گروهی قیمت:</span>
               <select
                 value={bulkCat}
                 onChange={(e) => setBulkCat(e.target.value)}
                 aria-label="دسته هدف تغییر گروهی قیمت"
-                className="px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                className="px-2 py-1 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
               >
                 <option value="all">همه دسته‌ها</option>
                 {categories.map((c) => (
@@ -1281,8 +1281,8 @@ export function AdminPanel({
                 aria-label="جهت تغییر قیمت"
                 className={`px-2 py-1 rounded border font-semibold ${
                   bulkDirection === 'increase'
-                    ? 'border-[#C62872] text-[#C62872] bg-[#FCEEF4] dark:bg-[#2F1627] dark:text-[#FF85A8]'
-                    : 'border-[#7C3AED] text-[#6D28D9] bg-[#F5F0FF] dark:bg-[#251A36] dark:text-[#C4B5FD]'
+                    ? 'border-[var(--color-berry)] text-[var(--color-berry)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] dark:text-[var(--color-berry)]'
+                    : 'border-[var(--color-berry)] text-[var(--color-berry)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] dark:text-[var(--color-berry-soft)]'
                 }`}
               >
                 <option value="increase">افزایش (+)</option>
@@ -1295,7 +1295,7 @@ export function AdminPanel({
                 value={bulkPercent}
                 onChange={(e) => setBulkPercent(e.target.value)}
                 aria-label="درصد تغییر گروهی قیمت"
-                className="w-16 px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] tabular-nums text-center"
+                className="w-16 px-2 py-1 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] tabular-nums text-center"
               />
               <span>٪</span>
               <button
@@ -1319,7 +1319,7 @@ export function AdminPanel({
                     onNotify(err instanceof Error ? err.message : 'خطا در تغییر گروهی.');
                   }
                 }}
-                className="px-3 py-1 rounded border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] hover:bg-[#C62872] hover:text-white font-semibold transition-colors cursor-pointer"
+                className="px-3 py-1 rounded border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white font-semibold transition-colors cursor-pointer"
               >
                 {bulkDirection === 'decrease' ? 'اعمال کاهش' : 'اعمال افزایش'}
               </button>
@@ -1344,9 +1344,9 @@ export function AdminPanel({
                     setMergingDupes(false);
                   }
                 }}
-                className="px-3 py-1.5 rounded border border-[#D6C6C2] dark:border-[#3B2C36] hover:border-[#C62872] text-[#2A1320] dark:text-[#FDF2F6] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                className="px-3 py-1.5 rounded border border-[var(--color-ink-subtle)] dark:border-[var(--color-line)] hover:border-[var(--color-berry)] text-[var(--color-ink)] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
               >
-                {mergingDupes ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GitMerge className="w-3.5 h-3.5 text-[#C62872]" />}
+                {mergingDupes ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GitMerge className="w-3.5 h-3.5 text-[var(--color-berry)]" />}
                 <span>ادغام تکراری‌ها</span>
               </button>
               <button
@@ -1368,9 +1368,9 @@ export function AdminPanel({
                     setBulkKwLoading(false);
                   }
                 }}
-                className="px-3 py-1.5 rounded bg-[#281020] hover:bg-[#C62872] text-[#F5ECEF] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded bg-[var(--color-surface-muted)] hover:bg-[var(--color-berry)] text-[var(--color-surface-muted)] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-colors"
               >
-                {bulkKwLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[#DFC0A8]" />}
+                {bulkKwLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[var(--color-champagne)]" />}
                 <span>{bulkKwLoading ? 'در حال تولید...' : 'تولید کلیدواژه همه'}</span>
               </button>
             </div>
@@ -1379,22 +1379,22 @@ export function AdminPanel({
           </div>{/* end advanced tools */}
 
           {/* Admin Products Filter & Search Bar */}
-          <div className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3 text-xs">
+          <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-3 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
               <div className="relative lg:col-span-2">
-                <Search className="w-3.5 h-3.5 text-[#8E6E7F] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[var(--color-ink-subtle)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   value={adminSearch}
                   onChange={(e) => setAdminSearch(e.target.value)}
                   placeholder="جستجوی نام، کد SKU، کشور یا کلیدواژه..."
-                  className="w-full pr-8 pl-7 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6] focus:outline-none focus:border-[#C62872]"
+                  className="w-full pr-8 pl-7 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
                 />
                 {adminSearch && (
                   <button
                     type="button"
                     onClick={() => setAdminSearch('')}
                     aria-label="پاک کردن جستجو"
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8E6E7F] hover:text-[#C62872] cursor-pointer"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-subtle)] hover:text-[var(--color-berry)] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1405,7 +1405,7 @@ export function AdminPanel({
                 value={adminFilterCat}
                 onChange={(e) => setAdminFilterCat(e.target.value as 'all' | CategoryId)}
                 aria-label="فیلتر دسته‌بندی"
-                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+                className="px-2.5 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
               >
                 <option value="all">همه دسته‌ها</option>
                 {categories.map((c) => (
@@ -1417,7 +1417,7 @@ export function AdminPanel({
                 value={adminFilterTag}
                 onChange={(e) => setAdminFilterTag(e.target.value)}
                 aria-label="فیلتر برچسب"
-                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+                className="px-2.5 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
               >
                 <option value="all">همه برچسب‌ها</option>
                 <option value="__discounted__">دارای تخفیف ویژه</option>
@@ -1431,7 +1431,7 @@ export function AdminPanel({
                 value={adminFilterStock}
                 onChange={(e) => setAdminFilterStock(e.target.value as typeof adminFilterStock)}
                 aria-label="فیلتر موجودی"
-                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+                className="px-2.5 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
               >
                 <option value="all">همه موجودی‌ها</option>
                 <option value="in">موجود</option>
@@ -1443,7 +1443,7 @@ export function AdminPanel({
                 value={adminFilterPublished}
                 onChange={(e) => setAdminFilterPublished(e.target.value as typeof adminFilterPublished)}
                 aria-label="فیلتر وضعیت انتشار"
-                className="px-2.5 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+                className="px-2.5 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
               >
                 <option value="all">همه وضعیت‌ها</option>
                 <option value="published">منتشرشده</option>
@@ -1451,8 +1451,8 @@ export function AdminPanel({
               </select>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F8E9F0] dark:border-[#341E2D]">
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--color-berry-soft)] dark:border-[var(--color-line)]">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--color-ink-muted)] dark:text-[var(--color-line)]">
                 <span className="tabular-nums font-medium">
                   نمایش {toPersianDigits(filteredAdminProducts.length)} از {toPersianDigits(products.length)} محصول
                 </span>
@@ -1461,7 +1461,7 @@ export function AdminPanel({
                   <select
                     value={adminSort}
                     onChange={(e) => setAdminSort(e.target.value as typeof adminSort)}
-                    className="px-2 py-1 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-[#2A1320] dark:text-[#FDF2F6]"
+                    className="px-2 py-1 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink)]"
                   >
                     <option value="default">پیش‌فرض</option>
                     <option value="price-asc">ارزان‌ترین</option>
@@ -1475,7 +1475,7 @@ export function AdminPanel({
                 <button
                   type="button"
                   onClick={resetAdminFilters}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C62872] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-berry)] hover:underline cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>پاک کردن فیلترها</span>
@@ -1486,13 +1486,13 @@ export function AdminPanel({
 
           {/* Inline Manual Merge Action Bar (shown when 1+ rows checked) */}
           {selectedMergeIds.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-[#FCEEF4] dark:bg-[#2E1626] border border-[#E6A8BD] dark:border-[#6F2F56] flex flex-wrap items-center justify-between gap-3 text-xs animate-fade-in">
-              <div className="flex flex-wrap items-center gap-2 text-[#2A1320] dark:text-[#FDF2F6]">
-                <GitMerge className="w-4 h-4 text-[#C62872]" />
+            <div className="p-3.5 rounded-xl bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] border border-[var(--color-champagne)] dark:border-[var(--color-line-strong)] flex flex-wrap items-center justify-between gap-3 text-xs animate-fade-in">
+              <div className="flex flex-wrap items-center gap-2 text-[var(--color-ink)]">
+                <GitMerge className="w-4 h-4 text-[var(--color-berry)]" />
                 <span className="font-bold tabular-nums">
                   {toPersianDigits(selectedMergeIds.length)} محصول انتخاب شده
                 </span>
-                <span className="text-[#6C4F5E] dark:text-[#D7BCCB]">
+                <span className="text-[var(--color-ink-muted)] dark:text-[var(--color-line)]">
                   {selectedMergeIds.length < 2
                     ? '(حداقل ۱ محصول دیگر را برای ادغام انتخاب کنید)'
                     : '— آماده ادغام به‌صورت تنوع‌های یک محصول (مثل ۳۰ و ۶۰ عددی)'}
@@ -1502,7 +1502,7 @@ export function AdminPanel({
                 <button
                   type="button"
                   onClick={() => setSelectedMergeIds([])}
-                  className="px-3 py-1.5 rounded-lg border border-[#E4C2D1] dark:border-[#532B44] bg-white dark:bg-[#1E111A] text-[#6C4F5E] dark:text-[#D7BCCB] font-medium cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[var(--color-line-strong)] dark:border-[var(--color-line-strong)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] dark:text-[var(--color-line)] font-medium cursor-pointer"
                 >
                   لغو انتخاب
                 </button>
@@ -1510,7 +1510,7 @@ export function AdminPanel({
                   type="button"
                   disabled={selectedMergeIds.length < 2}
                   onClick={openMergeModal}
-                  className="px-4 py-1.5 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <GitMerge className="w-3.5 h-3.5" />
                   <span>ادغام محصولات انتخابی</span>
@@ -1519,10 +1519,10 @@ export function AdminPanel({
             </div>
           )}
 
-          <div className="bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-x-auto">
+          <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-line)] overflow-x-auto">
             <table className="w-full text-right border-collapse min-w-[1080px]">
               <thead>
-                <tr className="border-b border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#261621] text-xs font-semibold text-[#6C4F5E] dark:text-[#D7BCCB]">
+                <tr className="border-b border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-elevated)] text-xs font-semibold text-[var(--color-ink-muted)] dark:text-[var(--color-line)]">
                   <th className="py-3 px-3 w-10 text-center">
                     <input
                       type="checkbox"
@@ -1538,7 +1538,7 @@ export function AdminPanel({
                           setSelectedMergeIds([]);
                         }
                       }}
-                      className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                      className="w-4 h-4 accent-[var(--color-berry)] rounded cursor-pointer"
                     />
                   </th>
                   <th className="py-3 px-4">محصول</th>
@@ -1549,15 +1549,15 @@ export function AdminPanel({
                   <th className="py-3 px-4 text-left">عملیات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs">
+              <tbody className="divide-y divide-[var(--color-line)] text-xs">
                 {filteredAdminProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-[#6C4F5E] dark:text-[#D7BCCB] space-y-2">
+                    <td colSpan={7} className="py-10 text-center text-[var(--color-ink-muted)] dark:text-[var(--color-line)] space-y-2">
                       <p className="font-medium">محصولی با فیلترهای انتخابی پیدا نشد.</p>
                       <button
                         type="button"
                         onClick={resetAdminFilters}
-                        className="text-xs font-semibold text-[#C62872] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[var(--color-berry)] hover:underline cursor-pointer"
                       >
                         نمایش همه محصولات
                       </button>
@@ -1574,8 +1574,8 @@ export function AdminPanel({
                       key={prod.id}
                       className={`transition-colors ${
                         isSelectedMerge
-                          ? 'bg-[#FCEEF4]/70 dark:bg-[#2F1627]'
-                          : 'hover:bg-[#FFF9FB] dark:hover:bg-[#24141F]'
+                          ? 'bg-[var(--color-surface-muted)]/70 dark:bg-[var(--color-surface-muted)]'
+                          : 'hover:bg-[var(--color-canvas)] dark:hover:bg-[var(--color-surface-muted)]'
                       }`}
                     >
                       <td className="py-3 px-3 text-center">
@@ -1590,26 +1590,26 @@ export function AdminPanel({
                                 : [...prev, prod.id]
                             )
                           }
-                          className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                          className="w-4 h-4 accent-[var(--color-berry)] rounded cursor-pointer"
                         />
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white dark:bg-[#241B21]">
+                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-[var(--color-line)] shrink-0 bg-white dark:bg-[var(--color-surface-muted)]">
                             <StudioVessel theme={prod.vesselTheme} imageUrl={prod.imageUrl} alt={prod.name} sku={prod.sku} />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-sm text-[#2A1320] dark:text-white">
+                            <p className="font-semibold text-sm text-[var(--color-ink)]">
                               {prod.name}
                               {Array.isArray(prod.variants) && prod.variants.length > 0 && (
-                                <span className="mr-2 text-[11px] font-semibold text-[#C62872] dark:text-[#F48FB1]">
+                                <span className="mr-2 text-[11px] font-semibold text-[var(--color-berry)]">
                                   ({toPersianDigits(prod.variants.length)} تنوع)
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] text-[#8E6E7F]">
+                            <p className="text-[11px] text-[var(--color-ink-subtle)]">
                               {prod.sku} {prod.origin ? `· ${prod.origin}` : ''} {prod.gallery ? `· ${toPersianDigits(prod.gallery.length)} تصویر` : ''}
-                              <button type="button" onClick={() => setCardPreviewProduct(prod)} className="text-[10px] text-[#C62872] hover:underline cursor-pointer mt-0.5">پیش‌نمایش کارت</button>
+                              <button type="button" onClick={() => setCardPreviewProduct(prod)} className="text-[10px] text-[var(--color-berry)] hover:underline cursor-pointer mt-0.5">پیش‌نمایش کارت</button>
                               {Array.isArray(prod.keywords) && prod.keywords.length > 0
                                 ? ` · ${toPersianDigits(prod.keywords.length)} کلیدواژه`
                                 : ''}
@@ -1651,9 +1651,9 @@ export function AdminPanel({
                                       setUpdatingTagsId(null);
                                     }
                                   }}
-                                  className="w-3.5 h-3.5 accent-[#C62872] rounded cursor-pointer"
+                                  className="w-3.5 h-3.5 accent-[var(--color-berry)] rounded cursor-pointer"
                                 />
-                                <span className={checked ? 'font-semibold text-[#C62872] dark:text-[#F48FB1]' : 'text-[#6C4F5E] dark:text-[#D7BCCB]'}>
+                                <span className={checked ? 'font-semibold text-[var(--color-berry)]' : 'text-[var(--color-ink-muted)] dark:text-[var(--color-line)]'}>
                                   {tagName}
                                 </span>
                               </label>
@@ -1680,9 +1680,9 @@ export function AdminPanel({
                                 }}
                                 aria-label="قیمت فروش"
                                 placeholder="قیمت"
-                                className="w-24 px-2 py-1 rounded border border-[#C62872] tabular-nums bg-white dark:bg-[#281823]"
+                                className="w-24 px-2 py-1 rounded border border-[var(--color-berry)] tabular-nums bg-white dark:bg-[var(--color-surface-muted)]"
                               />
-                              <span className="text-[10px] text-[#8E6E7F]">ت</span>
+                              <span className="text-[10px] text-[var(--color-ink-subtle)]">ت</span>
                             </div>
                             <div className="flex items-center gap-1">
                               <input
@@ -1705,9 +1705,9 @@ export function AdminPanel({
                                 }}
                                 aria-label="درصد تخفیف ویژه"
                                 placeholder="تخفیف ٪"
-                                className="w-16 px-2 py-1 rounded border border-[#E4C2D1] dark:border-[#4B2C42] tabular-nums bg-white dark:bg-[#281823]"
+                                className="w-16 px-2 py-1 rounded border border-[var(--color-line-strong)] dark:border-[var(--color-line-strong)] tabular-nums bg-white dark:bg-[var(--color-surface-muted)]"
                               />
-                              <span className="text-[10px] text-[#C62872] font-semibold">٪ تخفیف</span>
+                              <span className="text-[10px] text-[var(--color-berry)] font-semibold">٪ تخفیف</span>
                             </div>
                           </div>
                         ) : (
@@ -1720,19 +1720,19 @@ export function AdminPanel({
                               setDiscountDraft(prodDiscount !== null ? String(prodDiscount) : '');
                               setStockDraft(String(prod.stock));
                             }}
-                            className="text-right space-y-0.5 hover:text-[#C62872] cursor-pointer"
+                            className="text-right space-y-0.5 hover:text-[var(--color-berry)] cursor-pointer"
                             title="برای ویرایش سریع قیمت و درصد تخفیف ویژه کلیک کنید"
                           >
                             <p className="font-semibold tabular-nums">{formatToman(prod.price)}</p>
                             {prodDiscount !== null ? (
-                              <p className="text-[10px] font-semibold text-[#D91B5C] dark:text-[#FF85A8] tabular-nums">
+                              <p className="text-[10px] font-semibold text-[var(--color-berry)] dark:text-[var(--color-berry)] tabular-nums">
                                 {toPersianDigits(prodDiscount)}٪ تخفیف ویژه
-                                <span className="text-[#8E6E7F] line-through mr-1 font-normal">
+                                <span className="text-[var(--color-ink-subtle)] line-through mr-1 font-normal">
                                   {formatToman(prod.compareAtPrice || 0)}
                                 </span>
                               </p>
                             ) : (
-                              <p className="text-[10px] text-[#8E6E7F]">+ ثبت تخفیف ویژه</p>
+                              <p className="text-[10px] text-[var(--color-ink-subtle)]">+ ثبت تخفیف ویژه</p>
                             )}
                           </button>
                         )}
@@ -1743,10 +1743,10 @@ export function AdminPanel({
                             type="number"
                             value={stockDraft}
                             onChange={(e) => setStockDraft(e.target.value)}
-                            className="w-16 px-2 py-1 rounded border border-[#C62872] tabular-nums bg-white dark:bg-[#281823]"
+                            className="w-16 px-2 py-1 rounded border border-[var(--color-berry)] tabular-nums bg-white dark:bg-[var(--color-surface-muted)]"
                           />
                         ) : (
-                          <span className={`tabular-nums ${prod.stock <= 5 ? 'text-[#D91B5C] font-semibold' : ''}`}>
+                          <span className={`tabular-nums ${prod.stock <= 5 ? 'text-[var(--color-berry)] font-semibold' : ''}`}>
                             {toPersianDigits(prod.stock)}
                           </span>
                         )}
@@ -1767,13 +1767,13 @@ export function AdminPanel({
                         >
                           {prod.published === false ? (
                             <>
-                              <EyeOff className="w-3.5 h-3.5 text-[#8E6E7F]" />
-                              <span className="text-[#8E6E7F]">پیش‌نویس</span>
+                              <EyeOff className="w-3.5 h-3.5 text-[var(--color-ink-subtle)]" />
+                              <span className="text-[var(--color-ink-subtle)]">پیش‌نویس</span>
                             </>
                           ) : (
                             <>
-                              <Eye className="w-3.5 h-3.5 text-[#C62872]" />
-                              <span className="text-[#C62872]">منتشرشده</span>
+                              <Eye className="w-3.5 h-3.5 text-[var(--color-berry)]" />
+                              <span className="text-[var(--color-berry)]">منتشرشده</span>
                             </>
                           )}
                         </button>
@@ -1806,7 +1806,7 @@ export function AdminPanel({
                                     onNotify(err instanceof Error ? err.message : 'ذخیره قیمت و موجودی ناموفق بود.');
                                   }
                                 }}
-                                className="px-2.5 py-1 rounded bg-[#C62872] text-white cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[var(--color-berry)] text-white cursor-pointer"
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
@@ -1828,7 +1828,7 @@ export function AdminPanel({
                                     onNotify(err instanceof Error ? err.message : 'حذف محصول ناموفق بود.');
                                   }
                                 }}
-                                className="px-2 py-1 rounded bg-[#9E2A4F] text-white cursor-pointer"
+                                className="px-2 py-1 rounded bg-[var(--color-danger)] text-white cursor-pointer"
                               >
                                 حذف
                               </button>
@@ -1850,21 +1850,21 @@ export function AdminPanel({
                                     onNotify(err instanceof Error ? err.message : 'کپی محصول ناموفق بود.');
                                   }
                                 }}
-                                className="p-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] cursor-pointer"
+                                className="p-1.5 rounded border border-[var(--color-line)] cursor-pointer"
                               >
                                 <Copy className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openEditProductModal(prod)}
-                                className="p-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] cursor-pointer"
+                                className="p-1.5 rounded border border-[var(--color-line)] cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(prod.id)}
-                                className="p-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] text-[#9E2A4F] cursor-pointer"
+                                className="p-1.5 rounded border border-[var(--color-line)] text-[var(--color-danger)] cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1888,7 +1888,7 @@ export function AdminPanel({
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>چاپ فاکتورها</span>
@@ -1898,16 +1898,16 @@ export function AdminPanel({
               onClick={() =>
                 void downloadAuthedFile('/api/admin/export/orders.csv', 'barbibash-orders.csv')
               }
-              className="px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>خروجی CSV</span>
             </button>
           </div>
-          <div className="bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-x-auto">
+          <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-line)] overflow-x-auto">
             <table className="w-full text-right border-collapse min-w-[900px] text-xs">
               <thead>
-                <tr className="border-b border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#21191E] text-[#6C4F5E]">
+                <tr className="border-b border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]">
                   <th className="py-3 px-4">کد / تاریخ</th>
                   <th className="py-3 px-4">مشتری و منبع</th>
                   <th className="py-3 px-4">اقلام و مبلغ</th>
@@ -1915,25 +1915,25 @@ export function AdminPanel({
                   <th className="py-3 px-4">وضعیت</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+              <tbody className="divide-y divide-[var(--color-line)]">
                 {orders.map((ord) => (
                   <tr key={ord.id} className="align-top">
                     <td className="py-3.5 px-4 font-mono">
                       <p className="font-bold">{ord.trackingCode}</p>
-                      <p className="font-sans text-[#8E6E7F] mt-1">{formatDateFa(ord.createdAt)}</p>
+                      <p className="font-sans text-[var(--color-ink-subtle)] mt-1">{formatDateFa(ord.createdAt)}</p>
                     </td>
                     <td className="py-3.5 px-4 space-y-1 max-w-[230px]">
                       <p className="font-bold text-sm">{ord.customerName}</p>
                       <p dir="ltr" className="font-mono text-right">{ord.phone}</p>
-                      <p className="text-[#6C4F5E]">{ord.city}، {ord.address}</p>
-                      {ord.referralSource && <p className="text-[11px] text-[#C62872]">منبع: {ord.referralSource}</p>}
+                      <p className="text-[var(--color-ink-muted)]">{ord.city}، {ord.address}</p>
+                      {ord.referralSource && <p className="text-[11px] text-[var(--color-berry)]">منبع: {ord.referralSource}</p>}
                       <a
                         href={`https://wa.me/${ord.phone.replace(/^0/, '98')}?text=${encodeURIComponent(
                           `سلام ${ord.customerName} عزیز، امیدواریم از سفارش ${ord.trackingCode} باربی باش راضی بوده باشید.`
                         )}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="no-print inline-block text-[11px] text-[#C62872] hover:underline"
+                        className="no-print inline-block text-[11px] text-[var(--color-berry)] hover:underline"
                       >
                         پیام پیگیری واتساپ
                       </a>
@@ -1943,7 +1943,7 @@ export function AdminPanel({
                         <p key={i}>{it.name} × {toPersianDigits(it.quantity)}</p>
                       ))}
                       <p className="font-bold pt-1 tabular-nums">{formatToman(ord.total)}</p>
-                      {ord.couponCode && <p className="text-[11px] text-[#C62872]">کد: {ord.couponCode}</p>}
+                      {ord.couponCode && <p className="text-[11px] text-[var(--color-berry)]">کد: {ord.couponCode}</p>}
                     </td>
                     <td className="py-3.5 px-4 space-y-2 w-56">
                       <input
@@ -1959,7 +1959,7 @@ export function AdminPanel({
                             onNotify(err instanceof Error ? err.message : 'ذخیره کد رهگیری ناموفق بود.');
                           }
                         }}
-                        className="w-full px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] font-mono text-left"
+                        className="w-full px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] font-mono text-left"
                       />
                       <input
                         defaultValue={ord.internalNote || ''}
@@ -1971,7 +1971,7 @@ export function AdminPanel({
                             onNotify(err instanceof Error ? err.message : 'ذخیره یادداشت داخلی ناموفق بود.');
                           }
                         }}
-                        className="w-full px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                        className="w-full px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
                       />
                     </td>
                     <td className="py-3.5 px-4">
@@ -1986,7 +1986,7 @@ export function AdminPanel({
                             onNotify(err instanceof Error ? err.message : 'تغییر وضعیت سفارش ناموفق بود.');
                           }
                         }}
-                        className="px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                        className="px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
                       >
                         {ORDER_STATUS_OPTIONS.map((opt) => (
                           <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -2005,7 +2005,7 @@ export function AdminPanel({
       {tab === 'engagement' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Coupons */}
-          <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+          <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4">
             <h2 className="text-sm font-bold">کدهای تخفیف</h2>
             <form
               onSubmit={async (e) => {
@@ -2031,7 +2031,7 @@ export function AdminPanel({
                 value={cpnCode}
                 onChange={(e) => setCpnCode(e.target.value)}
                 placeholder="SPRING10"
-                className="w-full px-3 py-1.5 text-xs font-mono uppercase rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left"
+                className="w-full px-3 py-1.5 text-xs font-mono uppercase rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -2039,26 +2039,26 @@ export function AdminPanel({
                   value={cpnPercent}
                   onChange={(e) => setCpnPercent(e.target.value)}
                   placeholder="درصد"
-                  className="px-3 py-1.5 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                  className="px-3 py-1.5 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
                 />
                 <input
                   type="number"
                   value={cpnMaxUses}
                   onChange={(e) => setCpnMaxUses(e.target.value)}
                   placeholder="سقف استفاده"
-                  className="px-3 py-1.5 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                  className="px-3 py-1.5 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
                 />
               </div>
-              <button type="submit" className="w-full py-1.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer">
+              <button type="submit" className="w-full py-1.5 rounded bg-[var(--color-berry)] text-white text-xs font-semibold cursor-pointer">
                 افزودن کد تخفیف
               </button>
             </form>
-            <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs">
+            <div className="divide-y divide-[var(--color-line)] text-xs">
               {coupons.map((c) => (
                 <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div>
                     <p className="font-mono font-bold">{c.code} · {toPersianDigits(c.percent)}٪</p>
-                    <p className="text-[#8E6E7F]">مصرف: {toPersianDigits(c.usedCount)} از {toPersianDigits(c.maxUses)}</p>
+                    <p className="text-[var(--color-ink-subtle)]">مصرف: {toPersianDigits(c.usedCount)} از {toPersianDigits(c.maxUses)}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -2071,7 +2071,7 @@ export function AdminPanel({
                           onNotify(err instanceof Error ? err.message : 'تغییر وضعیت کد تخفیف ناموفق بود.');
                         }
                       }}
-                      className={`cursor-pointer ${c.active ? 'text-[#C62872]' : 'text-[#8E6E7F]'}`}
+                      className={`cursor-pointer ${c.active ? 'text-[var(--color-berry)]' : 'text-[var(--color-ink-subtle)]'}`}
                     >
                       {c.active ? 'فعال' : 'غیرفعال'}
                     </button>
@@ -2085,7 +2085,7 @@ export function AdminPanel({
                           onNotify(err instanceof Error ? err.message : 'حذف کد تخفیف ناموفق بود.');
                         }
                       }}
-                      className="text-[#9E2A4F] cursor-pointer"
+                      className="text-[var(--color-danger)] cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -2096,18 +2096,18 @@ export function AdminPanel({
           </div>
 
           {/* Reviews moderation */}
-          <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+          <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4">
             <h2 className="text-sm font-bold">مدیریت نظرات مشتریان</h2>
-            <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs max-h-96 overflow-y-auto">
+            <div className="divide-y divide-[var(--color-line)] text-xs max-h-96 overflow-y-auto">
               {reviews.map((r) => (
                 <div key={r.id} className="py-3 space-y-1.5">
                   <div className="flex justify-between">
                     <span className="font-bold">{r.authorName} ({toPersianDigits(r.rating)}/۵)</span>
-                    <span className={r.approved ? 'text-[#C62872]' : 'text-[#8A611C]'}>
+                    <span className={r.approved ? 'text-[var(--color-berry)]' : 'text-[var(--color-warning)]'}>
                       {r.approved ? 'تاییدشده' : 'در انتظار'}
                     </span>
                   </div>
-                  <p className="text-[#6C4F5E] leading-relaxed">{r.comment}</p>
+                  <p className="text-[var(--color-ink-muted)] leading-relaxed">{r.comment}</p>
                   <div className="flex gap-3 pt-1">
                     <button
                       type="button"
@@ -2119,7 +2119,7 @@ export function AdminPanel({
                           onNotify(err instanceof Error ? err.message : 'تغییر وضعیت نظر ناموفق بود.');
                         }
                       }}
-                      className="text-[#C62872] font-semibold cursor-pointer"
+                      className="text-[var(--color-berry)] font-semibold cursor-pointer"
                     >
                       {r.approved ? 'مخفی کردن' : 'تایید و انتشار'}
                     </button>
@@ -2133,7 +2133,7 @@ export function AdminPanel({
                           onNotify(err instanceof Error ? err.message : 'حذف نظر ناموفق بود.');
                         }
                       }}
-                      className="text-[#9E2A4F] cursor-pointer"
+                      className="text-[var(--color-danger)] cursor-pointer"
                     >
                       حذف
                     </button>
@@ -2144,17 +2144,17 @@ export function AdminPanel({
           </div>
 
           {/* Restock Alerts */}
-          <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+          <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4">
             <h2 className="text-sm font-bold">درخواست‌های اطلاع موجودی</h2>
             {alerts.length === 0 ? (
-              <p className="text-xs text-[#8E6E7F]">فعلاً درخواستی ثبت نشده است.</p>
+              <p className="text-xs text-[var(--color-ink-subtle)]">فعلاً درخواستی ثبت نشده است.</p>
             ) : (
-              <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs">
+              <div className="divide-y divide-[var(--color-line)] text-xs">
                 {alerts.map((a) => (
                   <div key={a.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div>
                       <p className="font-semibold">{a.productName}</p>
-                      <p dir="ltr" className="font-mono text-[#6C4F5E] text-right">{a.phone}</p>
+                      <p dir="ltr" className="font-mono text-[var(--color-ink-muted)] text-right">{a.phone}</p>
                     </div>
                     <button
                       type="button"
@@ -2166,7 +2166,7 @@ export function AdminPanel({
                           onNotify(err instanceof Error ? err.message : 'به‌روزرسانی وضعیت اعلان ناموفق بود.');
                         }
                       }}
-                      className={`text-[11px] font-semibold cursor-pointer ${a.notified ? 'text-[#8E6E7F]' : 'text-[#C62872]'}`}
+                      className={`text-[11px] font-semibold cursor-pointer ${a.notified ? 'text-[var(--color-ink-subtle)]' : 'text-[var(--color-berry)]'}`}
                     >
                       {a.notified ? 'اطلاع داده شد' : 'علامت اطلاع'}
                     </button>
@@ -2183,11 +2183,11 @@ export function AdminPanel({
         <div className="space-y-6">
 
         {/* Market intelligence */}
-        <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+        <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">بازار و قیمت — گزارش سبد فعلی</h2>
-              <p className="text-[11px] text-[#6C4F5E] dark:text-[#C0B1B8] mt-1 max-w-2xl">
+              <h2 className="text-sm font-bold text-[var(--color-ink)]">بازار و قیمت — گزارش سبد فعلی</h2>
+              <p className="text-[11px] text-[var(--color-ink-muted)] mt-1 max-w-2xl">
                 برای هر محصول، کف / میانه / سقف پیشنهادی بر اساس دسته و نوع کالا (داروخانه‌ای ایران) محاسبه می‌شود.
                 این اعداد راهنمای قیمت‌گذاری‌اند نه فید لحظه‌ای ترب؛ هر چند ماه یک‌بار بازه را بازبینی کنید.
               </p>
@@ -2207,9 +2207,9 @@ export function AdminPanel({
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[420px] overflow-y-auto border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl">
+          <div className="overflow-x-auto max-h-[420px] overflow-y-auto border border-[var(--color-line)] rounded-xl">
             <table className="w-full text-xs text-right">
-              <thead className="sticky top-0 bg-[#FFF7FA] dark:bg-[#241B21] text-[#6C4F5E]">
+              <thead className="sticky top-0 bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]">
                 <tr>
                   <th className="p-2.5 font-semibold">محصول</th>
                   <th className="p-2.5 font-semibold">قیمت فعلی</th>
@@ -2221,26 +2221,26 @@ export function AdminPanel({
                   <th className="p-2.5 font-semibold">اقدام</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+              <tbody className="divide-y divide-[var(--color-line)]">
                 {skuPriceReports.map((row) => {
                   const posColor: Record<string, string> = {
-                    below_floor: 'text-[#9E2A4F]',
+                    below_floor: 'text-[var(--color-danger)]',
                     low: 'text-amber-700 dark:text-amber-300',
                     mid: 'text-emerald-700 dark:text-emerald-300',
                     high: 'text-sky-700 dark:text-sky-300',
                     above_ceiling: 'text-fuchsia-700 dark:text-fuchsia-300',
-                    unknown: 'text-[#8E6E7F]',
+                    unknown: 'text-[var(--color-ink-subtle)]',
                   };
                   return (
-                    <tr key={row.product.id} className="hover:bg-[#FFF7FA]/70 dark:hover:bg-[#241B21]/50">
+                    <tr key={row.product.id} className="hover:bg-[var(--color-surface-muted)]/70 dark:hover:bg-[var(--color-surface-muted)]/50">
                       <td className="p-2.5">
-                        <p className="font-semibold text-[#2A1320] dark:text-white max-w-[180px] truncate">{row.product.name}</p>
-                        <p className="text-[10px] text-[#8E6E7F]">{row.band.label}</p>
+                        <p className="font-semibold text-[var(--color-ink)] max-w-[180px] truncate">{row.product.name}</p>
+                        <p className="text-[10px] text-[var(--color-ink-subtle)]">{row.band.label}</p>
                       </td>
                       <td className="p-2.5 tabular-nums font-medium">{formatToman(row.product.price)}</td>
-                      <td className="p-2.5 tabular-nums text-[#6C4F5E]">{formatToman(row.band.floor)}</td>
-                      <td className="p-2.5 tabular-nums font-semibold text-[#C62872]">{formatToman(row.suggestedPrice)}</td>
-                      <td className="p-2.5 tabular-nums text-[#6C4F5E]">{formatToman(row.band.ceiling)}</td>
+                      <td className="p-2.5 tabular-nums text-[var(--color-ink-muted)]">{formatToman(row.band.floor)}</td>
+                      <td className="p-2.5 tabular-nums font-semibold text-[var(--color-berry)]">{formatToman(row.suggestedPrice)}</td>
+                      <td className="p-2.5 tabular-nums text-[var(--color-ink-muted)]">{formatToman(row.band.ceiling)}</td>
                       <td className={`p-2.5 font-semibold ${posColor[row.position] || ''}`}>{row.positionLabel}</td>
                       <td className="p-2.5 tabular-nums">
                         {row.deltaFromMid === 0
@@ -2252,7 +2252,7 @@ export function AdminPanel({
                           type="button"
                           title={row.advice}
                           onClick={() => openEditProductModal(row.product)}
-                          className="px-2 py-1 rounded bg-[#C62872] text-white text-[10px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[var(--color-berry)] text-white text-[10px] cursor-pointer"
                         >
                           ویرایش قیمت
                         </button>
@@ -2263,7 +2263,7 @@ export function AdminPanel({
               </tbody>
             </table>
           </div>
-          <p className="text-[10px] text-[#8E6E7F]">
+          <p className="text-[10px] text-[var(--color-ink-subtle)]">
             روی «ویرایش قیمت» بزنید تا محصول در مودال باز شود. راهنمای هر ردیف با نگه داشتن نشانگر روی دکمه دیده می‌شود.
           </p>
         </div>
@@ -2271,7 +2271,7 @@ export function AdminPanel({
                 
         {analytics && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4">
+          <div className="p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4">
             <h2 className="text-sm font-bold">پربازدیدترین محصولات و کلیک واتساپ</h2>
             <div className="space-y-3 text-xs">
               {products.map((p) => {
@@ -2283,12 +2283,12 @@ export function AdminPanel({
                   <div key={p.id} className="space-y-1">
                     <div className="flex justify-between">
                       <span className="font-medium">{p.name}</span>
-                      <span className="text-[#6C4F5E] tabular-nums">
+                      <span className="text-[var(--color-ink-muted)] tabular-nums">
                         بازدید {toPersianDigits(views)} · سبد {toPersianDigits(cartAdds)} · واتساپ {toPersianDigits(wa)}
                       </span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-[#FFFFFF] dark:bg-[#241B21] overflow-hidden">
-                      <div className="h-full bg-[#C62872]" style={{ width: `${(views / maxViews) * 100}%` }} />
+                    <div className="h-1.5 rounded-full bg-[var(--color-surface)] dark:bg-[var(--color-surface-muted)] overflow-hidden">
+                      <div className="h-full bg-[var(--color-berry)]" style={{ width: `${(views / maxViews) * 100}%` }} />
                     </div>
                   </div>
                 );
@@ -2297,9 +2297,9 @@ export function AdminPanel({
           </div>
 
           <div className="space-y-6">
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+            <div className="p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-3">
               <h2 className="text-sm font-bold">کلیدواژه‌های جستجوشده در سایت</h2>
-              <div className="flex flex-wrap gap-3 text-xs text-[#473B41] dark:text-[#E0D5DA]">
+              <div className="flex flex-wrap gap-3 text-xs text-[var(--color-ink-muted)]">
                 {Object.entries(analytics.searchQueries).map(([q, count]) => (
                   <span key={q}>
                     {q} ({toPersianDigits(count)})
@@ -2308,16 +2308,16 @@ export function AdminPanel({
               </div>
             </div>
 
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+            <div className="p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-3">
               <h2 className="text-sm font-bold">تاریخچه تغییرات قیمت (Audit Log)</h2>
               {priceLogs.length === 0 ? (
-                <p className="text-xs text-[#8E6E7F]">هنوز تغییر قیمتی ثبت نشده است.</p>
+                <p className="text-xs text-[var(--color-ink-subtle)]">هنوز تغییر قیمتی ثبت نشده است.</p>
               ) : (
-                <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] text-xs max-h-64 overflow-y-auto">
+                <div className="divide-y divide-[var(--color-line)] text-xs max-h-64 overflow-y-auto">
                   {priceLogs.map((log) => (
                     <div key={log.id} className="py-2 flex justify-between gap-3">
                       <span>{log.productName} · {log.reason}</span>
-                      <span className="tabular-nums shrink-0 text-[#6C4F5E]">
+                      <span className="tabular-nums shrink-0 text-[var(--color-ink-muted)]">
                         {formatToman(log.oldPrice)} ← {formatToman(log.newPrice)}
                       </span>
                     </div>
@@ -2336,11 +2336,11 @@ export function AdminPanel({
       {/* COMPETITORS STUDIO */}
       {tab === 'competitors' && (
         <div className="space-y-5">
-<div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-5">
+<div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">رصد هوشمند رقبا</h2>
-              <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed max-w-3xl">
+              <h2 className="text-sm font-bold text-[var(--color-ink)]">رصد هوشمند رقبا</h2>
+              <p className="text-[11px] text-[var(--color-ink-muted)] mt-1 leading-relaxed max-w-3xl">
                 رقبا به‌صورت خودکار از کاتالوگ بازار شناسایی می‌شوند و در صف «در انتظار تأیید» می‌آیند.
                 پس از تأیید به منابع استخراج قیمت/محصول می‌پیوندند؛ در صورت رد در لیست ردشده می‌مانند.
                 هر سه لیست پایدار و قابل ویرایش‌اند (بعد از رفرش پاک نمی‌شوند). ورود دستی دامنه هم فعال است.
@@ -2348,7 +2348,7 @@ export function AdminPanel({
             </div>
             <button
               type="button"
-              className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-[var(--color-berry)] text-white text-xs font-semibold cursor-pointer"
               onClick={() => {
                 const { added } = runAutoDiscovery(products.map((pr) => pr.name));
                 reloadSourceLists();
@@ -2363,29 +2363,29 @@ export function AdminPanel({
             </button>
           </div>
 
-          <p className="text-[10px] text-[#8E6E7F] leading-relaxed">{CLAIMS_NEUTRAL_POLICY}</p>
+          <p className="text-[10px] text-[var(--color-ink-subtle)] leading-relaxed">{CLAIMS_NEUTRAL_POLICY}</p>
 
           {/* PENDING */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
+              <p className="text-xs font-semibold text-[var(--color-ink)]">
                 صف بررسی (شناسایی‌شده) · {toPersianDigits(pendingSources.length)}
               </p>
             </div>
             {pendingSources.length === 0 ? (
-              <p className="text-[11px] text-[#8E6E7F]">موردی در صف نیست. «شناسایی خودکار رقبا» را بزنید یا دامنه دستی وارد کنید.</p>
+              <p className="text-[11px] text-[var(--color-ink-subtle)]">موردی در صف نیست. «شناسایی خودکار رقبا» را بزنید یا دامنه دستی وارد کنید.</p>
             ) : (
               <div className="space-y-2 max-h-64 overflow-y-auto">
                 {pendingSources.map((c) => (
                   <div
                     key={`pending-${c.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-amber-200 bg-amber-50/60 dark:bg-[#2a2010] dark:border-amber-900/40"
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-amber-200 bg-amber-50/60 dark:bg-[var(--color-warning)] dark:border-amber-900/40"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-[#2A1320] dark:text-white">{c.name}</p>
-                      <p className="text-[10px] text-[#6C4F5E]" dir="ltr">{c.domain}</p>
-                      <p className="text-[10px] text-[#8E6E7F] mt-0.5 leading-relaxed">{c.discoveryReason || c.why}</p>
-                      <p className="text-[10px] text-[#8E6E7F]">
+                      <p className="text-xs font-bold text-[var(--color-ink)]">{c.name}</p>
+                      <p className="text-[10px] text-[var(--color-ink-muted)]" dir="ltr">{c.domain}</p>
+                      <p className="text-[10px] text-[var(--color-ink-subtle)] mt-0.5 leading-relaxed">{c.discoveryReason || c.why}</p>
+                      <p className="text-[10px] text-[var(--color-ink-subtle)]">
                         تناسب {toPersianDigits(c.fitScore)} · {tierLabel(c.tier)} ·{' '}
                         {c.source === 'auto_catalog' ? 'خودکار' : c.source === 'auto_ai' ? 'هوشمند' : 'دستی'}
                       </p>
@@ -2415,7 +2415,7 @@ export function AdminPanel({
                       </button>
                       <button
                         type="button"
-                        className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] cursor-pointer"
+                        className="px-2.5 py-1 rounded-md border border-[var(--color-line)] text-[10px] cursor-pointer"
                         onClick={() =>
                           setEditingSource({
                             status: 'pending',
@@ -2433,7 +2433,7 @@ export function AdminPanel({
                           href={c.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] text-[#C62872]"
+                          className="px-2.5 py-1 rounded-md border border-[var(--color-line)] text-[10px] text-[var(--color-berry)]"
                         >
                           مشاهده
                         </a>
@@ -2446,8 +2446,8 @@ export function AdminPanel({
           </div>
 
           {/* APPROVED */}
-          <div className="space-y-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
-            <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
+          <div className="space-y-2 pt-2 border-t border-[var(--color-line)]">
+            <p className="text-xs font-semibold text-[var(--color-ink)]">
               منابع تأییدشده (استخراج قیمت و محصول) · {toPersianDigits(approvedSources.length)}
        
             {(() => {
@@ -2455,8 +2455,8 @@ export function AdminPanel({
                 (pr) => !pr.imageUrl?.trim() && !(pr.gallery && pr.gallery.some((g) => String(g || '').trim()))
               ).length;
               return (
-                <div className="mt-2 mb-2 p-3 rounded-xl border border-sky-200 bg-sky-50/60 dark:bg-[#0c1c28] dark:border-sky-900/40 space-y-2">
-                  <p className="text-[11px] text-[#2A1320] dark:text-[#FDF2F6] leading-relaxed">
+                <div className="mt-2 mb-2 p-3 rounded-xl border border-sky-200 bg-sky-50/60 dark:bg-[var(--color-surface-muted)] dark:border-sky-900/40 space-y-2">
+                  <p className="text-[11px] text-[var(--color-ink)] leading-relaxed">
                     <span className="font-bold text-sky-800 dark:text-sky-200">تکمیل خودکار تصویر: </span>
                     {missingImgCount > 0
                       ? `${toPersianDigits(missingImgCount)} محصول بدون تصویر. ابتدا روی منبع تأییدشده «استخراج محصولات» بزنید (ایندکس تصویر ساخته می‌شود)، بعد این دکمه را بزنید — بدون خزیدن دوباره.`
@@ -2525,7 +2525,7 @@ export function AdminPanel({
                     </span>
                   </button>
                   {autoFillImagesReport && (
-                    <p className="text-[10px] text-[#6C4F5E] dark:text-[#D7BCCB]">
+                    <p className="text-[10px] text-[var(--color-ink-muted)] dark:text-[var(--color-line)]">
                       {autoFillImagesReport.message}
                       {autoFillImagesReport.updated > 0
                         ? ` · به‌روز: ${toPersianDigits(autoFillImagesReport.updated)}`
@@ -2541,23 +2541,23 @@ export function AdminPanel({
 
                  </p>
             {approvedSources.length === 0 ? (
-              <p className="text-[11px] text-[#8E6E7F]">هنوز منبعی تأیید نشده است.</p>
+              <p className="text-[11px] text-[var(--color-ink-subtle)]">هنوز منبعی تأیید نشده است.</p>
             ) : (
               <div className="space-y-2 max-h-56 overflow-y-auto">
                 {approvedSources.map((c) => (
                   <div
                     key={`approved-${c.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 dark:bg-[#0f2418] dark:border-emerald-900/40"
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 dark:bg-[var(--color-success)] dark:border-emerald-900/40"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold">{c.name}</p>
-                      <p className="text-[10px] text-[#6C4F5E]" dir="ltr">{c.domain}</p>
-                      <p className="text-[10px] text-[#8E6E7F]">{c.why}</p>
+                      <p className="text-[10px] text-[var(--color-ink-muted)]" dir="ltr">{c.domain}</p>
+                      <p className="text-[10px] text-[var(--color-ink-subtle)]">{c.why}</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        className="px-2.5 py-1 rounded-md bg-[#C62872] text-white text-[10px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-[var(--color-berry)] text-white text-[10px] font-semibold cursor-pointer"
                         disabled={domainScanLoading}
                         onClick={async () => {
                           setCompetitorDomainDraft(c.domain);
@@ -2601,7 +2601,7 @@ export function AdminPanel({
                       </button>
                       <button
                         type="button"
-                        className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] cursor-pointer"
+                        className="px-2.5 py-1 rounded-md border border-[var(--color-line)] text-[10px] cursor-pointer"
                         onClick={() =>
                           setEditingSource({
                             status: 'approved',
@@ -2642,23 +2642,23 @@ export function AdminPanel({
           </div>
 
           {/* REJECTED */}
-          <div className="space-y-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
-            <p className="text-xs font-semibold text-[#2A1320] dark:text-white">
+          <div className="space-y-2 pt-2 border-t border-[var(--color-line)]">
+            <p className="text-xs font-semibold text-[var(--color-ink)]">
               منابع ردشده · {toPersianDigits(rejectedSources.length)}
             </p>
             {rejectedSources.length === 0 ? (
-              <p className="text-[11px] text-[#8E6E7F]">لیست ردشده خالی است.</p>
+              <p className="text-[11px] text-[var(--color-ink-subtle)]">لیست ردشده خالی است.</p>
             ) : (
               <div className="space-y-2 max-h-48 overflow-y-auto">
                 {rejectedSources.map((c) => (
                   <div
                     key={`rejected-${c.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-red-200 bg-red-50/40 dark:bg-[#2a1212] dark:border-red-900/40"
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-red-200 bg-red-50/40 dark:bg-[var(--color-danger)] dark:border-red-900/40"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold">{c.name}</p>
-                      <p className="text-[10px] text-[#6C4F5E]" dir="ltr">{c.domain}</p>
-                      <p className="text-[10px] text-[#8E6E7F]">{c.why}</p>
+                      <p className="text-[10px] text-[var(--color-ink-muted)]" dir="ltr">{c.domain}</p>
+                      <p className="text-[10px] text-[var(--color-ink-subtle)]">{c.why}</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
@@ -2683,7 +2683,7 @@ export function AdminPanel({
                       </button>
                       <button
                         type="button"
-                        className="px-2.5 py-1 rounded-md border border-[#F1DBE4] text-[10px] cursor-pointer"
+                        className="px-2.5 py-1 rounded-md border border-[var(--color-line)] text-[10px] cursor-pointer"
                         onClick={() =>
                           setEditingSource({
                             status: 'rejected',
@@ -2714,7 +2714,7 @@ export function AdminPanel({
           </div>
 
           {/* Manual domain entry */}
-          <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+          <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-[var(--color-line)]">
             <label className="flex-1 min-w-[200px] space-y-1 text-xs">
               <span className="font-semibold">افزودن دستی دامنه</span>
               <input
@@ -2725,7 +2725,7 @@ export function AdminPanel({
                   setDomainScanError(null);
                 }}
                 placeholder="مثلاً www.example-shop.ir"
-                className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#241B21]"
+                className="w-full px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
                 dir="ltr"
               />
             </label>
@@ -2785,7 +2785,7 @@ export function AdminPanel({
                 setCompetitorDomainDraft('');
                 reloadSourceLists();
               }}
-              className="px-3 py-2 rounded-lg bg-[#2A1320] text-white text-xs font-semibold cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-[var(--color-ink)] text-white text-xs font-semibold cursor-pointer"
             >
               افزودن به صف بررسی
             </button>
@@ -2865,13 +2865,13 @@ export function AdminPanel({
                   setDomainScanLoading(false);
                 }
               }}
-              className="px-3 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 rounded-lg bg-[var(--color-berry)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {domainScanLoading ? 'در حال استخراج…' : 'اسکن + استخراج محصولات'}
             </button>
           </div>
           {competitorDomainHint && (
-            <p className="text-[11px] text-[#6C4F5E]">{competitorDomainHint}</p>
+            <p className="text-[11px] text-[var(--color-ink-muted)]">{competitorDomainHint}</p>
           )}
           {domainScanError && (
             <p className="text-[11px] text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{domainScanError}</p>
@@ -2879,13 +2879,13 @@ export function AdminPanel({
 
           {/* Edit modal inline */}
           {editingSource && (
-            <div className="p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#241B21] space-y-2">
+            <div className="p-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)] space-y-2">
               <p className="text-xs font-bold">ویرایش منبع</p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 <label className="text-[11px] space-y-1">
                   <span>نام</span>
                   <input
-                    className="w-full px-2 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-xs"
+                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs"
                     value={editingSource.name}
                     onChange={(e) => setEditingSource({ ...editingSource, name: e.target.value })}
                   />
@@ -2894,7 +2894,7 @@ export function AdminPanel({
                   <span>دامنه</span>
                   <input
                     dir="ltr"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-xs"
+                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs"
                     value={editingSource.domain}
                     onChange={(e) => setEditingSource({ ...editingSource, domain: e.target.value })}
                   />
@@ -2902,7 +2902,7 @@ export function AdminPanel({
                 <label className="text-[11px] space-y-1 md:col-span-1">
                   <span>توضیح</span>
                   <input
-                    className="w-full px-2 py-1.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] text-xs"
+                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs"
                     value={editingSource.why}
                     onChange={(e) => setEditingSource({ ...editingSource, why: e.target.value })}
                   />
@@ -2911,7 +2911,7 @@ export function AdminPanel({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  className="px-3 py-1.5 rounded-lg bg-[#2A1320] text-white text-[11px] font-semibold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--color-ink)] text-white text-[11px] font-semibold cursor-pointer"
                   onClick={() => {
                     updateSourceRecord(editingSource.status, editingSource.id, {
                       name: editingSource.name,
@@ -2928,7 +2928,7 @@ export function AdminPanel({
                 </button>
                 <button
                   type="button"
-                  className="px-3 py-1.5 rounded-lg border border-[#F1DBE4] text-[11px] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[var(--color-line)] text-[11px] cursor-pointer"
                   onClick={() => setEditingSource(null)}
                 >
                   انصراف
@@ -2939,25 +2939,25 @@ export function AdminPanel({
 
           {/* Scan results (same as before, condensed) */}
           {domainScanResult && (
-            <div className="space-y-3 border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl p-3 bg-[#FFF7FA] dark:bg-[#241B21]">
+            <div className="space-y-3 border border-[var(--color-line)] rounded-xl p-3 bg-[var(--color-surface-muted)]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-[#2A1320] dark:text-white">
+                  <p className="text-xs font-bold text-[var(--color-ink)]">
                     نتیجه اسکن: {domainScanResult.siteTitle || domainScanResult.domain}
                   </p>
-                  <p className="text-[11px] text-[#6C4F5E] mt-0.5">
+                  <p className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">
                     تناسب {toPersianDigits(domainScanResult.fitScore)} ·{' '}
                     {tierLabel(domainScanResult.tier as CompetitorProfile['tier'])} — {domainScanResult.why}
                   </p>
                   {domainScanResult.siteSummary && (
-                    <p className="text-[11px] text-[#6C4F5E] mt-1 leading-relaxed">{domainScanResult.siteSummary}</p>
+                    <p className="text-[11px] text-[var(--color-ink-muted)] mt-1 leading-relaxed">{domainScanResult.siteSummary}</p>
                   )}
                 </div>
                 <a
                   href={domainScanResult.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] text-[#C62872] font-semibold"
+                  className="text-[11px] text-[var(--color-berry)] font-semibold"
                   dir="ltr"
                 >
                   {domainScanResult.domain}
@@ -2968,12 +2968,12 @@ export function AdminPanel({
               </p>
               <div className="max-h-[420px] overflow-y-auto space-y-2">
                 {(domainScanResult.products || []).length === 0 ? (
-                  <p className="text-xs text-[#8E6E7F]">محصولی استخراج نشد.</p>
+                  <p className="text-xs text-[var(--color-ink-subtle)]">محصولی استخراج نشد.</p>
                 ) : (
                   domainScanResult.products.map((hit, idx) => (
                     <div
                       key={`${hit.name}-${idx}`}
-                      className="p-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] space-y-1.5"
+                      className="p-2.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-start gap-2 min-w-0">
@@ -2981,7 +2981,7 @@ export function AdminPanel({
                             <img
                               src={hit.imageUrl}
                               alt=""
-                              className="w-12 h-12 rounded-lg object-cover border border-[#F1DBE4] shrink-0"
+                              className="w-12 h-12 rounded-lg object-cover border border-[var(--color-line)] shrink-0"
                               loading="lazy"
                               referrerPolicy="no-referrer"
                             />
@@ -2994,7 +2994,7 @@ export function AdminPanel({
                               ? 'bg-sky-50 text-sky-900'
                               : hit.action === 'add_new'
                                 ? 'bg-emerald-50 text-emerald-900'
-                                : 'bg-[#F5F0F2] text-[#6C4F5E]'
+                                : 'bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]'
                           }`}
                         >
                           {hit.action === 'enrich_existing'
@@ -3004,20 +3004,20 @@ export function AdminPanel({
                               : 'رد / نامرتبط'}
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-2 text-[10px] text-[#6C4F5E]">
+                      <div className="flex flex-wrap gap-2 text-[10px] text-[var(--color-ink-muted)]">
                         {typeof hit.price === 'number' && <span>قیمت: {formatToman(hit.price)}</span>}
                         {hit.packCount && <span>تعداد: {hit.packCount}</span>}
                         {hit.origin && <span>مبدأ: {hit.origin}</span>}
                         {hit.matchedProductName && (
-                          <span className="text-[#C62872]">مشابه: {hit.matchedProductName}</span>
+                          <span className="text-[var(--color-berry)]">مشابه: {hit.matchedProductName}</span>
                         )}
                       </div>
                       {hit.shortDescription && (
                         <p className="text-[11px] leading-relaxed">{hit.shortDescription}</p>
                       )}
                       {hit.ingredients && hit.ingredients.length > 0 && (
-                        <div className="text-[10px] text-[#473B41] dark:text-[#E0D5DA] bg-[#F8F4F6] dark:bg-[#1a1218] rounded-lg px-2 py-1.5">
-                          <span className="font-semibold text-[#C62872]">
+                        <div className="text-[10px] text-[var(--color-ink-muted)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] rounded-lg px-2 py-1.5">
+                          <span className="font-semibold text-[var(--color-berry)]">
                             ترکیبات رقیب ({toPersianDigits(hit.ingredients.length)})
                             {hit.ingredientsRicher ? ' · کامل‌تر از شما' : ''}:
                           </span>{' '}
@@ -3030,7 +3030,7 @@ export function AdminPanel({
                       {(hit.claims?.length || hit.weightClaims?.length) ? (
                         <div className="flex flex-wrap gap-1">
                           {(hit.claims || []).map((cl) => (
-                            <span key={cl} className="text-[10px] px-1.5 py-0.5 rounded bg-[#FCEEF4] text-[#C62872]">
+                            <span key={cl} className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--color-surface-muted)] text-[var(--color-berry)]">
                               {cl}
                             </span>
                           ))}
@@ -3247,32 +3247,32 @@ export function AdminPanel({
           )}
         </div>
 
-<div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
-          <h2 className="text-sm font-bold text-[#2A1320] dark:text-white">پیشنهاد افزودن به سبد (شکاف بازار)</h2>
-          <p className="text-[11px] text-[#6C4F5E]">بر اساس پوشش دسته‌ها و کلمات کلیدی محصولات فعلی — موارد موجود در کاتالوگ حذف شده‌اند.</p>
+<div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-3">
+          <h2 className="text-sm font-bold text-[var(--color-ink)]">پیشنهاد افزودن به سبد (شکاف بازار)</h2>
+          <p className="text-[11px] text-[var(--color-ink-muted)]">بر اساس پوشش دسته‌ها و کلمات کلیدی محصولات فعلی — موارد موجود در کاتالوگ حذف شده‌اند.</p>
           {catalogGapSuggestions.length === 0 ? (
-            <p className="text-xs text-[#6C4F5E]">شکاف واضحی نسبت به پیشنهادهای پایه یافت نشد.</p>
+            <p className="text-xs text-[var(--color-ink-muted)]">شکاف واضحی نسبت به پیشنهادهای پایه یافت نشد.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {catalogGapSuggestions.map((g) => (
-                <div key={g.id} className="p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] space-y-1.5">
+                <div key={g.id} className="p-3 rounded-xl border border-[var(--color-line)] space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-[#2A1320] dark:text-white">{g.title}</p>
+                    <p className="text-xs font-bold text-[var(--color-ink)]">{g.title}</p>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full ${
                       g.priority === 'high'
-                        ? 'bg-[#FCEEF4] text-[#C62872]'
+                        ? 'bg-[var(--color-surface-muted)] text-[var(--color-berry)]'
                         : g.priority === 'medium'
                           ? 'bg-amber-50 text-amber-800'
-                          : 'bg-[#F5F0F2] text-[#6C4F5E]'
+                          : 'bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]'
                     }`}>
                       {g.priority === 'high' ? 'اولویت بالا' : g.priority === 'medium' ? 'متوسط' : 'پایین'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#6C4F5E] leading-relaxed">{g.reason}</p>
-                  <p className="text-[11px] font-semibold text-[#C62872]">
+                  <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">{g.reason}</p>
+                  <p className="text-[11px] font-semibold text-[var(--color-berry)]">
                     بازه پیشنهادی: {formatBandRange(g.band)}
                   </p>
-                  <p className="text-[10px] text-[#8E6E7F]">{g.band.note}</p>
+                  <p className="text-[10px] text-[var(--color-ink-subtle)]">{g.band.note}</p>
                 </div>
               ))}
             </div>
@@ -3315,13 +3315,13 @@ export function AdminPanel({
                 setArtSaving(false);
               }
             }}
-            className="lg:col-span-6 p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3"
+            className="lg:col-span-6 p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-3"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h2 className="text-sm font-bold">{editingArticle ? 'ویرایش مقاله' : 'انتشار مقاله سئو'}</h2>
-              <div className="flex gap-3 text-xs text-[#C62872] items-center">
+              <div className="flex gap-3 text-xs text-[var(--color-berry)] items-center">
                 {editingArticle ? (
-                  <button type="button" onClick={resetArticleForm} className="text-[#6C4F5E] hover:underline cursor-pointer">
+                  <button type="button" onClick={resetArticleForm} className="text-[var(--color-ink-muted)] hover:underline cursor-pointer">
                     انصراف از ویرایش
                   </button>
                 ) : null}
@@ -3334,7 +3334,7 @@ export function AdminPanel({
                 value={artTopic}
                 onChange={(e) => setArtTopic(e.target.value)}
                 placeholder="موضوع مقاله برای نگارش هوشمند..."
-                className="flex-1 px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                className="flex-1 px-3 py-2 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
               />
               <button
                 type="button"
@@ -3360,7 +3360,7 @@ export function AdminPanel({
                     setArtAiLoading(false);
                   }
                 }}
-                className="px-3 py-2 rounded bg-[#C62872] disabled:opacity-60 text-white text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-3 py-2 rounded bg-[var(--color-berry)] disabled:opacity-60 text-white text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 {artAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 <span>{artAiLoading ? 'در حال تولید...' : 'تولید هوشمند'}</span>
@@ -3380,7 +3380,7 @@ export function AdminPanel({
                     setArtTopicsLoading(false);
                   }
                 }}
-                className="px-3 py-2 rounded border border-[#C62872] text-[#C62872] disabled:opacity-60 text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-3 py-2 rounded border border-[var(--color-berry)] text-[var(--color-berry)] disabled:opacity-60 text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 {artTopicsLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 <span>پیشنهاد موضوع</span>
@@ -3398,27 +3398,27 @@ export function AdminPanel({
                       setArtCategory(tp.category || artCategory);
                       onNotify(`موضوع انتخاب شد: ${tp.angle}`);
                     }}
-                    className="w-full text-right p-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#C62872] text-xs cursor-pointer"
+                    className="w-full text-right p-2 rounded-lg border border-[var(--color-line)] hover:border-[var(--color-berry)] text-xs cursor-pointer"
                   >
                     <p className="font-semibold">{tp.title}</p>
-                    <p className="text-[#8E6E7F]">{tp.category} · {tp.angle}</p>
+                    <p className="text-[var(--color-ink-subtle)]">{tp.category} · {tp.angle}</p>
                   </button>
                 ))}
               </div>
             )}
-            <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="عنوان" className="w-full px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="عنوان" className="w-full px-3 py-2 text-sm rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input value={artCategory} onChange={(e) => setArtCategory(e.target.value)} placeholder="دسته‌بندی (مثلاً راهنمای خرید)" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-              <input value={artReadTime} onChange={(e) => setArtReadTime(e.target.value)} placeholder="زمان مطالعه" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <input value={artCategory} onChange={(e) => setArtCategory(e.target.value)} placeholder="دسته‌بندی (مثلاً راهنمای خرید)" className="w-full px-3 py-2 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+              <input value={artReadTime} onChange={(e) => setArtReadTime(e.target.value)} placeholder="زمان مطالعه" className="w-full px-3 py-2 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             </div>
-            <textarea required rows={2} value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="چکیده" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-            <textarea required rows={5} value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="متن مقاله" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-            <textarea rows={2} value={artSeo} onChange={(e) => setArtSeo(e.target.value)} placeholder="متای سئو (توضیح کوتاه برای گوگل)" className="w-full px-3 py-2 text-xs rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <textarea required rows={2} value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="چکیده" className="w-full px-3 py-2 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+            <textarea required rows={5} value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="متن مقاله" className="w-full px-3 py-2 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+            <textarea rows={2} value={artSeo} onChange={(e) => setArtSeo(e.target.value)} placeholder="متای سئو (توضیح کوتاه برای گوگل)" className="w-full px-3 py-2 text-xs rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">تصویر شاخص مقاله</label>
-              <p className="text-[10px] text-[#8E6E7F]">ابعاد توصیه‌شده: {toPersianDigits(IMAGE_SPECS.articleCover.maxWidth)}×{toPersianDigits(IMAGE_SPECS.articleCover.maxHeight)} (۱۶:۹) — آپلود خودکار WebP می‌شود</p>
+              <label className="text-xs font-semibold text-[var(--color-ink-muted)]">تصویر شاخص مقاله</label>
+              <p className="text-[10px] text-[var(--color-ink-subtle)]">ابعاد توصیه‌شده: {toPersianDigits(IMAGE_SPECS.articleCover.maxWidth)}×{toPersianDigits(IMAGE_SPECS.articleCover.maxHeight)} (۱۶:۹) — آپلود خودکار WebP می‌شود</p>
               <div className="flex items-center gap-3 flex-wrap">
-                <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded border border-dashed border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-xs cursor-pointer hover:border-[#C62872] transition-colors">
+                <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded border border-dashed border-[var(--color-line)] bg-[var(--color-surface-muted)] text-xs cursor-pointer hover:border-[var(--color-berry)] transition-colors">
                   {artUploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   <span>{artUploadingImage ? 'در حال آپلود...' : 'انتخاب تصویر'}</span>
                   <input
@@ -3459,41 +3459,41 @@ export function AdminPanel({
                       setArtImageAiLoading(false);
                     }
                   }}
-                  className="px-3 py-2.5 rounded border border-[#C62872] text-[#C62872] text-xs font-semibold disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+                  className="px-3 py-2.5 rounded border border-[var(--color-berry)] text-[var(--color-berry)] text-xs font-semibold disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
                 >
                   {artImageAiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                   ساخت تصویر با AI
                 </button>
                 {artImageUrl ? (
-                  <button type="button" onClick={() => setArtImageUrl('')} className="p-2 text-[#9E2A4F] hover:bg-[#FBEBF2] dark:hover:bg-[#2A1A24] rounded cursor-pointer" title="حذف تصویر">
+                  <button type="button" onClick={() => setArtImageUrl('')} className="p-2 text-[var(--color-danger)] hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)] rounded cursor-pointer" title="حذف تصویر">
                     <X className="w-4 h-4" />
                   </button>
                 ) : null}
               </div>
               {artImageUrl ? (
-                <div className="relative w-full h-32 rounded-lg overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] bg-white">
+                <div className="relative w-full h-32 rounded-lg overflow-hidden border border-[var(--color-line)] bg-white">
                   <img src={artImageUrl} alt="پیش‌نمایش تصویر مقاله" className="w-full h-full object-cover" />
                 </div>
               ) : null}
             </div>
-            <button type="submit" disabled={artSaving || artUploadingImage} className="w-full py-2.5 rounded bg-[#C62872] text-white text-xs font-semibold cursor-pointer disabled:opacity-60">
+            <button type="submit" disabled={artSaving || artUploadingImage} className="w-full py-2.5 rounded bg-[var(--color-berry)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60">
               {editingArticle ? 'ذخیره تغییرات مقاله' : 'انتشار مقاله'}
             </button>
           </form>
 
           <div className="lg:col-span-6 space-y-2.5">
             {articles.map((art) => (
-              <div key={art.id} className="p-4 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] flex items-center justify-between gap-4">
+              <div key={art.id} className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
                   {art.imageUrl ? (
-                    <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-white">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden border border-[var(--color-line)] shrink-0 bg-white">
                       <img src={art.imageUrl} alt={art.title} className="w-full h-full object-cover" />
                     </div>
                   ) : (
-                    <div className="w-12 h-12 rounded-lg border border-dashed border-[#F1DBE4] dark:border-[#3A2233] shrink-0 bg-[#FFF7FA] dark:bg-[#241B21]" />
+                    <div className="w-12 h-12 rounded-lg border border-dashed border-[var(--color-line)] shrink-0 bg-[var(--color-surface-muted)]" />
                   )}
                   <div className="min-w-0">
-                    <p className="text-xs text-[#8E6E7F]">{art.category}</p>
+                    <p className="text-xs text-[var(--color-ink-subtle)]">{art.category}</p>
                     <p className="text-sm font-bold truncate">{art.title}</p>
                   </div>
                 </div>
@@ -3501,7 +3501,7 @@ export function AdminPanel({
                   <button
                     type="button"
                     onClick={() => loadArticleIntoForm(art)}
-                    className="p-2 text-[#C62872] cursor-pointer"
+                    className="p-2 text-[var(--color-berry)] cursor-pointer"
                     title="ویرایش"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -3517,7 +3517,7 @@ export function AdminPanel({
                         onNotify(err instanceof Error ? err.message : 'حذف مقاله ناموفق بود.');
                       }
                     }}
-                    className="p-2 text-[#9E2A4F] cursor-pointer"
+                    className="p-2 text-[var(--color-danger)] cursor-pointer"
                     title="حذف"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -3552,18 +3552,18 @@ export function AdminPanel({
                 setSettingsSaving(false);
               }
             }}
-            className="lg:col-span-7 p-6 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-4 text-xs"
+            className="lg:col-span-7 p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4 text-xs"
           >
             <h2 className="text-sm font-bold">تنظیمات سایت، تخفیف سراسری، سئو و اعلان تلگرام</h2>
 
-            <div className="p-4 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-3">
+            <div className="p-4 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 font-semibold text-[#2A1320] dark:text-white cursor-pointer">
+                <label className="inline-flex items-center gap-2 font-semibold text-[var(--color-ink)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={Boolean(setDraft.announcementEnabled)}
                     onChange={(e) => setSetDraft({ ...setDraft, announcementEnabled: e.target.checked })}
-                    className="w-4 h-4 accent-[#C62872]"
+                    className="w-4 h-4 accent-[var(--color-berry)]"
                   />
                   <span>نمایش نوار اعلان تخفیف در بالای سایت</span>
                 </label>
@@ -3582,83 +3582,83 @@ export function AdminPanel({
                     setSetDraft({ ...setDraft, announcementText: parts.join(' · ') });
                     onNotify('عنوان نوار اعلان از روی تخفیف سراسری و سقف ارسال رایگان تنظیم شد.');
                   }}
-                  className="text-[11px] font-semibold text-[#C62872] dark:text-[#F48FB1] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[var(--color-berry)] hover:underline cursor-pointer"
                 >
                   همگام‌سازی خودکار عنوان با تخفیف
                 </button>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] text-[#6C4F5E] block">عنوان نوار اعلان (متصل به تخفیف سراسری)</label>
+                <label className="text-[11px] text-[var(--color-ink-muted)] block">عنوان نوار اعلان (متصل به تخفیف سراسری)</label>
                 <input
                   value={setDraft.announcementText}
                   onChange={(e) => setSetDraft({ ...setDraft, announcementText: e.target.value })}
                   placeholder="متن نوار اعلان"
-                  className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A]"
+                  className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface)]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] text-[#6C4F5E] block">درصد تخفیف سراسری (٪)</label>
+                  <label className="text-[11px] text-[var(--color-ink-muted)] block">درصد تخفیف سراسری (٪)</label>
                   <input
                     type="number"
                     min={0}
                     max={80}
                     value={setDraft.globalDiscount ?? 0}
                     onChange={(e) => setSetDraft({ ...setDraft, globalDiscount: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] tabular-nums"
+                    className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface)] tabular-nums"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] text-[#6C4F5E] block">سقف ارسال رایگان (تومان)</label>
+                  <label className="text-[11px] text-[var(--color-ink-muted)] block">سقف ارسال رایگان (تومان)</label>
                   <input
                     type="number"
                     min={0}
                     value={setDraft.freeShippingThreshold}
                     onChange={(e) => setSetDraft({ ...setDraft, freeShippingThreshold: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] tabular-nums"
+                    className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface)] tabular-nums"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] text-[#6C4F5E] block">هزینه ارسال عادی (تومان)</label>
+                  <label className="text-[11px] text-[var(--color-ink-muted)] block">هزینه ارسال عادی (تومان)</label>
                   <input
                     type="number"
                     min={0}
                     value={setDraft.shippingFee}
                     onChange={(e) => setSetDraft({ ...setDraft, shippingFee: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-white dark:bg-[#1E111A] tabular-nums"
+                    className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface)] tabular-nums"
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-[#8E6E7F]">
+              <p className="text-[11px] text-[var(--color-ink-subtle)]">
                 با تغییر درصد تخفیف سراسری و ذخیره، قیمت تمامی محصولات و عنوان نوار اعلان به‌صورت خودکار به‌روزرسانی می‌شوند.
               </p>
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] text-[#6C4F5E] block">تیتر اصلی بنر فروشگاه</label>
-              <input value={setDraft.heroTitle} onChange={(e) => setSetDraft({ ...setDraft, heroTitle: e.target.value })} placeholder="تیتر اصلی" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <label className="text-[11px] text-[var(--color-ink-muted)] block">تیتر اصلی بنر فروشگاه</label>
+              <input value={setDraft.heroTitle} onChange={(e) => setSetDraft({ ...setDraft, heroTitle: e.target.value })} placeholder="تیتر اصلی" className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <input dir="ltr" value={setDraft.gscVerification || ''} onChange={(e) => setSetDraft({ ...setDraft, gscVerification: e.target.value })} placeholder="Google Search Console Code" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
-              <input dir="ltr" value={setDraft.gaMeasurementId || ''} onChange={(e) => setSetDraft({ ...setDraft, gaMeasurementId: e.target.value })} placeholder="GA4 Measurement ID" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+              <input dir="ltr" value={setDraft.gscVerification || ''} onChange={(e) => setSetDraft({ ...setDraft, gscVerification: e.target.value })} placeholder="Google Search Console Code" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
+              <input dir="ltr" value={setDraft.gaMeasurementId || ''} onChange={(e) => setSetDraft({ ...setDraft, gaMeasurementId: e.target.value })} placeholder="GA4 Measurement ID" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F1DBE4] dark:border-[#3A2233]">
-              <input dir="ltr" type="password" value={botTokenDraft} onChange={(e) => setBotTokenDraft(e.target.value)} placeholder="Telegram Bot Token (اختیاری)" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
-              <input dir="ltr" value={chatIdDraft} onChange={(e) => setChatIdDraft(e.target.value)} placeholder="Telegram Admin Chat ID" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--color-line)]">
+              <input dir="ltr" type="password" value={botTokenDraft} onChange={(e) => setBotTokenDraft(e.target.value)} placeholder="Telegram Bot Token (اختیاری)" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
+              <input dir="ltr" value={chatIdDraft} onChange={(e) => setChatIdDraft(e.target.value)} placeholder="Telegram Admin Chat ID" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
             </div>
-            <button type="submit" disabled={settingsSaving} className="px-5 py-2.5 rounded bg-[#C62872] disabled:opacity-60 text-white font-semibold cursor-pointer">
+            <button type="submit" disabled={settingsSaving} className="px-5 py-2.5 rounded bg-[var(--color-berry)] disabled:opacity-60 text-white font-semibold cursor-pointer">
               {settingsSaving ? 'در حال ذخیره...' : 'ذخیره تنظیمات'}
             </button>
           </form>
 
           <div className="lg:col-span-5 space-y-5 text-xs">
             {/* Backup & Restore */}
-            <div className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+            <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-3">
               <h2 className="text-sm font-bold">پشتیبان‌گیری و سلامت سیستم</h2>
               {health && (
-                <div className="grid grid-cols-2 gap-2 text-[#6C4F5E] tabular-nums">
+                <div className="grid grid-cols-2 gap-2 text-[var(--color-ink-muted)] tabular-nums">
                   <span>حجم دیتابیس: {toPersianDigits(Math.round(health.storeSizeBytes / 1024))} KB</span>
                   <span>تصاویر آپلودی: {toPersianDigits(health.uploadsCount)}</span>
                   <span>مقالات: {toPersianDigits(health.articlesCount)}</span>
@@ -3673,12 +3673,12 @@ export function AdminPanel({
                       (err) => onNotify(err instanceof Error ? err.message : 'دانلود بکاپ ناموفق بود.')
                     )
                   }
-                  className="px-4 py-2 rounded-lg bg-[#C62872] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[var(--color-berry)] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>دانلود بکاپ کامل JSON</span>
                 </button>
-                <label className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3B2C36] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                <label className="px-4 py-2 rounded-lg border border-[var(--color-line)] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
                   <span>بازیابی بکاپ</span>
                   <input type="file" accept="application/json" className="hidden" onChange={handleRestoreBackup} />
@@ -3700,13 +3700,13 @@ export function AdminPanel({
                   setPwdMsg(err instanceof Error ? err.message : 'خطا.');
                 }
               }}
-              className="p-5 rounded-xl bg-white dark:bg-[#1E111A] border border-[#F1DBE4] dark:border-[#3A2233] space-y-2.5"
+              className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-2.5"
             >
               <h2 className="text-sm font-bold">تغییر رمز عبور مدیریت</h2>
-              <input required type="password" dir="ltr" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} placeholder="رمز فعلی" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
-              <input required type="password" dir="ltr" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} placeholder="رمز جدید" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21] text-left" />
-              {pwdMsg && <p className="text-[#C62872]">{pwdMsg}</p>}
-              <button type="submit" className="w-full py-2 rounded border border-[#2A1320] dark:border-[#D6C6C2] font-semibold cursor-pointer">
+              <input required type="password" dir="ltr" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} placeholder="رمز فعلی" className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
+              <input required type="password" dir="ltr" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} placeholder="رمز جدید" className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
+              {pwdMsg && <p className="text-[var(--color-berry)]">{pwdMsg}</p>}
+              <button type="submit" className="w-full py-2 rounded border border-[var(--color-ink)] dark:border-[var(--color-ink-subtle)] font-semibold cursor-pointer">
                 به‌روزرسانی رمز
               </button>
             </form>
@@ -3718,23 +3718,23 @@ export function AdminPanel({
       
       {cardPreviewProduct && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4" onClick={() => setCardPreviewProduct(null)}>
-          <div className="bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] p-4 space-y-3 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] p-4 space-y-3 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold">پیش‌نمایش کارت محصول</p>
               <div className="flex gap-1">
-                <button type="button" onClick={() => setCardPreviewMode('mobile')} className={`px-2 py-1 text-[11px] rounded cursor-pointer ${cardPreviewMode === 'mobile' ? 'bg-[#C62872] text-white' : 'border border-[#F1DBE4]'}`}>موبایل</button>
-                <button type="button" onClick={() => setCardPreviewMode('desktop')} className={`px-2 py-1 text-[11px] rounded cursor-pointer ${cardPreviewMode === 'desktop' ? 'bg-[#C62872] text-white' : 'border border-[#F1DBE4]'}`}>دسکتاپ</button>
+                <button type="button" onClick={() => setCardPreviewMode('mobile')} className={`px-2 py-1 text-[11px] rounded cursor-pointer ${cardPreviewMode === 'mobile' ? 'bg-[var(--color-berry)] text-white' : 'border border-[var(--color-line)]'}`}>موبایل</button>
+                <button type="button" onClick={() => setCardPreviewMode('desktop')} className={`px-2 py-1 text-[11px] rounded cursor-pointer ${cardPreviewMode === 'desktop' ? 'bg-[var(--color-berry)] text-white' : 'border border-[var(--color-line)]'}`}>دسکتاپ</button>
                 <button type="button" onClick={() => setCardPreviewProduct(null)} className="p-1 cursor-pointer"><X className="w-4 h-4" /></button>
               </div>
             </div>
-            <div className={`mx-auto border border-[#F1DBE4] rounded-xl overflow-hidden bg-[#FFF7FA] ${cardPreviewMode === 'mobile' ? 'w-[280px]' : 'w-full max-w-md'}`}>
+            <div className={`mx-auto border border-[var(--color-line)] rounded-xl overflow-hidden bg-[var(--color-surface-muted)] ${cardPreviewMode === 'mobile' ? 'w-[280px]' : 'w-full max-w-md'}`}>
               <div className={cardPreviewMode === 'mobile' ? 'h-40' : 'h-52'}>
                 <StudioVessel theme={cardPreviewProduct.vesselTheme} imageUrl={cardPreviewProduct.imageUrl} alt={cardPreviewProduct.name} sku={cardPreviewProduct.sku} loading="eager" />
               </div>
               <div className="p-3 space-y-1">
-                <p className="text-sm font-bold text-[#2A1320] dark:text-white">{cardPreviewProduct.name}</p>
-                <p className="text-xs text-[#6C4F5E] line-clamp-2">{cardPreviewProduct.shortDescription}</p>
-                <p className="text-sm font-bold text-[#C62872]">{formatToman(cardPreviewProduct.price)}</p>
+                <p className="text-sm font-bold text-[var(--color-ink)]">{cardPreviewProduct.name}</p>
+                <p className="text-xs text-[var(--color-ink-muted)] line-clamp-2">{cardPreviewProduct.shortDescription}</p>
+                <p className="text-sm font-bold text-[var(--color-berry)]">{formatToman(cardPreviewProduct.price)}</p>
               </div>
             </div>
           </div>
@@ -3751,35 +3751,35 @@ export function AdminPanel({
           <form
             onSubmit={handleSaveProduct}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] shadow-2xl p-6 sm:p-8 space-y-4 text-xs"
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[var(--color-surface)] rounded-xl border border-[var(--color-line)] shadow-2xl p-6 sm:p-8 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-[#F1DBE4] pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--color-line)] pb-3">
               <h2 className="text-base font-bold">{editingProduct ? 'ویرایش محصول' : 'افزودن محصول جدید'}</h2>
               <button type="button" onClick={() => setProductModalOpen(false)} className="cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input required value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="نام محصول *" className="sm:col-span-2 px-3 py-2 text-sm rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-              <select value={formCategory} onChange={(e) => setFormCategory(e.target.value as CategoryId)} className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]">
+              <input required value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="نام محصول *" className="sm:col-span-2 px-3 py-2 text-sm rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+              <select value={formCategory} onChange={(e) => setFormCategory(e.target.value as CategoryId)} className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]">
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.shortLabel}</option>)}
               </select>
             </div>
 
             {/* Dedicated Pricing & Special Discount Block */}
-            <div className="p-4 rounded-xl bg-[#FFF7FA] dark:bg-[#261621] border border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
+            <div className="p-4 rounded-xl bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-elevated)] border border-[var(--color-line)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-[#2A1320] dark:text-white">
+                <p className="text-xs font-bold text-[var(--color-ink)]">
                   قیمت‌گذاری و میزان تخفیف ویژه این محصول
                 </p>
                 {Number(formComparePrice) > Number(formPrice) && Number(formPrice) > 0 && (
-                  <span className="text-[11px] font-semibold text-[#C62872] dark:text-[#FF85A8] tabular-nums">
+                  <span className="text-[11px] font-semibold text-[var(--color-berry)] dark:text-[var(--color-berry)] tabular-nums">
                     مبلغ تخفیف: {formatToman(Number(formComparePrice) - Number(formPrice))}
                   </span>
                 )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="space-y-1">
-                  <span className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] block">قیمت اصلی (قبل از تخفیف)</span>
+                  <span className="text-[11px] text-[var(--color-ink-muted)] dark:text-[var(--color-line)] block">قیمت اصلی (قبل از تخفیف)</span>
                   <input
                     type="number"
                     min={0}
@@ -3798,12 +3798,12 @@ export function AdminPanel({
                       }
                     }}
                     placeholder="مثلاً: 2000000"
-                    className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] tabular-nums"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] tabular-nums"
                   />
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-[11px] font-semibold text-[#C62872] dark:text-[#FF85A8] block">درصد تخفیف ویژه (٪)</span>
+                  <span className="text-[11px] font-semibold text-[var(--color-berry)] dark:text-[var(--color-berry)] block">درصد تخفیف ویژه (٪)</span>
                   <input
                     type="number"
                     min={0}
@@ -3811,12 +3811,12 @@ export function AdminPanel({
                     value={formDiscountPercent}
                     onChange={(e) => handleModalDiscountPercentChange(e.target.value)}
                     placeholder="مثلاً: 15"
-                    className="w-full px-3 py-2 rounded-lg border-2 border-[#E4A7C2] dark:border-[#7B2B54] focus:border-[#C62872] bg-white dark:bg-[#1E111A] font-semibold tabular-nums"
+                    className="w-full px-3 py-2 rounded-lg border-2 border-[var(--color-champagne)] dark:border-[var(--color-berry-hover)] focus:border-[var(--color-berry)] bg-[var(--color-surface)] font-semibold tabular-nums"
                   />
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] block">قیمت فروش نهایی *</span>
+                  <span className="text-[11px] text-[var(--color-ink-muted)] dark:text-[var(--color-line)] block">قیمت فروش نهایی *</span>
                   <input
                     required
                     type="number"
@@ -3834,29 +3834,29 @@ export function AdminPanel({
                       }
                     }}
                     placeholder="قیمت فروش (تومان)"
-                    className="w-full px-3 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] font-bold tabular-nums"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] font-bold tabular-nums"
                   />
                 </label>
               </div>
-              <p className="text-[11px] text-[#8E6E7F]">
+              <p className="text-[11px] text-[var(--color-ink-subtle)]">
                 با وارد کردن «درصد تخفیف ویژه»، قیمت فروش نهایی به‌صورت خودکار محاسبه و برچسب «تخفیف ویژه» تیک می‌خورد. برای تخفیف همزمان کل فروشگاه از کادر «تخفیف سراسری» در نوار بالای لیست محصولات استفاده کنید.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <input required type="number" value={formStock} onChange={(e) => setFormStock(e.target.value)} placeholder="موجودی *" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] tabular-nums" />
-              <input dir="ltr" value={formSku} onChange={(e) => setFormSku(e.target.value)} placeholder="SKU" className="px-3 py-2 font-mono rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823] text-left" />
+              <input required type="number" value={formStock} onChange={(e) => setFormStock(e.target.value)} placeholder="موجودی *" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] tabular-nums" />
+              <input dir="ltr" value={formSku} onChange={(e) => setFormSku(e.target.value)} placeholder="SKU" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-left" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input value={formOrigin} onChange={(e) => setFormOrigin(e.target.value)} placeholder="کشور سازنده" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-              <input value={formPackCount} onChange={(e) => setFormPackCount(e.target.value)} placeholder="تعداد / حجم" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <input value={formOrigin} onChange={(e) => setFormOrigin(e.target.value)} placeholder="کشور سازنده" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+              <input value={formPackCount} onChange={(e) => setFormPackCount(e.target.value)} placeholder="تعداد / حجم" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             </div>
 
             {/* Variants editor (e.g. 30-count / 60-count options) */}
-            <div className="p-3.5 rounded-xl bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-surface-muted)] border border-[var(--color-line)] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-bold text-[#2A1320] dark:text-white">
+                <p className="text-[11px] font-bold text-[var(--color-ink)]">
                   تنوع‌ها و بسته‌بندی‌ها (مثل ۳۰ عددی، ۶۰ عددی، پاکتی)
                 </p>
                 <button
@@ -3871,14 +3871,14 @@ export function AdminPanel({
                       },
                     ])
                   }
-                  className="px-2.5 py-1 rounded-lg border border-[#C62872] text-[#C62872] dark:text-[#F48FB1] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg border border-[var(--color-berry)] text-[var(--color-berry)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>افزودن تنوع</span>
                 </button>
               </div>
               {formVariants.length === 0 ? (
-                <p className="text-[11px] text-[#8E6E7F]">
+                <p className="text-[11px] text-[var(--color-ink-subtle)]">
                   می‌توانید چند محصول را از جدول اصلی تیک بزنید و با «ادغام محصولات انتخابی» تبدیل به تنوع کنید، یا همین‌جا تنوع دستی اضافه نمایید.
                 </p>
               ) : (
@@ -3893,7 +3893,7 @@ export function AdminPanel({
                           )
                         }
                         placeholder="مثلاً: ۶۰ عددی"
-                        className="col-span-5 px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A]"
+                        className="col-span-5 px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface)]"
                       />
                       <input
                         type="number"
@@ -3904,7 +3904,7 @@ export function AdminPanel({
                           )
                         }
                         placeholder="قیمت فروش"
-                        className="col-span-3 px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] tabular-nums"
+                        className="col-span-3 px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface)] tabular-nums"
                       />
                       <input
                         type="number"
@@ -3919,13 +3919,13 @@ export function AdminPanel({
                           )
                         }
                         placeholder="قیمت قبل"
-                        className="col-span-3 px-2.5 py-1.5 rounded border border-[#F1DBE4] dark:border-[#3A2233] bg-white dark:bg-[#1E111A] tabular-nums"
+                        className="col-span-3 px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface)] tabular-nums"
                       />
                       <button
                         type="button"
                         aria-label="حذف تنوع"
                         onClick={() => setFormVariants((prev) => prev.filter((_, i) => i !== idx))}
-                        className="col-span-1 flex items-center justify-center p-1.5 text-[#9E2A4F] hover:bg-[#FCEEF4] rounded cursor-pointer"
+                        className="col-span-1 flex items-center justify-center p-1.5 text-[var(--color-danger)] hover:bg-[var(--color-surface-muted)] rounded cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -3936,8 +3936,8 @@ export function AdminPanel({
             </div>
 
             {/* Multi-tag checkbox selector */}
-            <div className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2">
-              <p className="text-[11px] font-semibold text-[#6C4F5E] dark:text-[#C0B1B8]">
+            <div className="p-3.5 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] space-y-2">
+              <p className="text-[11px] font-semibold text-[var(--color-ink-muted)]">
                 برچسب‌های محصول (روی تصویر محصول نمایش داده می‌شوند):
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -3953,9 +3953,9 @@ export function AdminPanel({
                             checked ? prev.filter((t) => t !== tagName) : [...prev, tagName]
                           )
                         }
-                        className="w-4 h-4 accent-[#C62872] rounded cursor-pointer"
+                        className="w-4 h-4 accent-[var(--color-berry)] rounded cursor-pointer"
                       />
-                      <span className={checked ? 'font-semibold text-[#C62872] dark:text-[#F48FB1]' : 'text-[#473B41] dark:text-[#CFC2C8]'}>
+                      <span className={checked ? 'font-semibold text-[var(--color-berry)]' : 'text-[var(--color-ink-muted)] dark:text-[var(--color-ink-subtle)]'}>
                         {tagName}
                       </span>
                     </label>
@@ -3965,18 +3965,18 @@ export function AdminPanel({
             </div>
 
             {/* Multi-image gallery upload + primary + crop */}
-            <div className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2.5">
+            <div className="p-3.5 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] space-y-2.5">
               <div className="flex flex-wrap items-center gap-3">
-                <label className="px-3 py-1.5 rounded bg-white dark:bg-[#1E111A] border border-[#D6C6C2] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                <label className="px-3 py-1.5 rounded bg-[var(--color-surface)] border border-[var(--color-ink-subtle)] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                   {uploadingImage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                   <span>آپلود چند تصویر (گالری)</span>
                   <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void handleMultiImageUpload(e.target.files)} />
                 </label>
-                <select value={formVessel} onChange={(e) => setFormVessel(e.target.value as VesselTheme)} className="px-2.5 py-1.5 rounded border border-[#F1DBE4] bg-white dark:bg-[#1E111A]">
+                <select value={formVessel} onChange={(e) => setFormVessel(e.target.value as VesselTheme)} className="px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface)]">
                   {VESSEL_OPTIONS.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                 </select>
               </div>
-              <p className="text-[10px] text-[#8E6E7F] leading-relaxed">
+              <p className="text-[10px] text-[var(--color-ink-subtle)] leading-relaxed">
                 تصویر دارای نشان «کاتالوگ» در کارت محصول و لیست فروشگاه نمایش داده می‌شود. با ستاره، تصویر پیش‌فرض را انتخاب کنید؛ با آیکون کراپ، برش ساده بزنید.
               </p>
               {formGallery.length > 0 && (
@@ -3986,24 +3986,24 @@ export function AdminPanel({
                     return (
                       <div
                         key={`${img}-${i}`}
-                        className={`relative w-[4.75rem] rounded-lg overflow-hidden border-2 bg-white dark:bg-[#1E111A] ${
-                          isPrimary ? 'border-[#C62872] shadow-sm shadow-[#C62872]/25' : 'border-[#D6C6C2] dark:border-[#3A2233]'
+                        className={`relative w-[4.75rem] rounded-lg overflow-hidden border-2 bg-[var(--color-surface)] ${
+                          isPrimary ? 'border-[var(--color-berry)] shadow-sm shadow-[var(--color-berry)]/25' : 'border-[var(--color-ink-subtle)] dark:border-[var(--color-line)]'
                         }`}
                       >
                         <div className="w-full h-16">
                           <img src={img} alt="" className="w-full h-full object-cover" />
                         </div>
                         {isPrimary && (
-                          <span className="absolute top-0 right-0 text-[9px] font-bold bg-[#C62872] text-white px-1 py-0.5 rounded-bl">
+                          <span className="absolute top-0 right-0 text-[9px] font-bold bg-[var(--color-berry)] text-white px-1 py-0.5 rounded-bl">
                             کاتالوگ
                           </span>
                         )}
-                        <div className="flex items-center justify-between gap-0.5 p-0.5 bg-[#FFF7FA]/95 dark:bg-[#1E111A]/95">
+                        <div className="flex items-center justify-between gap-0.5 p-0.5 bg-[var(--color-surface-muted)]/95 dark:bg-[var(--color-surface)]/95">
                           <button
                             type="button"
                             title="تصویر پیش‌فرض کاتالوگ"
                             onClick={() => setFormPrimaryIndex(i)}
-                            className={`p-1 rounded cursor-pointer ${isPrimary ? 'text-[#C62872]' : 'text-[#8E6E7F] hover:text-[#C62872]'}`}
+                            className={`p-1 rounded cursor-pointer ${isPrimary ? 'text-[var(--color-berry)]' : 'text-[var(--color-ink-subtle)] hover:text-[var(--color-berry)]'}`}
                           >
                             <Star className={`w-3.5 h-3.5 ${isPrimary ? 'fill-current' : ''}`} />
                           </button>
@@ -4011,7 +4011,7 @@ export function AdminPanel({
                             type="button"
                             title="کراپ تصویر"
                             onClick={() => setCropTarget({ index: i, src: img })}
-                            className="p-1 rounded text-[#6C4F5E] hover:text-[#C62872] cursor-pointer"
+                            className="p-1 rounded text-[var(--color-ink-muted)] hover:text-[var(--color-berry)] cursor-pointer"
                           >
                             <Crop className="w-3.5 h-3.5" />
                           </button>
@@ -4030,7 +4030,7 @@ export function AdminPanel({
                                 return next;
                               });
                             }}
-                            className="p-1 rounded text-[#9E2A4F] cursor-pointer"
+                            className="p-1 rounded text-[var(--color-danger)] cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -4048,7 +4048,7 @@ export function AdminPanel({
                   value={formKeywords}
                   onChange={(e) => setFormKeywords(e.target.value)}
                   placeholder="کلمات کلیدی سئو (با ویرگول جدا کنید، مثلاً: خرید دیاموند، کنترل اشتها، اصل)"
-                  className="flex-1 px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                  className="flex-1 px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
                 />
                 <button
                   type="button"
@@ -4087,31 +4087,31 @@ export function AdminPanel({
                       setAiCopyLoading(false);
                     }
                   }}
-                  className="px-3.5 py-2 rounded bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-3.5 py-2 rounded bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   {aiCopyLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                   <span>{aiCopyLoading ? 'در حال تولید...' : 'تولید هوشمند'}</span>
                 </button>
               </div>
-              <p className="text-[11px] text-[#8E6E7F]">
+              <p className="text-[11px] text-[var(--color-ink-subtle)]">
                 با وارد کردن نام محصول، خلاصه، توضیحات کامل، ۵ مزیت، نحوه مصرف، متای سئو و کلمات کلیدی سئو به‌صورت خودکار تولید و ذخیره می‌شوند.
               </p>
             </div>
 
-            <input value={formShortDesc} onChange={(e) => setFormShortDesc(e.target.value)} placeholder="خلاصه کوتاه (۹۰ تا ۱۲۵ کاراکتر)" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-            <textarea rows={4} value={formDesc} onChange={(e) => setFormDesc(e.target.value)} placeholder="توضیحات کامل محصول" className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+            <input value={formShortDesc} onChange={(e) => setFormShortDesc(e.target.value)} placeholder="خلاصه کوتاه (۹۰ تا ۱۲۵ کاراکتر)" className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+            <textarea rows={4} value={formDesc} onChange={(e) => setFormDesc(e.target.value)} placeholder="توضیحات کامل محصول" className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <textarea rows={3} value={formBenefits} onChange={(e) => setFormBenefits(e.target.value)} placeholder="مزایا (هر مورد یک خط)" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-              <textarea rows={3} value={formIngredients} onChange={(e) => setFormIngredients(e.target.value)} placeholder="ترکیبات (جدا شده با ویرگول)" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <textarea rows={3} value={formBenefits} onChange={(e) => setFormBenefits(e.target.value)} placeholder="مزایا (هر مورد یک خط)" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+              <textarea rows={3} value={formIngredients} onChange={(e) => setFormIngredients(e.target.value)} placeholder="ترکیبات (جدا شده با ویرگول)" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <textarea rows={2} value={formUsage} onChange={(e) => setFormUsage(e.target.value)} placeholder="نحوه مصرف" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
-              <textarea rows={2} value={formSafety} onChange={(e) => setFormSafety(e.target.value)} placeholder="نکات ایمنی و منع مصرف" className="px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]" />
+              <textarea rows={2} value={formUsage} onChange={(e) => setFormUsage(e.target.value)} placeholder="نحوه مصرف" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
+              <textarea rows={2} value={formSafety} onChange={(e) => setFormSafety(e.target.value)} placeholder="نکات ایمنی و منع مصرف" className="px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]" />
             </div>
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-[#6C4F5E]">
+              <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-muted)]">
                 <label>توضیحات متای سئو (Meta Description)</label>
-                <span className={`tabular-nums ${formSeoMeta.length >= 120 && formSeoMeta.length <= 165 ? 'text-[#C62872]' : 'text-[#8E6E7F]'}`}>
+                <span className={`tabular-nums ${formSeoMeta.length >= 120 && formSeoMeta.length <= 165 ? 'text-[var(--color-berry)]' : 'text-[var(--color-ink-subtle)]'}`}>
                   {toPersianDigits(formSeoMeta.length)} کاراکتر (مناسب: ۱۲۰ تا ۱۶۰)
                 </span>
               </div>
@@ -4120,24 +4120,24 @@ export function AdminPanel({
                 value={formSeoMeta}
                 onChange={(e) => setFormSeoMeta(e.target.value)}
                 placeholder="متای سئو برای نمایش در نتایج گوگل..."
-                className="w-full px-3 py-2 rounded border border-[#F1DBE4] dark:border-[#3B2C36] bg-[#FFF7FA] dark:bg-[#241B21]"
+                className="w-full px-3 py-2 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-6">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formFeatured} onChange={(e) => setFormFeatured(e.target.checked)} className="w-4 h-4 accent-[#C62872]" />
+                <input type="checkbox" checked={formFeatured} onChange={(e) => setFormFeatured(e.target.checked)} className="w-4 h-4 accent-[var(--color-berry)]" />
                 <span>محصول ویژه (نمایش در اولویت کاتالوگ)</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formPublished} onChange={(e) => setFormPublished(e.target.checked)} className="w-4 h-4 accent-[#C62872]" />
+                <input type="checkbox" checked={formPublished} onChange={(e) => setFormPublished(e.target.checked)} className="w-4 h-4 accent-[var(--color-berry)]" />
                 <span>منتشرشده روی سایت (در صورت خاموش بودن پیش‌نویس می‌ماند)</span>
               </label>
             </div>
-            {formError && <p className="text-[#9E2A4F] font-medium">{formError}</p>}
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#F1DBE4]">
+            {formError && <p className="text-[var(--color-danger)] font-medium">{formError}</p>}
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-line)]">
               <button type="button" onClick={() => setProductModalOpen(false)} className="px-4 py-2 rounded border cursor-pointer">لغو</button>
-              <button type="submit" disabled={formSaving} className="px-5 py-2 rounded bg-[#C62872] disabled:opacity-60 text-white font-semibold cursor-pointer">
+              <button type="submit" disabled={formSaving} className="px-5 py-2 rounded bg-[var(--color-berry)] disabled:opacity-60 text-white font-semibold cursor-pointer">
                 {formSaving ? 'در حال ذخیره...' : 'ذخیره محصول'}
               </button>
             </div>
@@ -4182,12 +4182,12 @@ export function AdminPanel({
           <form
             onSubmit={handleConfirmMerge}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] shadow-2xl p-6 space-y-5 text-xs"
+            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] shadow-2xl p-6 space-y-5 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-[#F1DBE4] dark:border-[#3A2233] pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--color-line)] pb-3">
               <div className="flex items-center gap-2">
-                <GitMerge className="w-4 h-4 text-[#C62872]" />
-                <h2 className="text-base font-bold text-[#2A1320] dark:text-white">
+                <GitMerge className="w-4 h-4 text-[var(--color-berry)]" />
+                <h2 className="text-base font-bold text-[var(--color-ink)]">
                   ادغام {toPersianDigits(selectedMergeProducts.length)} محصول انتخاب‌شده
                 </h2>
               </div>
@@ -4200,8 +4200,8 @@ export function AdminPanel({
               <label
                 className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-1 ${
                   mergeMode === 'variants'
-                    ? 'border-[#C62872] bg-[#FCEEF4] dark:bg-[#2F1627]'
-                    : 'border-[#F1DBE4] dark:border-[#3A2233]'
+                    ? 'border-[var(--color-berry)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)]'
+                    : 'border-[var(--color-line)]'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -4210,11 +4210,11 @@ export function AdminPanel({
                     name="mergeMode"
                     checked={mergeMode === 'variants'}
                     onChange={() => setMergeMode('variants')}
-                    className="accent-[#C62872]"
+                    className="accent-[var(--color-berry)]"
                   />
-                  <span className="font-bold text-[#2A1320] dark:text-white">تبدیل به تنوع‌های یک محصول</span>
+                  <span className="font-bold text-[var(--color-ink)]">تبدیل به تنوع‌های یک محصول</span>
                 </div>
-                <p className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] pr-5">
+                <p className="text-[11px] text-[var(--color-ink-muted)] dark:text-[var(--color-line)] pr-5">
                   مناسب محصولات مثل ۳۰ عددی و ۶۰ عددی؛ مشتری در صفحه محصول گزینه دلخواه را انتخاب می‌کند.
                 </p>
               </label>
@@ -4222,8 +4222,8 @@ export function AdminPanel({
               <label
                 className={`p-3.5 rounded-xl border cursor-pointer transition-colors space-y-1 ${
                   mergeMode === 'highest'
-                    ? 'border-[#C62872] bg-[#FCEEF4] dark:bg-[#2F1627]'
-                    : 'border-[#F1DBE4] dark:border-[#3A2233]'
+                    ? 'border-[var(--color-berry)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)]'
+                    : 'border-[var(--color-line)]'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -4232,50 +4232,50 @@ export function AdminPanel({
                     name="mergeMode"
                     checked={mergeMode === 'highest'}
                     onChange={() => setMergeMode('highest')}
-                    className="accent-[#C62872]"
+                    className="accent-[var(--color-berry)]"
                   />
-                  <span className="font-bold text-[#2A1320] dark:text-white">ادغام تکراری (بالاترین قیمت)</span>
+                  <span className="font-bold text-[var(--color-ink)]">ادغام تکراری (بالاترین قیمت)</span>
                 </div>
-                <p className="text-[11px] text-[#6C4F5E] dark:text-[#D7BCCB] pr-5">
+                <p className="text-[11px] text-[var(--color-ink-muted)] dark:text-[var(--color-line)] pr-5">
                   مناسب کالاهای کاملاً یکسان؛ یک محصول با بالاترین قیمت باقی می‌ماند.
                 </p>
               </label>
             </div>
 
             <label className="block space-y-1.5">
-              <span className="font-semibold text-[#2A1320] dark:text-white">نام محصول نهایی پس از ادغام</span>
+              <span className="font-semibold text-[var(--color-ink)]">نام محصول نهایی پس از ادغام</span>
               <input
                 required
                 value={mergeName}
                 onChange={(e) => setMergeName(e.target.value)}
                 placeholder="مثلاً: جی سی قرمز (GC)"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] bg-[#FFF7FA] dark:bg-[#281823]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)]"
               />
             </label>
 
             <div className="space-y-2.5">
-              <p className="font-semibold text-[#2A1320] dark:text-white">
+              <p className="font-semibold text-[var(--color-ink)]">
                 {mergeMode === 'variants'
                   ? 'برچسب هر تنوع و انتخاب محصول اصلی (برای تصویر و توضیحات):'
                   : 'انتخاب محصول اصلی (برای تصویر و توضیحات):'}
               </p>
-              <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233] border border-[#F1DBE4] dark:border-[#3A2233] rounded-xl overflow-hidden">
+              <div className="divide-y divide-[var(--color-line)] border border-[var(--color-line)] rounded-xl overflow-hidden">
                 {selectedMergeProducts.map((p) => (
-                  <div key={p.id} className="p-3 bg-[#FFF7FA] dark:bg-[#261621] flex flex-wrap items-center gap-3">
+                  <div key={p.id} className="p-3 bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-elevated)] flex flex-wrap items-center gap-3">
                     <input
                       type="radio"
                       name="mergePrimary"
                       checked={mergePrimaryId === p.id}
                       onChange={() => setMergePrimaryId(p.id)}
                       aria-label={`انتخاب ${p.name} به عنوان محصول اصلی`}
-                      className="accent-[#C62872] cursor-pointer"
+                      className="accent-[var(--color-berry)] cursor-pointer"
                     />
-                    <div className="w-11 h-9 rounded overflow-hidden border border-[#F1DBE4] bg-white shrink-0">
+                    <div className="w-11 h-9 rounded overflow-hidden border border-[var(--color-line)] bg-white shrink-0">
                       <StudioVessel theme={p.vesselTheme} imageUrl={p.imageUrl} alt={p.name} sku={p.sku} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[#2A1320] dark:text-white truncate">{p.name}</p>
-                      <p className="text-[11px] text-[#8E6E7F] tabular-nums">
+                      <p className="font-semibold text-[var(--color-ink)] truncate">{p.name}</p>
+                      <p className="text-[11px] text-[var(--color-ink-subtle)] tabular-nums">
                         {formatToman(p.price)} · موجودی: {toPersianDigits(p.stock)}
                       </p>
                     </div>
@@ -4287,7 +4287,7 @@ export function AdminPanel({
                           setMergeVariantLabels((prev) => ({ ...prev, [p.id]: e.target.value }))
                         }
                         placeholder="برچسب (مثلاً ۳۰ عددی)"
-                        className="w-36 px-2.5 py-1.5 rounded-lg border border-[#E4C2D1] dark:border-[#4D2940] bg-white dark:bg-[#1E111A] text-xs font-medium"
+                        className="w-36 px-2.5 py-1.5 rounded-lg border border-[var(--color-line-strong)] dark:border-[var(--color-line-strong)] bg-[var(--color-surface)] text-xs font-medium"
                       />
                     )}
                   </div>
@@ -4295,18 +4295,18 @@ export function AdminPanel({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#F1DBE4] dark:border-[#3A2233]">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--color-line)]">
               <button
                 type="button"
                 onClick={() => setMergeModalOpen(false)}
-                className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[var(--color-line)] cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
                 disabled={mergeSaving}
-                className="px-5 py-2 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] disabled:opacity-60 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {mergeSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <GitMerge className="w-4 h-4" />}
                 <span>{mergeSaving ? 'در حال ادغام...' : 'تایید و ادغام محصولات'}</span>
