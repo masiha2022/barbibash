@@ -35,6 +35,7 @@ import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { ReferralModal } from './components/ReferralModal';
+import { ReferralPromoSection } from './components/ReferralPromoSection';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { captureReferralFromUrl } from './utils/referral';
@@ -1055,7 +1056,7 @@ export default function App() {
               }}
               className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
-              باشگاه معرف‌ها / ثبت‌نام
+              ثبت‌نام طرح معرفی دوستان
             </button>
           </div>
         )}
@@ -1690,6 +1691,15 @@ export default function App() {
         )}
       </main>
 
+      {/* طرح معرف — دکمه ثبت‌نام واضح */}
+      {view === 'store' && (
+        <ReferralPromoSection
+          brandName={settings?.brandName || 'باربی باش'}
+          onRegister={() => setReferralOpen(true)}
+          onDashboard={() => setReferralOpen(true)}
+        />
+      )}
+
       <footer className="border-t border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] no-print">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 flex flex-col gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1704,7 +1714,7 @@ export default function App() {
               <button type="button" onClick={openAdvisorPage} className="hover:text-[var(--color-berry)] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[var(--color-berry)] cursor-pointer">مجله</button>
               <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">پیگیری سفارش</button>
-              <button type="button" onClick={() => setReferralOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">باشگاه معرف‌ها</button>
+              <button type="button" onClick={() => setReferralOpen(true)} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">ثبت‌نام طرح معرفی / کد معرف</button>
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[var(--color-berry)] cursor-pointer">سوالات متداول</button>
             </nav>
           </div>
