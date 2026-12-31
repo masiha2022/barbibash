@@ -1316,16 +1316,16 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Category filter bar + In-stock toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* Category filter bar + In-stock toggle (sticky on scroll) */}
+              <div className="bb-filter-sticky flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-1.5 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg overflow-x-auto max-w-full">
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('all')}
                     className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       selectedCategory === 'all'
-                        ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
-                        : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white'
+                        ? 'bg-[var(--color-berry)] text-white shadow-sm'
+                        : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-white/60 dark:hover:bg-black/20'
                     }`}
                   >
                     همه محصولات
@@ -1337,8 +1337,8 @@ export default function App() {
                       onClick={() => setSelectedCategory(cat.id)}
                       className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         selectedCategory === cat.id
-                          ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
-                          : 'text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#2A1320] dark:hover:text-white'
+                          ? 'bg-[var(--color-berry)] text-white shadow-sm'
+                          : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-white/60 dark:hover:bg-black/20'
                       }`}
                     >
                       {cat.shortLabel}

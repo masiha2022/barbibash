@@ -123,3 +123,21 @@ Files touched:
 4. Journal list/grid rhythm  
 5. Gradual migration of hardcoded hex → tokens in remaining components  
 6. Real-time trust metrics from backend when available  
+
+---
+
+## Phase 2 progress (2026-12-31)
+
+### Implemented
+- **Sticky category filter bar** (`.bb-filter-sticky`) under header for continuous catalog browsing
+- **Stronger active category chips** (berry filled) for clearer selected state
+- **Shared `Breadcrumb` component** with RTL chevrons
+- **PDP + Article page breadcrumbs** include category / journal levels
+- **Cart CRO**: primary WhatsApp CTA hierarchy + trust microcopy under button
+- **Floating WhatsApp**: higher mobile bottom offset (avoids overlap), reduced-motion-safe pulse, clearer aria-label
+
+### Still pending
+- Full hex→token migration across remaining components
+- Measured Core Web Vitals after deploy
+- Real trust counters from backend
+- Filter bar sticky for search row on large screens without breaking lg side-by-side title layout

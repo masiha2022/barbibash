@@ -108,16 +108,17 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
         text-white font-medium rounded-full shadow-lg shadow-green-500/30
         transition-all duration-300 touch-manipulation
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}
-        ${pulse ? 'animate-bounce' : ''}
+        ${pulse ? 'motion-safe:animate-bounce' : ''}
         px-4 py-3 sm:px-5
         left-[max(1.25rem,env(safe-area-inset-left))]
-        bottom-[max(1.25rem,env(safe-area-inset-bottom))]
+        bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+1.25rem))]
+        sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))]
       `}
-      aria-label="گفتگو در واتساپ"
+      aria-label={cartCount > 0 ? `سفارش ${toPersianDigits(cartCount)} قلم در واتساپ` : 'مشاوره رایگان در واتساپ'}
     >
       <MessageCircle className="w-6 h-6 shrink-0" aria-hidden />
-      <span className="hidden sm:inline text-sm">
-        {cartCount > 0 ? `سفارش (${toPersianDigits(cartCount)})` : 'مشاوره رایگان'}
+      <span className="hidden sm:inline text-sm font-semibold">
+        {cartCount > 0 ? `ادامه سفارش (${toPersianDigits(cartCount)})` : 'مشاوره رایگان'}
       </span>
       {cartCount > 0 && (
         <span className="sm:hidden absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">

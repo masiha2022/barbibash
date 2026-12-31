@@ -504,11 +504,14 @@ export function CartDrawer({
                     api.trackEvent('whatsapp', 'checkout');
                     handleWhatsappClick();
                   }}
-                  className="w-full py-3 rounded-lg bg-[#C62872] hover:bg-[#A31D5C] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[48px] py-3 rounded-xl bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-md shadow-[#C62872]/25"
                 >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>ارسال سفارش در واتساپ</span>
+                  <MessageCircle className="w-5 h-5" aria-hidden />
+                  <span>ثبت سفارش در واتساپ</span>
                 </a>
+                <p className="text-[10px] text-center text-[var(--color-ink-subtle)] leading-relaxed">
+                  بدون پرداخت آنلاین · هماهنگی قیمت نهایی و ارسال با پشتیبانی · ضمانت اصالت
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"

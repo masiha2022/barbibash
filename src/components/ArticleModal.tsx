@@ -7,6 +7,7 @@ import {
   findRelatedArticles,
   linkifyParagraph,
 } from '../utils/internalLinks';
+import { Breadcrumb } from './Breadcrumb';
 
 interface ArticleModalProps {
   article: Article | null;
@@ -249,26 +250,23 @@ export function ArticleModal({
     return (
       <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] animate-fade-in">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-2 text-sm text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#C62872]"
+              className="inline-flex items-center gap-2 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-berry)] cursor-pointer order-2 sm:order-1"
             >
               <ArrowRight className="w-4 h-4" aria-hidden />
               بازگشت
             </button>
-            <nav className="text-[11px] text-[#8E6E7F] truncate" aria-label="مسیر صفحه">
-              <a href="/" className="hover:text-[#C62872]" onClick={(e) => { e.preventDefault(); onClose(); }}>
-                فروشگاه
-              </a>
-              <span className="mx-1.5">/</span>
-              <a href="/journal" className="hover:text-[#C62872]" onClick={(e) => { e.preventDefault(); onClose(); }}>
-                مجله
-              </a>
-              <span className="mx-1.5">/</span>
-              <span className="text-[#2A1320] dark:text-[#FDF2F6]">{article.title}</span>
-            </nav>
+            <Breadcrumb
+              className="order-1 sm:order-2"
+              items={[
+                { label: 'فروشگاه', href: '/', onClick: onClose },
+                { label: 'مجله', href: '/journal', onClick: onClose },
+                { label: article.title, current: true },
+              ]}
+            />
           </div>
           {body}
         </div>

@@ -16,6 +16,7 @@ import {
   fullProductCopy,
 } from '../utils/productClaims';
 import { StudioVessel } from './StudioVessel';
+import { Breadcrumb } from './Breadcrumb';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -155,20 +156,23 @@ export function ProductDetailModal({
         onClick={isPage ? undefined : (e) => e.stopPropagation()}
       >
         {isPage ? (
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-2 text-sm text-[#6C4F5E] dark:text-[#C0B1B8] hover:text-[#C62872] transition-colors"
+              className="inline-flex items-center gap-2 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-berry)] transition-colors cursor-pointer order-2 sm:order-1"
             >
               <ArrowRight className="w-4 h-4" aria-hidden />
               بازگشت به فروشگاه
             </button>
-            <nav className="text-[11px] text-[#8E6E7F] truncate" aria-label="مسیر صفحه">
-              <a href="/" className="hover:text-[#C62872]" onClick={(e) => { e.preventDefault(); onClose(); }}>فروشگاه</a>
-              <span className="mx-1.5">/</span>
-              <span className="text-[#2A1320] dark:text-[#FDF2F6]">{product.name}</span>
-            </nav>
+            <Breadcrumb
+              className="order-1 sm:order-2"
+              items={[
+                { label: 'فروشگاه', onClick: onClose },
+                { label: categoryLabel, onClick: onClose },
+                { label: product.name, current: true },
+              ]}
+            />
           </div>
         ) : null}
         <div className={isPage ? 'relative bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden' : undefined}>
