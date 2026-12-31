@@ -1,6 +1,5 @@
-/** رفرال + نشست باشگاه مشتریان */
+/** نشست باشگاه مشتریان */
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PENDING_KEY = 'pending_ref';
 const SESSION_KEY = 'barbibash_customer_session';
 const POPUP_KEY = 'barbibash_club_popup_seen';
@@ -11,15 +10,8 @@ export type CustomerSession = {
   name: string;
   points?: number;
   discountPercent?: number;
+  status?: 'pending' | 'active' | 'blocked';
 };
-
-export function generateReferralCode(prefix = 'BB'): string {
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
-  }
-  return `${prefix}-${code}`;
-}
 
 export function buildReferralLink(baseUrl: string, code: string): string {
   try {
@@ -124,6 +116,3 @@ export function markClubPopupSeen() {
     /* ignore */
   }
 }
-
-export const saveLocalReferralUser = saveSession;
-export const getLocalReferralUser = getSession;

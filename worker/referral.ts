@@ -1,6 +1,7 @@
 /**
- * ماژول رفرال Cloudflare Worker
- * از worker/index.ts با handleReferralRequest فراخوانی شود.
+ * باشگاه مشتریان + رفرال — Worker
+ * - تأیید خودکار کد معرف
+ * - تخفیف ۱٪ برای معرف و عضو جدید (مادام‌العمر پس از تأیید ادمین)
  */
 
 interface KVNamespace {
@@ -24,18 +25,22 @@ interface ReferralUser {
   referredByUserId?: string;
   points: number;
   discountPercent: number;
+  pendingDiscountPercent?: number;
+  pendingPoints?: number;
   createdAt: string;
   lastActivityAt: string;
-  status: 'active' | 'blocked';
+  status: 'pending' | 'active' | 'blocked';
+  approvedAt?: string;
 }
 
 interface ReferralSettings {
   percentPerReferral: number;
+  percentForReferee: number;
   maxDiscountPercent: number;
   promoPostTemplate: string;
   minOrderForDiscount?: number;
   enabled: boolean;
-  requirePhoneVerification?: boolean;
+  requireAdminApproval: boolean;
 }
 
 interface ReferralLog {
@@ -49,11 +54,12 @@ interface ReferralLog {
 
 const DEFAULT_SETTINGS: ReferralSettings = {
   percentPerReferral: 1,
+  percentForReferee: 1,
   maxDiscountPercent: 30,
   promoPostTemplate: `🔥 مکمل‌های لاغری اصل با ضمانت باربی‌باش
 
 من خودم استفاده کردم و راضی بودم.
-از این لینک سفارش بده تا تخفیف بگیری:
+از این لینک سفارش بده:
 
 {{link}}
 
@@ -61,6 +67,7 @@ const DEFAULT_SETTINGS: ReferralSettings = {
 
 #باربی_باش #لاغری #مکمل`,
   enabled: true,
+  requireAdminApproval: true,
 };
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -118,12 +125,32 @@ async function appendLog(kv: KVNamespace, log: ReferralLog) {
   const raw = await kv.get('referral:logs', 'json');
   const logs = Array.isArray(raw) ? (raw as ReferralLog[]) : [];
   logs.unshift(log);
-  await kv.put('referral:logs', JSON.stringify(logs.slice(0, 500)));
+  await kv.put('referral:logs', JSON.stringify(logs.slice(0, 800)));
 }
 
-/**
- * اگر مسیر مربوط به رفرال بود Response برمی‌گرداند، وگرنه null
- */
+function capDiscount(settings: ReferralSettings, value: number) {
+  return Math.min(settings.maxDiscountPercent, Math.max(0, value));
+}
+
+/** پس از تأیید ادمین: امتیاز/تخفیف معلق را قطعی کن */
+function activateUser(user: ReferralUser, settings: ReferralSettings): ReferralUser {
+  const pendingPts = user.pendingPoints || 0;
+  const pendingDisc = user.pendingDiscountPercent || 0;
+  const points = (user.points || 0) + pendingPts;
+  let discount = (user.discountPercent || 0) + pendingDisc;
+  discount = capDiscount(settings, discount);
+  return {
+    ...user,
+    points,
+    discountPercent: discount,
+    pendingPoints: 0,
+    pendingDiscountPercent: 0,
+    status: 'active',
+    approvedAt: new Date().toISOString(),
+    lastActivityAt: new Date().toISOString(),
+  };
+}
+
 export async function handleReferralRequest(
   request: Request,
   url: URL,
@@ -147,13 +174,11 @@ export async function handleReferralRequest(
     });
   }
 
-  // GET /api/referral/settings
   if (pathname === '/api/referral/settings' && method === 'GET') {
     const settings = await getSettings(kv);
     return jsonResponse({ success: true, settings });
   }
 
-  // POST /api/referral/settings (ادمین ساده — بعداً با auth سفت شود)
   if (pathname === '/api/referral/settings' && method === 'POST') {
     try {
       const body = (await request.json()) as Partial<ReferralSettings>;
@@ -166,7 +191,6 @@ export async function handleReferralRequest(
     }
   }
 
-  // POST /api/referral/register
   if (pathname === '/api/referral/register' && method === 'POST') {
     try {
       const body = (await request.json()) as {
@@ -188,7 +212,7 @@ export async function handleReferralRequest(
 
       const settings = await getSettings(kv);
       if (!settings.enabled) {
-        return jsonResponse({ success: false, error: 'سیستم رفرال فعلاً غیرفعال است' }, 403);
+        return jsonResponse({ success: false, error: 'باشگاه مشتریان فعلاً غیرفعال است' }, 403);
       }
 
       const users = await getUsers(kv);
@@ -201,36 +225,24 @@ export async function handleReferralRequest(
           success: true,
           user: existing,
           promoPost: promo,
-          message: 'شما قبلاً ثبت‌نام کرده‌اید',
+          message: existing.status === 'pending' ? 'حساب شما در انتظار تأیید ادمین است' : 'ورود موفق',
         });
       }
 
       let referredBy: string | undefined;
       let referredByUserId: string | undefined;
+      let referrer: ReferralUser | undefined;
+      let codeValid = false;
 
       if (incomingCode && codes[incomingCode]) {
-        const referrer = users[codes[incomingCode]];
-        if (referrer && referrer.phone !== phone) {
+        referrer = users[codes[incomingCode]];
+        if (referrer && referrer.phone !== phone && referrer.status !== 'blocked') {
+          codeValid = true;
           referredBy = incomingCode;
           referredByUserId = referrer.id;
-
-          referrer.points = (referrer.points || 0) + 1;
-          referrer.discountPercent = Math.min(
-            settings.maxDiscountPercent,
-            referrer.points * settings.percentPerReferral
-          );
-          referrer.lastActivityAt = new Date().toISOString();
-          users[referrer.id] = referrer;
-
-          await appendLog(kv, {
-            id: `log_${Date.now()}`,
-            userId: referrer.id,
-            referredUserId: `pending_${phone}`,
-            amount: 1,
-            createdAt: new Date().toISOString(),
-            note: `معرفی ${name}`,
-          });
         }
+      } else if (incomingCode) {
+        return jsonResponse({ success: false, error: 'کد معرف نامعتبر است' }, 400);
       }
 
       let newCode = generateCode('BB');
@@ -238,6 +250,13 @@ export async function handleReferralRequest(
 
       const userId = `u_${phone}`;
       const now = new Date().toISOString();
+      const needApproval = settings.requireAdminApproval !== false;
+
+      // تخفیف تشویقی عضو جدید در صورت کد معتبر
+      const refereeBonus = codeValid ? settings.percentForReferee || 1 : 0;
+      // امتیاز/تخفیف معرف
+      const referrerBonus = codeValid ? settings.percentPerReferral || 1 : 0;
+
       const newUser: ReferralUser = {
         id: userId,
         name,
@@ -247,15 +266,41 @@ export async function handleReferralRequest(
         referredBy,
         referredByUserId,
         points: 0,
-        discountPercent: 0,
+        discountPercent: needApproval ? 0 : capDiscount(settings, refereeBonus),
+        pendingDiscountPercent: needApproval ? refereeBonus : 0,
+        pendingPoints: 0,
         createdAt: now,
         lastActivityAt: now,
-        status: 'active',
+        status: needApproval ? 'pending' : 'active',
+        approvedAt: needApproval ? undefined : now,
       };
+
+      if (codeValid && referrer) {
+        if (needApproval) {
+          referrer.pendingPoints = (referrer.pendingPoints || 0) + 1;
+          referrer.pendingDiscountPercent = (referrer.pendingDiscountPercent || 0) + referrerBonus;
+        } else {
+          referrer.points = (referrer.points || 0) + 1;
+          referrer.discountPercent = capDiscount(
+            settings,
+            (referrer.discountPercent || 0) + referrerBonus
+          );
+        }
+        referrer.lastActivityAt = now;
+        users[referrer.id] = referrer;
+
+        await appendLog(kv, {
+          id: `log_${Date.now()}`,
+          userId: referrer.id,
+          referredUserId: userId,
+          amount: 1,
+          createdAt: now,
+          note: needApproval ? 'در انتظار تأیید ادمین' : 'قطعی',
+        });
+      }
 
       users[userId] = newUser;
       codes[newCode] = userId;
-
       await saveUsers(kv, users);
       await saveCodes(kv, codes);
 
@@ -265,9 +310,11 @@ export async function handleReferralRequest(
         success: true,
         user: newUser,
         promoPost,
-        message: referredBy
-          ? `ثبت‌نام موفق! شما با کد ${referredBy} معرفی شده‌اید.`
-          : 'ثبت‌نام موفق!',
+        message: needApproval
+          ? 'عضویت ثبت شد و پس از تأیید ادمین فعال می‌شود. کد معرف در صورت صحت، تخفیف مادام‌العمر برای شما و معرف در نظر گرفته شده است.'
+          : codeValid
+            ? 'عضویت موفق — تخفیف معرف و شما اعمال شد.'
+            : 'عضویت موفق',
       });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'خطای سرور';
@@ -275,7 +322,65 @@ export async function handleReferralRequest(
     }
   }
 
-  // GET /api/referral/me?phone= یا ?code=
+  // تأیید عضو توسط ادمین
+  if (pathname === '/api/referral/admin/approve' && method === 'POST') {
+    try {
+      const body = (await request.json()) as { userId?: string; phone?: string };
+      const users = await getUsers(kv);
+      const settings = await getSettings(kv);
+      let user: ReferralUser | undefined;
+      if (body.userId) user = users[body.userId];
+      else if (body.phone) {
+        const p = body.phone.replace(/\D/g, '');
+        user = Object.values(users).find((u) => u.phone === p);
+      }
+      if (!user) return jsonResponse({ success: false, error: 'کاربر یافت نشد' }, 404);
+
+      // فعال‌سازی عضو
+      const activated = activateUser(user, settings);
+      users[activated.id] = activated;
+
+      // اگر معرف دارد و هنوز pending روی معرف مانده، همان‌جا قطعی می‌شود با activate روی referrer pending
+      if (activated.referredByUserId && users[activated.referredByUserId]) {
+        const ref = users[activated.referredByUserId];
+        // pending مربوط به این معرفی از قبل روی referrer نشسته؛ اگر هنوز pendingPoints دارد کم می‌کنیم از pending و به قطعی اضافه
+        // برای سادگی: یک واحد از pending به قطعی (اگر pendingPoints>0)
+        if ((ref.pendingPoints || 0) > 0) {
+          ref.pendingPoints = (ref.pendingPoints || 0) - 1;
+          ref.points = (ref.points || 0) + 1;
+          const bonus = settings.percentPerReferral || 1;
+          const pendingDisc = Math.max(0, (ref.pendingDiscountPercent || 0) - bonus);
+          ref.pendingDiscountPercent = pendingDisc;
+          ref.discountPercent = capDiscount(settings, (ref.discountPercent || 0) + bonus);
+          ref.lastActivityAt = new Date().toISOString();
+          users[ref.id] = ref;
+        }
+      }
+
+      await saveUsers(kv, users);
+      return jsonResponse({ success: true, user: activated });
+    } catch {
+      return jsonResponse({ success: false, error: 'خطا' }, 500);
+    }
+  }
+
+  if (pathname === '/api/referral/admin/reject' && method === 'POST') {
+    try {
+      const body = (await request.json()) as { userId?: string };
+      const users = await getUsers(kv);
+      const user = body.userId ? users[body.userId] : undefined;
+      if (!user) return jsonResponse({ success: false, error: 'یافت نشد' }, 404);
+      user.status = 'blocked';
+      user.pendingDiscountPercent = 0;
+      user.pendingPoints = 0;
+      users[user.id] = user;
+      await saveUsers(kv, users);
+      return jsonResponse({ success: true, user });
+    } catch {
+      return jsonResponse({ success: false, error: 'خطا' }, 500);
+    }
+  }
+
   if (pathname === '/api/referral/me' && method === 'GET') {
     const phone = url.searchParams.get('phone')?.replace(/\D/g, '');
     const code = url.searchParams.get('code')?.toUpperCase();
@@ -290,10 +395,20 @@ export async function handleReferralRequest(
 
     const settings = await getSettings(kv);
     const promoPost = renderPromo(settings.promoPostTemplate, user.referralCode, url.origin);
-    return jsonResponse({ success: true, user, promoPost });
+
+    // زیرمجموعه‌ها
+    const downline = Object.values(users)
+      .filter((u) => u.referredByUserId === user!.id || u.referredBy === user!.referralCode)
+      .map((u) => ({
+        name: u.name,
+        phone: u.phone.replace(/(\d{4})\d+(\d{2})/, '$1****$2'),
+        status: u.status,
+        createdAt: u.createdAt,
+      }));
+
+    return jsonResponse({ success: true, user, promoPost, downline });
   }
 
-  // GET /api/referral/leaderboard
   if (pathname === '/api/referral/leaderboard' && method === 'GET') {
     const users = await getUsers(kv);
     const list = Object.values(users)
@@ -308,7 +423,6 @@ export async function handleReferralRequest(
     return jsonResponse({ success: true, leaderboard: list });
   }
 
-  // GET /api/referral/admin/users
   if (pathname === '/api/referral/admin/users' && method === 'GET') {
     const users = await getUsers(kv);
     return jsonResponse({ success: true, users: Object.values(users) });

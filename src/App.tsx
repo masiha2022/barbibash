@@ -36,6 +36,7 @@ import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { CustomerAuthModal } from './components/CustomerAuthModal';
 import { ClubIntroPopup } from './components/ClubIntroPopup';
+import { clearSession, getSession } from './utils/referral';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { captureReferralFromUrl } from './utils/referral';
@@ -102,7 +103,9 @@ export default function App() {
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customerAuthOpen, setCustomerAuthOpen] = useState(false);
-  const [customerAuthView, setCustomerAuthView] = useState<'auth' | 'dashboard' | 'profile'>('auth');
+  const [customerSession, setCustomerSession] = useState(() =>
+    typeof window !== 'undefined' ? getSession() : null
+  );
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -962,6 +965,22 @@ export default function App() {
             {settings.brandName}
           </button>
 
+          {/* ورود / خروج — سمت راست (کنار برند در RTL) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (customerSession) {
+                clearSession();
+                setCustomerSession(null);
+              } else {
+                setCustomerAuthOpen(true);
+              }
+            }}
+            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white transition-colors cursor-pointer shrink-0"
+          >
+            {customerSession ? 'خروج' : 'ورود'}
+          </button>
+
           {/* Zone 2: nav links (بدون پنل مدیریت) */}
           <nav aria-label="منوی اصلی" className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--color-ink-muted)]">
             <button
@@ -1003,16 +1022,6 @@ export default function App() {
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span className="tabular-nums">سبد خرید ({toPersianDigits(cartCount)})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCustomerAuthView('auth');
-                setCustomerAuthOpen(true);
-              }}
-              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-[var(--color-berry)] hover:opacity-95 cursor-pointer shrink-0"
-            >
-              ورود
             </button>
             <button
               type="button"
@@ -1063,7 +1072,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                setCustomerAuthView('auth'); setCustomerAuthOpen(true);
+                setCustomerAuthOpen(true);
               }}
               className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
@@ -1715,7 +1724,7 @@ export default function App() {
               <button type="button" onClick={openAdvisorPage} className="hover:text-[var(--color-berry)] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[var(--color-berry)] cursor-pointer">مجله</button>
               <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">پیگیری سفارش</button>
-              <button type="button" onClick={() => { setCustomerAuthView('auth'); setCustomerAuthOpen(true); }} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">باشگاه مشتریان</button>
+              <button type="button" onClick={() => { setCustomerAuthOpen(true); }} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">باشگاه مشتریان</button>
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[var(--color-berry)] cursor-pointer">سوالات متداول</button>
             </nav>
           </div>
@@ -1781,21 +1790,30 @@ export default function App() {
 
       
 
+      
+
+      
+
+      
       <CustomerAuthModal
         open={customerAuthOpen}
-        initialView={customerAuthView}
-        onClose={() => setCustomerAuthOpen(false)}
+        onClose={() => {
+          setCustomerAuthOpen(false);
+          setCustomerSession(getSession());
+        }}
+        onAdminLogin={() => {
+          setCustomerAuthOpen(false);
+          setView('admin');
+          window.history.replaceState(null, '', '/admin');
+        }}
       />
 
       <ClubIntroPopup
         enabled={view === 'store'}
-        onJoin={() => {
-          setCustomerAuthView('auth');
-          setCustomerAuthOpen(true);
-        }}
+        onJoin={() => setCustomerAuthOpen(true)}
       />
 
-      <AboutFaqModal
+<AboutFaqModal
         key={infoModalTab}
         open={infoModalOpen}
         initialTab={infoModalTab}

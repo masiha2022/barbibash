@@ -1,5 +1,3 @@
-/** تایپ‌های سیستم رفرال */
-
 export interface ReferralUser {
   id: string;
   name: string;
@@ -9,19 +7,26 @@ export interface ReferralUser {
   referredBy?: string;
   referredByUserId?: string;
   points: number;
+  /** تخفیف مادام‌العمر تأییدشده (٪) */
   discountPercent: number;
+  /** تخفیف در انتظار تأیید ادمین */
+  pendingDiscountPercent?: number;
   createdAt: string;
   lastActivityAt: string;
-  status: 'active' | 'blocked';
+  status: 'pending' | 'active' | 'blocked';
+  approvedAt?: string;
 }
 
 export interface ReferralSettings {
   percentPerReferral: number;
+  /** تخفیف تشویقی برای کسی که کد معرف وارد می‌کند */
+  percentForReferee: number;
   maxDiscountPercent: number;
   promoPostTemplate: string;
   minOrderForDiscount?: number;
   enabled: boolean;
-  requirePhoneVerification?: boolean;
+  /** عضویت جدید تا تأیید ادمین در وضعیت pending */
+  requireAdminApproval: boolean;
 }
 
 export interface ReferralLog {
@@ -33,28 +38,14 @@ export interface ReferralLog {
   note?: string;
 }
 
-export interface ReferralRegisterPayload {
-  name: string;
-  phone: string;
-  telegramId?: string;
-  referralCode?: string;
-}
-
-export interface ReferralRegisterResponse {
-  success: boolean;
-  user?: ReferralUser;
-  promoPost?: string;
-  message?: string;
-  error?: string;
-}
-
 export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {
   percentPerReferral: 1,
+  percentForReferee: 1,
   maxDiscountPercent: 30,
   promoPostTemplate: `🔥 مکمل‌های لاغری اصل با ضمانت باربی‌باش
 
 من خودم استفاده کردم و راضی بودم.
-از این لینک سفارش بده تا تخفیف بگیری:
+از این لینک سفارش بده:
 
 {{link}}
 
@@ -62,5 +53,5 @@ export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {
 
 #باربی_باش #لاغری #مکمل`,
   enabled: true,
-  requirePhoneVerification: false,
+  requireAdminApproval: true,
 };
