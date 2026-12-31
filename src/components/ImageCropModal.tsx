@@ -205,7 +205,7 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
       canvas.height = ch;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas در دسترس نیست.');
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = 'var(--color-surface)';
       ctx.fillRect(0, 0, cw, ch);
       ctx.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, cw, ch);
       const dataUrl = canvas.toDataURL('image/webp', 0.88);
@@ -228,17 +228,17 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
       aria-modal="true"
     >
       <div
-        className="w-full max-w-2xl max-h-[94vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-2xl border border-[#F1DBE4] dark:border-[#3A2233] shadow-2xl p-4 sm:p-5 space-y-3"
+        className="w-full max-w-2xl max-h-[94vh] overflow-y-auto bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] shadow-2xl p-4 sm:p-5 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#2A1320] dark:text-white">{title}</h3>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-[#FFF7FA] dark:hover:bg-[#241B21] cursor-pointer">
+          <h3 className="text-sm font-bold text-[var(--color-ink)]">{title}</h3>
+          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)] cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-[11px] text-[#6C4F5E] leading-relaxed">
+        <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
           کادر را جابه‌جا کنید یا از گوشه‌ها تغییر اندازه دهید. نسبت تصویر را انتخاب کنید و روی «اعمال کراپ» بزنید.
         </p>
 
@@ -257,8 +257,8 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
               onClick={() => setAspect(id)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border ${
                 aspect === id
-                  ? 'bg-[#C62872] text-white border-[#C62872]'
-                  : 'border-[#F1DBE4] dark:border-[#3A2233] text-[#2A1320] dark:text-white'
+                  ? 'bg-[var(--color-berry)] text-white border-[var(--color-berry)]'
+                  : 'border-[var(--color-line)] text-[var(--color-ink)]'
               }`}
             >
               {label}
@@ -268,7 +268,7 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
 
         <div
           ref={stageRef}
-          className="relative mx-auto bg-[#1a0f14] rounded-xl overflow-hidden select-none touch-none"
+          className="relative mx-auto bg-[var(--color-canvas)] rounded-xl overflow-hidden select-none touch-none"
           style={{ width: display.w || '100%', height: display.h || 240, maxWidth: '100%' }}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -302,7 +302,7 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
                   <span
                     key={corner}
                     onPointerDown={onPointerDownResize(corner)}
-                    className="absolute w-3.5 h-3.5 bg-white border border-[#C62872] rounded-sm cursor-pointer"
+                    className="absolute w-3.5 h-3.5 bg-white border border-[var(--color-berry)] rounded-sm cursor-pointer"
                     style={{
                       left: corner.includes('w') ? -5 : undefined,
                       right: corner.includes('e') ? -5 : undefined,
@@ -320,7 +320,7 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-[var(--color-line)] text-xs font-semibold cursor-pointer"
           >
             انصراف
           </button>
@@ -328,7 +328,7 @@ export function ImageCropModal({ src, title = 'کراپ تصویر', onClose, on
             type="button"
             disabled={applying || !natural.w}
             onClick={() => void handleApply()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C62872] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-berry)] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
             {applying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
             اعمال کراپ

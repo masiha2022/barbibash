@@ -48,9 +48,9 @@ export function RecentViewsBar({ products, onSelect, maxItems = 8 }: RecentViews
   if (dismissed || recent.length < 2) return null;
 
   return (
-    <div className="bg-[#FDF6F8] border-b border-[#F1DBE4] py-2.5">
+    <div className="bg-[var(--color-canvas)] border-b border-[var(--color-line)] py-2.5">
       <div className="max-w-6xl mx-auto px-4 flex items-center gap-3">
-        <div className="flex items-center gap-1.5 text-[#8B5A6B] text-xs font-medium shrink-0">
+        <div className="flex items-center gap-1.5 text-[var(--color-ink-muted)] text-xs font-medium shrink-0">
           <Clock className="w-3.5 h-3.5" />
           <span>بازدیدهای اخیر</span>
         </div>
@@ -60,8 +60,8 @@ export function RecentViewsBar({ products, onSelect, maxItems = 8 }: RecentViews
             <button
               key={item.id}
               onClick={() => onSelect(item.id)}
-              className="flex items-center gap-2 bg-white border border-[#F1DBE4] rounded-full pl-1 pr-3 py-1
-                         hover:border-[#E8A0B5] hover:shadow-sm transition-all shrink-0 text-xs"
+              className="flex items-center gap-2 bg-white border border-[var(--color-line)] rounded-full pl-1 pr-3 py-1
+                         hover:border-[var(--color-champagne)] hover:shadow-sm transition-all shrink-0 text-xs"
             >
               {item.imageUrl ? (
                 <img
@@ -71,16 +71,16 @@ export function RecentViewsBar({ products, onSelect, maxItems = 8 }: RecentViews
                   loading="lazy"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-full bg-[#F8E8EE]" />
+                <div className="w-7 h-7 rounded-full bg-[var(--color-surface-muted)]" />
               )}
-              <span className="text-[#2A1320] max-w-[100px] truncate">{item.name}</span>
+              <span className="text-[var(--color-ink)] max-w-[100px] truncate">{item.name}</span>
             </button>
           ))}
         </div>
 
         <button
           onClick={() => setDismissed(true)}
-          className="p-1 text-[#8B5A6B] hover:text-[#2A1320] shrink-0"
+          className="p-1 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] shrink-0"
           aria-label="بستن"
         >
           <X className="w-4 h-4" />

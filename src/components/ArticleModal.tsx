@@ -74,8 +74,8 @@ export function ArticleModal({
     <article
       className={
         isPage
-          ? 'w-full bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] overflow-hidden'
-          : 'w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-2xl shadow-2xl border border-[#F1DBE4] dark:border-[#3A2233] relative'
+          ? 'w-full bg-[var(--color-surface)] rounded-xl border border-[var(--color-line)] overflow-hidden'
+          : 'w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[var(--color-surface)] rounded-2xl shadow-2xl border border-[var(--color-line)] relative'
       }
       onClick={isPage ? undefined : (e) => e.stopPropagation()}
     >
@@ -83,16 +83,16 @@ export function ArticleModal({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 left-3 z-10 p-1.5 rounded-full bg-white/90 border border-[#F1DBE4] hover:bg-[#FFF7FA]"
+          className="absolute top-3 left-3 z-10 p-1.5 rounded-full bg-white/90 border border-[var(--color-line)] hover:bg-[var(--color-surface-muted)]"
           aria-label="بستن"
         >
-          <X className="w-4 h-4 text-[#6C4F5E]" />
+          <X className="w-4 h-4 text-[var(--color-ink-muted)]" />
         </button>
       )}
 
       <div className="p-5 sm:p-8 space-y-5">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8E6E7F]">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-subtle)]">
             <span>{article.category}</span>
             <span>·</span>
             <span>{article.readTime}</span>
@@ -101,14 +101,14 @@ export function ArticleModal({
           </div>
           <h1
             id="article-modal-title"
-            className="text-xl sm:text-2xl font-bold text-[#2A1320] dark:text-[#FDF2F6] leading-snug text-balance"
+            className="text-xl sm:text-2xl font-bold text-[var(--color-ink)] leading-snug text-balance"
           >
             {article.title}
           </h1>
         </div>
 
         {article.imageUrl && (
-          <div className="aspect-[16/9] w-full overflow-hidden rounded-xl bg-[#FFF7FA] dark:bg-[#241B21]">
+          <div className="aspect-[16/9] w-full overflow-hidden rounded-xl bg-[var(--color-surface-muted)]">
             <img
               src={article.imageUrl}
               alt={article.title}
@@ -119,11 +119,11 @@ export function ArticleModal({
           </div>
         )}
 
-        <p className="text-[15px] font-medium text-[#473B41] dark:text-[#C0B1B8] leading-relaxed">
+        <p className="text-[15px] font-medium text-[var(--color-ink-muted)] dark:text-[var(--color-ink-muted)] leading-relaxed">
           {article.excerpt}
         </p>
 
-        <div className="space-y-4 text-[15px] leading-[1.9] text-[#473B41] dark:text-[#C0B1B8]">
+        <div className="space-y-4 text-[15px] leading-[1.9] text-[var(--color-ink-muted)] dark:text-[var(--color-ink-muted)]">
           {(article.content || []).map((para, idx) => {
             const parts = linkifyParagraph(para, products, linkedIds);
             return (
@@ -133,7 +133,7 @@ export function ArticleModal({
                     <button
                       key={i}
                       type="button"
-                      className="text-[#C62872] font-semibold underline-offset-2 hover:underline cursor-pointer"
+                      className="text-[var(--color-berry)] font-semibold underline-offset-2 hover:underline cursor-pointer"
                       onClick={() => {
                         const p = products.find((x) => productPath(x.id) === part.href);
                         if (p) onOpenProduct?.(p);
@@ -152,7 +152,7 @@ export function ArticleModal({
 
         {textProductHits.length > 0 && (
           <div className="pt-2 flex flex-wrap gap-2">
-            <span className="text-[11px] text-[#8E6E7F] w-full">محصولات اشاره‌شده در مطلب:</span>
+            <span className="text-[11px] text-[var(--color-ink-subtle)] w-full">محصولات اشاره‌شده در مطلب:</span>
             {textProductHits.map((h) => (
               <button
                 key={h.id}
@@ -161,7 +161,7 @@ export function ArticleModal({
                   const p = products.find((x) => x.id === h.id);
                   if (p) onOpenProduct?.(p);
                 }}
-                className="px-3 py-1.5 rounded-full text-[11px] font-semibold border border-[#F1DBE4] dark:border-[#3A2233] text-[#C62872] hover:bg-[#FFF7FA] cursor-pointer"
+                className="px-3 py-1.5 rounded-full text-[11px] font-semibold border border-[var(--color-line)] text-[var(--color-berry)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
               >
                 {h.label}
               </button>
@@ -170,18 +170,18 @@ export function ArticleModal({
         )}
 
         {related.length > 0 && (
-          <div className="pt-4 border-t border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
-            <p className="text-sm font-bold text-[#2A1320] dark:text-white">محصولات مرتبط با این مطلب</p>
+          <div className="pt-4 border-t border-[var(--color-line)] space-y-3">
+            <p className="text-sm font-bold text-[var(--color-ink)]">محصولات مرتبط با این مطلب</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {related.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => onOpenProduct?.(p)}
-                  className="text-right p-3 rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] hover:border-[#C62872] hover:bg-[#FFF7FA] dark:hover:bg-[#241B21] transition-colors cursor-pointer"
+                  className="text-right p-3 rounded-xl border border-[var(--color-line)] hover:border-[var(--color-berry)] hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer"
                 >
-                  <p className="text-xs font-semibold text-[#2A1320] dark:text-white line-clamp-2">{p.name}</p>
-                  <p className="text-[11px] text-[#C62872] mt-1 font-bold">{formatToman(p.price)}</p>
+                  <p className="text-xs font-semibold text-[var(--color-ink)] line-clamp-2">{p.name}</p>
+                  <p className="text-[11px] text-[var(--color-berry)] mt-1 font-bold">{formatToman(p.price)}</p>
                 </button>
               ))}
             </div>
@@ -189,8 +189,8 @@ export function ArticleModal({
         )}
 
         {relatedArticles.length > 0 && (
-          <div className="pt-4 border-t border-[#F1DBE4] dark:border-[#3A2233] space-y-3">
-            <p className="text-sm font-bold text-[#2A1320] dark:text-white">مقالات مرتبط</p>
+          <div className="pt-4 border-t border-[var(--color-line)] space-y-3">
+            <p className="text-sm font-bold text-[var(--color-ink)]">مقالات مرتبط</p>
             <ul className="space-y-2">
               {relatedArticles.map((h) => (
                 <li key={h.id}>
@@ -200,7 +200,7 @@ export function ArticleModal({
                       const a = articles.find((x) => x.id === h.id);
                       if (a) onOpenArticle?.(a);
                     }}
-                    className="text-right text-sm text-[#C62872] hover:underline cursor-pointer"
+                    className="text-right text-sm text-[var(--color-berry)] hover:underline cursor-pointer"
                   >
                     {h.label}
                   </button>
@@ -210,7 +210,7 @@ export function ArticleModal({
           </div>
         )}
 
-        <div className="pt-5 border-t border-[#F1DBE4] dark:border-[#3A2233] flex justify-between gap-3 flex-wrap">
+        <div className="pt-5 border-t border-[var(--color-line)] flex justify-between gap-3 flex-wrap">
           <button
             type="button"
             onClick={async () => {
@@ -230,14 +230,14 @@ export function ArticleModal({
                 }
               }
             }}
-            className="px-5 py-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-semibold text-[#C62872] hover:bg-[#FFF7FA] cursor-pointer"
+            className="px-5 py-2.5 rounded-lg border border-[var(--color-line)] text-xs font-semibold text-[var(--color-berry)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
           >
             اشتراک‌گذاری لینک
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-lg border border-[#F1DBE4] dark:border-[#3A2233] text-xs font-semibold text-[#2A1320] dark:text-white hover:bg-[#FFF7FA] cursor-pointer"
+            className="px-5 py-2.5 rounded-lg border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
           >
             {isPage ? 'بازگشت به مجله' : 'بستن و بازگشت'}
           </button>
@@ -248,7 +248,7 @@ export function ArticleModal({
 
   if (isPage) {
     return (
-      <div className="min-h-screen bg-[#FFF7FA] dark:bg-[#150B13] animate-fade-in">
+      <div className="min-h-screen bg-[var(--color-surface-muted)] dark:bg-[var(--color-canvas)] animate-fade-in">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
             <button

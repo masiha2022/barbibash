@@ -52,11 +52,11 @@ export function AboutFaqModal({
       aria-modal="true"
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#1E111A] rounded-xl border border-[#F1DBE4] dark:border-[#3A2233] shadow-2xl p-6 sm:p-8 space-y-6 animate-panel-rise"
+        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[var(--color-surface)] rounded-xl border border-[var(--color-line)] shadow-2xl p-6 sm:p-8 space-y-6 animate-panel-rise"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#F1DBE4] dark:border-[#3A2233] pb-4">
-          <div className="flex items-center gap-1 p-1 bg-[#FBEBF2] dark:bg-[#241B21] rounded-lg">
+        <div className="flex items-center justify-between border-b border-[var(--color-line)] pb-4">
+          <div className="flex items-center gap-1 p-1 bg-[var(--color-surface-muted)] rounded-lg">
             {[
               { id: 'faq', label: 'سوالات متداول' },
               { id: 'about', label: 'درباره ما' },
@@ -69,8 +69,8 @@ export function AboutFaqModal({
                 onClick={() => setTab(t.id as typeof tab)}
                 className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   tab === t.id
-                    ? 'bg-white dark:bg-[#150B13] text-[#2A1320] dark:text-white shadow-xs'
-                    : 'text-[#6C4F5E] dark:text-[#C0B1B8]'
+                    ? 'bg-[var(--color-canvas)] text-[var(--color-ink)] shadow-xs'
+                    : 'text-[var(--color-ink-muted)]'
                 }`}
               >
                 {t.label}
@@ -81,20 +81,20 @@ export function AboutFaqModal({
             type="button"
             onClick={onClose}
             aria-label="بستن"
-            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[#FBEBF2] dark:hover:bg-[#2C2128] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {tab === 'faq' && (
-          <div className="divide-y divide-[#F1DBE4] dark:divide-[#3A2233]">
+          <div className="divide-y divide-[var(--color-line)] dark:divide-[var(--color-line)]">
             {FAQS.map((item, idx) => (
               <div key={idx} className="py-3.5">
                 <button
                   type="button"
                   onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
-                  className="w-full flex items-center justify-between gap-4 text-right text-sm font-semibold text-[#2A1320] dark:text-[#FDF2F6] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-4 text-right text-sm font-semibold text-[var(--color-ink)] cursor-pointer"
                 >
                   <span>{item.q}</span>
                   <ChevronDown
@@ -104,7 +104,7 @@ export function AboutFaqModal({
                   />
                 </button>
                 {openFaq === idx && (
-                  <p className="mt-2.5 text-xs leading-relaxed text-[#6C4F5E] dark:text-[#CFC2C8]">
+                  <p className="mt-2.5 text-xs leading-relaxed text-[var(--color-ink-muted)] dark:text-[var(--color-ink-subtle)]">
                     {item.a}
                   </p>
                 )}
@@ -114,15 +114,15 @@ export function AboutFaqModal({
         )}
 
         {tab === 'about' && (
-          <div className="space-y-4 text-sm leading-relaxed text-[#473B41] dark:text-[#E0D5DA]">
-            <h3 className="text-lg font-bold text-[#2A1320] dark:text-white">
+          <div className="space-y-4 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+            <h3 className="text-lg font-bold text-[var(--color-ink)]">
               رویکرد {settings.brandName} به تناسب اندام
             </h3>
             <p>
               باربی باش با هدف ایجاد شفافیت در معرفی مکمل‌های لاغری، مقایسه منصفانه محصولات و ارائه مشاوره واقع‌بینانه فعالیت می‌کند. ما به‌جای وعده‌های اغراق‌آمیز، روی انتخاب آگاهانه بر اساس شرایط بدن، عادات تغذیه، خواب و هیدراتاسیون تمرکز داریم.
             </p>
-            <div className="p-4 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3A2233] space-y-2 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-[#C62872] dark:text-[#F48FB1]">
+            <div className="p-4 rounded-lg bg-[var(--color-surface-muted)] border border-[var(--color-line)] space-y-2 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-[var(--color-berry)]">
                 <ShieldCheck className="w-4 h-4" />
                 <span>مراحل خرید و پشتیبانی</span>
               </div>
@@ -134,7 +134,7 @@ export function AboutFaqModal({
         )}
 
         {tab === 'policy' && (
-          <div className="space-y-3 text-sm leading-relaxed text-[#473B41] dark:text-[#E0D5DA]">
+          <div className="space-y-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">
             <p>
               <strong>هزینه ارسال:</strong> هزینه ارسال عادی {formatToman(settings.shippingFee)} است و برای سفارش‌های بالای{' '}
               {formatToman(settings.freeShippingThreshold)} به‌صورت رایگان ارسال می‌شود.
@@ -145,15 +145,15 @@ export function AboutFaqModal({
             <p>
               <strong>شرایط تعویض و اصالت:</strong> در صورت مغایرت کالا یا آسیب فیزیکی بسته‌بندی در حین ارسال، طی ۲۴ ساعت پس از تحویل با پشتیبانی تماس بگیرید تا بررسی و تعویض انجام شود.
             </p>
-            <p className="text-xs text-[#8E6E7F]">
+            <p className="text-xs text-[var(--color-ink-subtle)]">
               تذکر قانونی: اطلاعات این وب‌سایت جنبه آموزشی دارد و جایگزین توصیه پزشک یا متخصص تغذیه نیست.
             </p>
           </div>
         )}
 
         {tab === 'privacy' && (
-          <div className="space-y-3 text-sm leading-7 text-[#473B41]">
-            <p className="font-semibold text-[#2A1320]">حریم خصوصی و حفاظت از داده‌ها</p>
+          <div className="space-y-3 text-sm leading-7 text-[var(--color-ink-muted)]">
+            <p className="font-semibold text-[var(--color-ink)]">حریم خصوصی و حفاظت از داده‌ها</p>
             <p>
               اطلاعات تماس و آدرس شما فقط برای پردازش سفارش، پیگیری ارسال و پشتیبانی استفاده می‌شود و در اختیار شخص ثالث قرار نمی‌گیرد، مگر در موارد الزام قانونی.
             </p>
@@ -163,7 +163,7 @@ export function AboutFaqModal({
             <p>
               کوکی‌ها و آمار بازدید (در صورت فعال بودن Analytics) برای بهبود تجربه کاربری جمع‌آوری می‌شوند و هویت شما را افشا نمی‌کنند.
             </p>
-            <p className="text-xs text-[#8E6E7F]">
+            <p className="text-xs text-[var(--color-ink-subtle)]">
               برای حذف کامل داده‌های خود با شماره پشتیبانی یا واتساپ فروشگاه تماس بگیرید.
             </p>
           </div>

@@ -121,7 +121,7 @@ function ProductCardInner({
             {tagList.slice(0, 2).map((t) => (
               <span
                 key={t}
-                className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/90 dark:bg-[#1E111A]/90 text-[var(--color-ink-muted)] border border-[var(--color-line)]"
+                className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/90 dark:bg-[var(--color-surface)]/90 text-[var(--color-ink-muted)] border border-[var(--color-line)]"
               >
                 {t}
               </span>
@@ -139,7 +139,7 @@ function ProductCardInner({
                 e.stopPropagation();
                 onToggleWishlist(product.id);
               }}
-              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[#2A1A24]/95 border border-[var(--color-line)] flex items-center justify-center shadow-sm cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[var(--color-surface-muted)]/95 border border-[var(--color-line)] flex items-center justify-center shadow-sm cursor-pointer"
             >
               <Heart
                 className={`w-4 h-4 ${isWishlisted ? 'fill-[var(--color-berry)] text-[var(--color-berry)]' : 'text-[var(--color-ink-muted)]'}`}
@@ -154,7 +154,7 @@ function ProductCardInner({
                 e.stopPropagation();
                 onCompare(product.id);
               }}
-              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[#2A1A24]/95 border border-[var(--color-line)] flex items-center justify-center shadow-sm cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[var(--color-surface-muted)]/95 border border-[var(--color-line)] flex items-center justify-center shadow-sm cursor-pointer"
             >
               <Scale className="w-4 h-4 text-[var(--color-ink-muted)]" />
             </button>

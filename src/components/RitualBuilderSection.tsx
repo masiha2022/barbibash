@@ -71,7 +71,7 @@ export function RitualBuilderSection({
 
   return (
     <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20">
-      <div className="relative rounded-2xl overflow-hidden bg-[#0E090C] border border-[#2B1D25] shadow-xl shadow-[#2A1320]/10">
+      <div className="relative rounded-2xl overflow-hidden bg-[var(--color-canvas)] border border-[var(--color-surface-muted)] shadow-xl shadow-[var(--color-ink)]/10">
         {/* Background editorial photography */}
         <div className="absolute inset-0" aria-hidden="true">
           {!imgFailed ? (
@@ -84,20 +84,20 @@ export function RitualBuilderSection({
               className="w-full h-full object-cover object-[22%_center]"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[#2B0F1B] via-[#12090E] to-[#0B080A]" />
+            <div className="w-full h-full bg-gradient-to-br from-[var(--color-surface-muted)] via-[var(--color-canvas)] to-[var(--color-canvas)]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-l from-[#0C080B]/96 via-[#140B10]/86 to-[#0C080B]/35" />
+          <div className="absolute inset-0 bg-gradient-to-l from-[var(--color-canvas)]/96 via-[var(--color-canvas)]/86 to-[var(--color-canvas)]/35" />
         </div>
 
         <div className="relative z-10 p-7 sm:p-11 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* Right editorial controls & copy */}
           <div className="lg:col-span-6 space-y-6">
             <div className="space-y-2.5">
-              <p className="text-xs font-medium text-[#DFC0A8]">{activeRitual.eyebrow}</p>
+              <p className="text-xs font-medium text-[var(--color-champagne)]">{activeRitual.eyebrow}</p>
               <h2 className="text-2xl sm:text-3xl font-bold text-white leading-snug text-balance">
                 {activeRitual.title}
               </h2>
-              <p className="text-sm text-[#DDD0D5] leading-[1.85] max-w-lg">
+              <p className="text-sm text-[var(--color-line)] leading-[1.85] max-w-lg">
                 {activeRitual.desc}
               </p>
             </div>
@@ -111,8 +111,8 @@ export function RitualBuilderSection({
                   onClick={() => setActiveId(r.id)}
                   className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer border ${
                     activeId === r.id
-                      ? 'bg-[#C62872] border-[#C62872] text-white'
-                      : 'bg-white/6 border-white/18 text-[#E5D7DC] hover:bg-white/12'
+                      ? 'bg-[var(--color-berry)] border-[var(--color-berry)] text-white'
+                      : 'bg-white/6 border-white/18 text-[var(--color-line)] hover:bg-white/12'
                   }`}
                 >
                   {r.label}
@@ -123,7 +123,7 @@ export function RitualBuilderSection({
             {/* Summary & one-click routine add */}
             <div className="pt-4 border-t border-white/14 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-[11px] text-[#C8B5BD]">
+                <p className="text-[11px] text-[var(--color-ink-subtle)]">
                   جمع کل {toPersianDigits(inStockRitual.length)} محصول موجود این برنامه
                 </p>
                 <p className="text-xl font-bold text-white tabular-nums mt-0.5">
@@ -134,7 +134,7 @@ export function RitualBuilderSection({
                 type="button"
                 disabled={inStockRitual.length === 0}
                 onClick={() => onAddMultiple(inStockRitual)}
-                className="px-6 py-3 rounded-lg bg-[#DFC0A8] hover:bg-[#EBD2BE] disabled:opacity-50 text-[#1C1117] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                className="px-6 py-3 rounded-lg bg-[var(--color-champagne)] hover:bg-[var(--color-champagne)] disabled:opacity-50 text-[var(--color-surface)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>افزودن کل برنامه به سبد</span>
@@ -156,7 +156,7 @@ export function RitualBuilderSection({
                   onClick={() => onOpenProduct(p)}
                   className="group bg-white rounded-xl overflow-hidden text-right flex flex-col border border-white/20 shadow-lg shadow-black/30 hover:-translate-y-1 transition-transform duration-200 cursor-pointer"
                 >
-                  <div className="aspect-[4/3] w-full bg-white border-b border-[#F8E9F0]">
+                  <div className="aspect-[4/3] w-full bg-white border-b border-[var(--color-berry-soft)]">
                     <StudioVessel
                       theme={p.vesselTheme}
                       imageUrl={p.imageUrl}
@@ -165,17 +165,17 @@ export function RitualBuilderSection({
                     />
                   </div>
                   <div className="p-3.5 space-y-1 flex-1 flex flex-col">
-                    <span className="text-[11px] text-[#8E6E7F] font-serif">
+                    <span className="text-[11px] text-[var(--color-ink-subtle)] font-serif">
                       گام {toPersianDigits(`0${idx + 1}`)}
                     </span>
-                    <p className="text-xs sm:text-sm font-bold text-[#2A1320] group-hover:text-[#C62872] transition-colors line-clamp-1">
+                    <p className="text-xs sm:text-sm font-bold text-[var(--color-ink)] group-hover:text-[var(--color-berry)] transition-colors line-clamp-1">
                       {p.name}
                     </p>
                     <div className="mt-auto pt-2 flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#2A1320] tabular-nums">
+                      <span className="font-bold text-[var(--color-ink)] tabular-nums">
                         {formatToman(p.price)}
                       </span>
-                      <ArrowLeft className="w-3.5 h-3.5 text-[#C62872]" />
+                      <ArrowLeft className="w-3.5 h-3.5 text-[var(--color-berry)]" />
                     </div>
                   </div>
                 </button>
