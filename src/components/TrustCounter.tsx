@@ -1,7 +1,7 @@
 /**
- * شمارنده اعتماد — موبایل: یک خط فشرده
+ * شمارنده اعتماد — فقط با داده واقعی؛ اگر هر دو صفر باشند رندر نمی‌شود
  */
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
 import { ShoppingBag, Eye } from 'lucide-react';
 
 interface TrustCounterProps {
@@ -19,52 +19,32 @@ export const TrustCounter = memo(function TrustCounter({
   viewersOnline = 0,
   className = '',
 }: TrustCounterProps) {
-  const [orders, setOrders] = useState(ordersToday);
-  const [viewers, setViewers] = useState(viewersOnline);
-
-  useEffect(() => {
-    setOrders(ordersToday);
-  }, [ordersToday]);
-
-  useEffect(() => {
-    setViewers(viewersOnline);
-  }, [viewersOnline]);
-
-  // نوسان خفیف بازدید برای حس زنده بودن (اختیاری)
-  useEffect(() => {
-    if (viewersOnline <= 0) return;
-    const id = window.setInterval(() => {
-      setViewers((v) => Math.max(1, v + (Math.random() > 0.5 ? 1 : -1)));
-    }, 12000);
-    return () => clearInterval(id);
-  }, [viewersOnline]);
-
-  if (orders <= 0 && viewers <= 0) return null;
+  if (ordersToday <= 0 && viewersOnline <= 0) return null;
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-[#6C4F5E] dark:text-[#C0B1B8] ${className}`}
+      className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-[var(--color-ink-muted)] ${className}`}
       dir="rtl"
     >
-      {orders > 0 && (
+      {ordersToday > 0 && (
         <span className="inline-flex items-center gap-1">
-          <ShoppingBag className="w-3.5 h-3.5 text-[#C62872]" aria-hidden />
+          <ShoppingBag className="w-3.5 h-3.5 text-[var(--color-berry)]" aria-hidden />
           <span>
-            <strong className="text-[#2A1320] dark:text-white">{toPersianDigits(orders)}</strong>
+            <strong className="text-[var(--color-ink)]">{toPersianDigits(ordersToday)}</strong>
             {' '}سفارش امروز
           </span>
         </span>
       )}
-      {orders > 0 && viewers > 0 && (
-        <span className="text-[#F1DBE4] dark:text-[#3A2233]" aria-hidden>
+      {ordersToday > 0 && viewersOnline > 0 && (
+        <span className="text-[var(--color-line)]" aria-hidden>
           |
         </span>
       )}
-      {viewers > 0 && (
+      {viewersOnline > 0 && (
         <span className="inline-flex items-center gap-1">
-          <Eye className="w-3.5 h-3.5 text-sky-600" aria-hidden />
+          <Eye className="w-3.5 h-3.5 text-[var(--color-berry)]" aria-hidden />
           <span>
-            <strong className="text-[#2A1320] dark:text-white">{toPersianDigits(viewers)}</strong>
+            <strong className="text-[var(--color-ink)]">{toPersianDigits(viewersOnline)}</strong>
             {' '}در حال مشاهده
           </span>
         </span>

@@ -1,29 +1,17 @@
 # BarbiBash — Product Audit & Roadmap
 
-## Phase 1–5 (done)
-- Design system tokens + primitives, skip-link, focus, sticky filters, breadcrumbs
-- Customer UI hex → tokens (Cart, Product/Article/Compare modals, advisors, etc.)
-- Floating WhatsApp conversational order message (prior work)
+## Phase 1–6 (done)
+- Design system, token migration (storefront + AdminPanel), Web Vitals observer, trustStats utility
 
-## Phase 6 (this pack)
-- **AdminPanel**: full hex → design tokens (848 → 0)
-- **webVitals.ts**: real PerformanceObserver reporting (LCP/INP/CLS/TTFB) to gtag when present — no fabricated numbers
-- **trustStats.ts**: computeTrustStats from reviews/products/orders; trustStatLines never invents counts
-- **TrustBadges**: optional `stats` prop for real counters
-- **main.tsx**: initWebVitals on load; error boundary uses tokens
-
-### How to show real trust numbers on the storefront
-```tsx
-import { computeTrustStats } from './utils/trustStats';
-import { TrustBadges } from './components/TrustBadges';
-
-const stats = computeTrustStats({ reviews, products /*, orders if available */ });
-<TrustBadges stats={stats} />
-// or compact: <TrustBadges compact stats={stats} />
-```
+## Phase 7 (this pack)
+- **Removed fake social proof**: `ordersToday={12}` and `viewersOnline={7}` no longer hardcoded
+- **MobileStatsBar**: hides order/viewer segments when value is 0; removed artificial viewer jitter
+- **discountEndsAt**: end of local calendar day (stable), not `Date.now()+6h` per load
+- **ClaimTrustStrip**: optional `realStatsLine` from `computeTrustStats` (approved reviews + in-stock products)
+- **TrustCounter**: tokens only; no fake fluctuation
+- **App.tsx**: wires `trustStats` / `trustStatsLine` from real `reviews` + `publishedProducts`
 
 ## Pending
-- Wire `computeTrustStats` at call sites (ClaimTrustStrip / homepage) once preferred placement is chosen
-- Field verification of Web Vitals in production (Chrome UX Report / Search Console)
-- Visual QA matrix 320–1920 after deploy
-- Optional Admin UI polish beyond tokens
+- Public API for real “orders today” / concurrent viewers (if desired later)
+- Field Web Vitals in Search Console after deploy
+- Visual QA 320–1920 after deploy

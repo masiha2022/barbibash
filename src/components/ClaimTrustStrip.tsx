@@ -1,6 +1,6 @@
 /**
- * موبایل: جمله ثابت (به‌جای مارquee متحرک)
- * دسکتاپ: گرید ثابت
+ * موبایل: جمله ثابت · دسکتاپ: گرید
+ * خط دوم اختیاری: آمار واقعی (نظر / موجودی) بدون عدد جعلی
  */
 import { memo } from 'react';
 import { BadgeCheck, RotateCcw, ShieldCheck, Truck, Sparkles } from 'lucide-react';
@@ -13,7 +13,14 @@ const CLAIMS = [
   { icon: Truck, title: 'ارسال سراسر کشور' },
 ] as const;
 
-export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }: { className?: string }) {
+export const ClaimTrustStrip = memo(function ClaimTrustStrip({
+  className = '',
+  realStatsLine,
+}: {
+  className?: string;
+  /** e.g. «۳ نظر تأییدشده · ۵۸ محصول موجود» — only pass when real */
+  realStatsLine?: string;
+}) {
   const sentence = CLAIMS.map((c) => c.title).join(' · ');
 
   return (
@@ -22,12 +29,10 @@ export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }:
       role="region"
       aria-label="وعده‌های فروشگاه"
     >
-      {/* Mobile: single static line */}
       <p className="sm:hidden px-3 py-2 text-center text-[11px] font-medium text-[var(--color-ink-muted)] leading-relaxed">
         {sentence}
       </p>
 
-      {/* Desktop: icon grid */}
       <div className="hidden sm:grid max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-2.5 grid-cols-5 gap-2">
         {CLAIMS.map(({ icon: Icon, title }) => (
           <div
@@ -39,6 +44,12 @@ export const ClaimTrustStrip = memo(function ClaimTrustStrip({ className = '' }:
           </div>
         ))}
       </div>
+
+      {realStatsLine ? (
+        <p className="px-3 pb-2 text-center text-[11px] text-[var(--color-ink-subtle)] tabular-nums">
+          {realStatsLine}
+        </p>
+      ) : null}
     </div>
   );
 });

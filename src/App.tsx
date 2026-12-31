@@ -36,6 +36,7 @@ import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { SuccessStories } from './components/SuccessStories';
 import { MobileStatsBar } from './components/MobileStatsBar';
+import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { captureReferralFromUrl } from './utils/referral';
 import { storeUtmOnce } from './utils/tracking';
 import type {
@@ -582,6 +583,23 @@ export default function App() {
 
   const flagshipProducts = useMemo(() => [] as Product[], []);
 
+  /** End of local calendar day — stable discount timer */
+  const discountEndsAt = useMemo(() => {
+    const d = new Date();
+    d.setHours(23, 59, 59, 999);
+    return d.getTime();
+  }, []);
+
+  /** Real trust counters only (reviews + in-stock); no invented order/viewer numbers */
+  const trustStats = useMemo(
+    () => computeTrustStats({ reviews, products: publishedProducts }),
+    [reviews, publishedProducts]
+  );
+  const trustStatsLine = useMemo(
+    () => trustStatLines(trustStats).join(' · '),
+    [trustStats]
+  );
+
   const ratingMap = useMemo(() => {
     const map: Record<string, { avg: number; count: number }> = {};
     reviews.forEach((r) => {
@@ -1037,17 +1055,17 @@ export default function App() {
 
       {/* یک سطر: آیکون+عدد سفارش · آیکون+عدد بازدید · تایمر تخفیف */}
       <MobileStatsBar
-        ordersToday={12}
-        viewersOnline={7}
-        endsAt={Date.now() + 6 * 60 * 60 * 1000}
+        ordersToday={0}
+        viewersOnline={0}
+        endsAt={discountEndsAt}
         discountLabel={
-          settings.globalDiscount
+          settings?.globalDiscount
             ? `تخفیف ${settings.globalDiscount}٪ تا`
             : 'تخفیف ویژه تا'
         }
       />
 
-      <ClaimTrustStrip />
+      <ClaimTrustStrip realStatsLine={trustStatsLine || undefined} />
       <main className="flex-1">
         {view === 'admin' ? (
           <Suspense

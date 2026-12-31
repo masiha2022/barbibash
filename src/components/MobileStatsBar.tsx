@@ -1,5 +1,6 @@
 /**
  * یک سطر: سفارش · بازدید · تایمر تخفیف
+ * اعداد سفارش/بازدید فقط وقتی مقدار واقعی > 0 باشد نمایش داده می‌شوند (بدون عدد جعلی).
  * باکس اعداد با dir=ltr تا در RTL ترتیب HH:MM:SS معکوس نشود.
  */
 import { memo, useEffect, useState } from 'react';
@@ -45,21 +46,7 @@ export const MobileStatsBar = memo(function MobileStatsBar({
   discountLabel = 'تخفیف تا',
   className = '',
 }: MobileStatsBarProps) {
-  const [orders, setOrders] = useState(ordersToday);
-  const [viewers, setViewers] = useState(viewersOnline);
   const [remaining, setRemaining] = useState(0);
-
-  useEffect(() => setOrders(ordersToday), [ordersToday]);
-  useEffect(() => setViewers(viewersOnline), [viewersOnline]);
-
-  useEffect(() => {
-    if (viewersOnline <= 0) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      setViewers((v) => Math.max(1, v + (Math.random() > 0.5 ? 1 : -1)));
-    }, 14000);
-    return () => clearInterval(id);
-  }, [viewersOnline]);
 
   useEffect(() => {
     const end = typeof endsAt === 'string' ? new Date(endsAt).getTime() : endsAt;
@@ -81,6 +68,9 @@ export const MobileStatsBar = memo(function MobileStatsBar({
   const mm = pad(Math.floor((totalSec % 3600) / 60));
   const ss = pad(totalSec % 60);
 
+  const showOrders = ordersToday > 0;
+  const showViewers = viewersOnline > 0;
+
   return (
     <div
       className={`
@@ -93,22 +83,30 @@ export const MobileStatsBar = memo(function MobileStatsBar({
       aria-live="polite"
     >
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] sm:text-xs text-[var(--color-ink-muted)]">
-        <span className="inline-flex items-center gap-1 tabular-nums">
-          <ShoppingBag className="w-3.5 h-3.5 text-[var(--color-berry)]" aria-hidden />
-          <span className="font-bold text-[var(--color-ink)]">{toPersianDigits(orders)}</span>
-          <span className="hidden xs:inline">سفارش امروز</span>
-        </span>
-        <span className="text-[var(--color-line-strong)]" aria-hidden>
-          |
-        </span>
-        <span className="inline-flex items-center gap-1 tabular-nums">
-          <Eye className="w-3.5 h-3.5 text-[var(--color-berry)]" aria-hidden />
-          <span className="font-bold text-[var(--color-ink)]">{toPersianDigits(viewers)}</span>
-          <span className="hidden xs:inline">آنلاین</span>
-        </span>
-        <span className="text-[var(--color-line-strong)]" aria-hidden>
-          |
-        </span>
+        {showOrders && (
+          <>
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <ShoppingBag className="w-3.5 h-3.5 text-[var(--color-berry)]" aria-hidden />
+              <span className="font-bold text-[var(--color-ink)]">{toPersianDigits(ordersToday)}</span>
+              <span>سفارش امروز</span>
+            </span>
+            <span className="text-[var(--color-line-strong)]" aria-hidden>
+              |
+            </span>
+          </>
+        )}
+        {showViewers && (
+          <>
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Eye className="w-3.5 h-3.5 text-[var(--color-berry)]" aria-hidden />
+              <span className="font-bold text-[var(--color-ink)]">{toPersianDigits(viewersOnline)}</span>
+              <span>آنلاین</span>
+            </span>
+            <span className="text-[var(--color-line-strong)]" aria-hidden>
+              |
+            </span>
+          </>
+        )}
         <span className="inline-flex items-center gap-1.5 flex-wrap justify-center">
           <span className="font-medium">{discountLabel}</span>
           <span dir="ltr" className="inline-flex items-center gap-0.5">
