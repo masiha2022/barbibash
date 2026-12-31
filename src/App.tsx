@@ -125,23 +125,6 @@ export default function App() {
     captureReferralFromUrl();
   }, []);
 
-
-  // Admin route must not be indexed
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.name = 'robots';
-      document.head.appendChild(meta);
-    }
-    if (view === 'admin') {
-      meta.content = 'noindex, nofollow';
-    } else if (meta.content === 'noindex, nofollow') {
-      meta.content = 'index, follow';
-    }
-  }, [view]);
-
   // Keep URL in sync with admin vs store (no admin button on storefront)
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -820,8 +803,8 @@ export default function App() {
   if (loadError || !settings) {
     return (
       <div className="min-h-screen bg-[var(--color-surface-muted)] dark:bg-[var(--color-canvas)] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-[var(--color-surface)] p-8 rounded-xl border border-[var(--color-line)] text-center space-y-4">
-          <h1 className="text-lg font-bold text-[var(--color-ink)]">
+        <div className="max-w-md w-full bg-white dark:bg-[var(--color-surface)] p-8 rounded-xl border border-[var(--color-line)] text-center space-y-4">
+          <h1 className="text-lg font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)]">
             امکان دریافت اطلاعات وجود ندارد
           </h1>
           <p className="text-sm text-[var(--color-ink-muted)]">
@@ -846,7 +829,7 @@ export default function App() {
 
   if (isIndependentPage) {
     return (
-      <div className="min-h-screen bg-[var(--color-surface-muted)] dark:bg-[var(--color-canvas)] text-[var(--color-ink)] flex flex-col transition-colors">
+      <div className="min-h-screen bg-[var(--color-surface-muted)] dark:bg-[var(--color-canvas)] text-[var(--color-ink)] dark:text-[var(--color-ink)] flex flex-col transition-colors">
         {pathRoute.name === 'product' && activeProduct ? (
           <ProductDetailModal
             product={activeProduct}
@@ -971,7 +954,7 @@ export default function App() {
               }
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="text-xl font-bold tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-xl font-bold tracking-tight text-[var(--color-ink)] dark:text-[var(--color-ink)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             {settings.brandName}
           </button>
@@ -981,28 +964,28 @@ export default function App() {
             <button
               type="button"
               onClick={() => scrollToSection('products')}
-              className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               فروشگاه
             </button>
             <button
               type="button"
               onClick={openAdvisorPage}
-              className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               مشاور هوشمند
             </button>
             <button
               type="button"
               onClick={openJournalPage}
-              className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               مجله سلامت
             </button>
             <button
               type="button"
               onClick={() => setTrackOpen(true)}
-              className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               پیگیری سفارش
             </button>
@@ -1022,7 +1005,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="منو"
-              className="md:hidden w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--color-line)] text-[var(--color-ink)] cursor-pointer"
+              className="md:hidden w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--color-line)] text-[var(--color-ink)] dark:text-[var(--color-ink)] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -1031,25 +1014,25 @@ export default function App() {
 
         {/* Mobile menu dropdown */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[var(--color-line)] bg-[var(--color-surface)] px-5 py-3 flex flex-col gap-1 text-sm font-medium text-[var(--color-ink-muted)]">
+          <div className="md:hidden border-t border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] px-5 py-3 flex flex-col gap-1 text-sm font-medium text-[var(--color-ink-muted)] dark:text-[var(--color-ink-muted)]">
             <button
               type="button"
               onClick={() => scrollToSection('products')}
-              className="text-right py-2.5 border-b border-[var(--color-line)] cursor-pointer"
+              className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
               فروشگاه
             </button>
             <button
               type="button"
               onClick={openAdvisorPage}
-              className="text-right py-2.5 border-b border-[var(--color-line)] cursor-pointer"
+              className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
               مشاور هوشمند
             </button>
             <button
               type="button"
               onClick={openJournalPage}
-              className="text-right py-2.5 border-b border-[var(--color-line)] cursor-pointer"
+              className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
               مجله سلامت
             </button>
@@ -1059,7 +1042,7 @@ export default function App() {
                 setMobileMenuOpen(false);
                 setTrackOpen(true);
               }}
-              className="text-right py-2.5 border-b border-[var(--color-line)] cursor-pointer"
+              className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
               پیگیری سفارش
             </button>
@@ -1106,10 +1089,10 @@ export default function App() {
           <>
             {/* Section 1: Cinematic Full-Bleed Storefront Campaign Banner */}
             <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pt-4 pb-6 lg:pt-6 lg:pb-8">
-              <div className="relative rounded-3xl overflow-hidden bg-[var(--color-canvas)] min-h-[280px] sm:min-h-[320px] lg:min-h-[360px] flex items-center shadow-2xl shadow-[var(--color-berry)]/15">
+              <div className="relative rounded-3xl overflow-hidden bg-[var(--color-canvas)] min-h-[220px] sm:min-h-[280px] lg:min-h-[320px] flex items-center shadow-2xl shadow-[var(--color-berry)]/15">
                 <HeroComposition />
 
-                <div className="relative z-10 w-full max-w-2xl p-7 sm:p-12 lg:p-16 flex flex-col items-start gap-5 sm:gap-6 animate-fade-up">
+                <div className="relative z-10 w-full max-w-2xl p-5 sm:p-10 lg:p-14 flex flex-col items-start gap-4 sm:gap-5 animate-fade-up">
                   <p className="text-xs sm:text-[13px] font-medium tracking-wide text-[var(--color-berry-soft)]">
                     {settings.heroKicker}
                   </p>
@@ -1149,7 +1132,7 @@ export default function App() {
                       type="button"
                       onClick={() => openProductPage(item)}
                       style={{ animationDelay: `${idx * 70}ms` }}
-                      className="animate-card-rise group flex items-center gap-4 p-3.5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-line)] hover:border-[var(--color-berry)]/60 hover:-translate-y-1 hover:shadow-lg hover:shadow-[var(--color-berry)]/10 transition-all duration-200 text-right cursor-pointer"
+                      className="animate-card-rise group flex items-center gap-4 p-3.5 rounded-2xl bg-white dark:bg-[var(--color-surface)] border border-[var(--color-line)] hover:border-[var(--color-berry)]/60 hover:-translate-y-1 hover:shadow-lg hover:shadow-[var(--color-berry)]/10 transition-all duration-200 text-right cursor-pointer"
                     >
                       <div className="w-24 h-20 rounded-xl overflow-hidden bg-white border border-[var(--color-berry-soft)] shrink-0 transition-transform duration-300 group-hover:scale-105">
                         <StudioVessel
@@ -1160,10 +1143,10 @@ export default function App() {
                         />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-[11px] text-[var(--color-berry)] font-semibold">
+                        <p className="text-[11px] text-[var(--color-berry)] dark:text-[var(--color-berry)] font-semibold">
                           {getProductTags(item)[0] || 'انتخاب ویژه'}
                         </p>
-                        <p className="text-sm font-bold text-[var(--color-ink)] truncate group-hover:text-[var(--color-berry)] transition-colors">
+                        <p className="text-sm font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)] truncate group-hover:text-[var(--color-berry)] transition-colors">
                           {item.name}
                         </p>
                         <p className="text-xs font-semibold text-[var(--color-ink-muted)] dark:text-[var(--color-line)] tabular-nums">
@@ -1177,13 +1160,13 @@ export default function App() {
             </section>
 
             {/* Section 2: Featured Catalog */}
-            <section id="products" tabIndex={-1} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-20 space-y-7 outline-none">
+            <section id="products" tabIndex={-1} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 pb-12 space-y-5 outline-none">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[var(--color-ink-muted)]">
                     مجموعه منتخب باربی باش
                   </p>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)]">
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)]">
                     محصولات سلامت و مراقبت
                   </h2>
                 </div>
@@ -1200,14 +1183,14 @@ export default function App() {
                         setSearchFocused(true);
                       }}
                       placeholder="جستجوی محصول، کشور یا کد..."
-                      className="w-full pr-9 pl-8 py-2 text-xs rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
+                      className="w-full pr-9 pl-8 py-2 text-xs rounded-lg border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] text-[var(--color-ink)] dark:text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
                         aria-label="پاک کردن جستجو"
-                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-subtle)] hover:text-[var(--color-ink)] cursor-pointer"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-subtle)] hover:text-[var(--color-ink)] dark:hover:text-white cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1215,7 +1198,7 @@ export default function App() {
 
                     {/* Instant Search Preview Dropdown */}
                     {searchFocused && searchQuery.trim().length > 0 && (
-                      <div className="absolute right-0 left-0 top-full mt-1.5 z-30 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] shadow-xl overflow-hidden">
+                      <div className="absolute right-0 left-0 top-full mt-1.5 z-30 rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] shadow-xl overflow-hidden">
                         {instantMatches.length === 0 ? (
                           <p className="px-4 py-3 text-xs text-[var(--color-ink-muted)]">
                             نتیجه‌ای برای «{searchQuery}» یافت نشد.
@@ -1241,7 +1224,7 @@ export default function App() {
                                   />
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-xs font-semibold text-[var(--color-ink)] truncate">
+                                  <p className="text-xs font-semibold text-[var(--color-ink)] dark:text-[var(--color-ink)] truncate">
                                     {item.name}
                                   </p>
                                   <p className="text-[11px] text-[var(--color-ink-muted)] tabular-nums">
@@ -1262,7 +1245,7 @@ export default function App() {
                       value={selectedOrigin}
                       onChange={(e) => setSelectedOrigin(e.target.value)}
                       aria-label="فیلتر کشور سازنده"
-                      className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
+                      className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] text-[var(--color-ink)] dark:text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
                     >
                       <option value="all">همه کشورها</option>
                       {availableOrigins.map((origin) => (
@@ -1299,7 +1282,7 @@ export default function App() {
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                     aria-label="مرتب‌سازی محصولات"
-                    className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
+                    className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] text-[var(--color-ink)] dark:text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-berry)]"
                   >
                     <option value="featured">پیشنهاد ویژه</option>
                     <option value="price-asc">ارزان‌ترین</option>
@@ -1311,9 +1294,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setCompareOpen(true)}
-                    className="px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-berry)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] text-[var(--color-ink)] dark:text-[var(--color-ink)] hover:border-[var(--color-berry)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <Scale className="w-3.5 h-3.5 text-[var(--color-berry)]" />
+                    <Scale className="w-3.5 h-3.5 text-[var(--color-berry)] dark:text-[var(--color-berry)]" />
                     <span className="tabular-nums">
                       مقایسه{compareIds.length > 0 ? ` (${toPersianDigits(compareIds.length)})` : ''}
                     </span>
@@ -1441,7 +1424,7 @@ export default function App() {
                       <article
                         key={product.id}
                         style={{ animationDelay: `${Math.min(idx % 9, 8) * 45}ms` }}
-                        className="animate-card-rise group bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--color-berry)]/55 hover:shadow-xl hover:shadow-[var(--color-berry)]/12"
+                        className="animate-card-rise group bg-white dark:bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--color-berry)]/55 hover:shadow-xl hover:shadow-[var(--color-berry)]/12"
                       >
                         <div className="relative aspect-[4/3] w-full bg-white border-b border-[var(--color-berry-soft)] dark:border-[var(--color-line)] overflow-hidden">
                           <button
@@ -1516,13 +1499,13 @@ export default function App() {
                             onClick={() => openProductPage(product)}
                             className="text-right space-y-1.5 cursor-pointer"
                           >
-                            <h3 className="text-base font-bold text-[var(--color-ink)] group-hover:text-[var(--color-berry)] dark:group-hover:text-[var(--color-berry)] transition-colors leading-snug">
+                            <h3 className="text-base font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)] group-hover:text-[var(--color-berry)] dark:group-hover:text-[var(--color-berry)] transition-colors leading-snug">
                               {product.name}
                             </h3>
                             {rating && (
                               <div className="flex items-center gap-1 text-[11px] text-[var(--color-ink-muted)]">
                                 <Star className="w-3 h-3 fill-[var(--color-warning)] text-[var(--color-warning)]" />
-                                <span className="font-semibold text-[var(--color-ink)] tabular-nums">
+                                <span className="font-semibold text-[var(--color-ink)] dark:text-[var(--color-ink)] tabular-nums">
                                   {toPersianDigits(rating.avg.toFixed(1))}
                                 </span>
                                 <span>({toPersianDigits(rating.count)})</span>
@@ -1535,13 +1518,13 @@ export default function App() {
 
                           <div className="mt-auto pt-4 border-t border-[var(--color-berry-soft)] dark:border-[var(--color-line)] flex items-center justify-between gap-2">
                             <div>
-                              <p className="text-[15px] font-bold text-[var(--color-ink)] tabular-nums">
+                              <p className="text-[15px] font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)] tabular-nums">
                                 {product.variants && product.variants.length > 1
                                   ? `از ${formatToman(Math.min(...product.variants.map((v) => v.price)))}`
                                   : formatToman(product.price)}
                               </p>
                               {product.variants && product.variants.length > 1 ? (
-                                <p className="text-[11px] font-medium text-[var(--color-berry)]">
+                                <p className="text-[11px] font-medium text-[var(--color-berry)] dark:text-[var(--color-berry)]">
                                   {toPersianDigits(product.variants.length)} گزینه قابل انتخاب
                                 </p>
                               ) : (
@@ -1562,7 +1545,7 @@ export default function App() {
                                 aria-label={isCompared ? 'حذف از مقایسه' : 'افزودن به مقایسه'}
                                 className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                                   isCompared
-                                    ? 'border-[var(--color-berry)] bg-[var(--color-berry)]/10 text-[var(--color-berry)]'
+                                    ? 'border-[var(--color-berry)] bg-[var(--color-berry)]/10 text-[var(--color-berry)] dark:text-[var(--color-berry)]'
                                     : 'border-[var(--color-line)] text-[var(--color-ink-subtle)] hover:border-[var(--color-berry)] hover:text-[var(--color-berry)]'
                                 }`}
                               >
@@ -1574,7 +1557,7 @@ export default function App() {
                                 onClick={() =>
                                   handleAddToCart(product.id, product.variants?.[0]?.id, 1)
                                 }
-                                className="px-4 py-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] hover:border-[var(--color-berry)] hover:bg-gradient-to-l hover:from-[var(--color-berry)] hover:to-[var(--color-berry)] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[var(--color-ink)] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
+                                className="px-4 py-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] hover:border-[var(--color-berry)] hover:bg-gradient-to-l hover:from-[var(--color-berry)] hover:to-[var(--color-berry)] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[var(--color-ink)] dark:text-[var(--color-ink)] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>افزودن</span>
@@ -1593,14 +1576,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setVisibleCount((prev) => prev + 6)}
-                    className="px-6 py-2.5 rounded-lg border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white text-xs font-semibold transition-colors cursor-pointer tabular-nums"
+                    className="px-6 py-2.5 rounded-lg border border-[var(--color-berry)] text-[var(--color-berry)] dark:text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white text-xs font-semibold transition-colors cursor-pointer tabular-nums"
                   >
                     نمایش محصولات بیشتر ({toPersianDigits(visibleProducts.length)} از {toPersianDigits(filteredProducts.length)})
                   </button>
                   <button
                     type="button"
                     onClick={() => setVisibleCount(filteredProducts.length)}
-                    className="text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] underline cursor-pointer"
+                    className="text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] dark:hover:text-white underline cursor-pointer"
                   >
                     نمایش همه {toPersianDigits(filteredProducts.length)} محصول
                   </button>
@@ -1615,17 +1598,17 @@ export default function App() {
             {/* AuthenticitySection moved off homepage */}
 
             {/* Section 5: Smart BMI & AI Wellness Advisor */}
-            <SuccessStories brandName={settings.brandName || 'باربی باش'} />
+            {/* SuccessStories moved off homepage for cleaner purchase path */}
 
             <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <button
                   type="button"
                   onClick={openAdvisorPage}
-                  className="text-right rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6 hover:border-[var(--color-berry)]/50 transition-colors cursor-pointer group"
+                  className="text-right rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 sm:p-6 hover:border-[var(--color-berry)]/50 transition-colors cursor-pointer group"
                 >
                   <p className="text-xs font-medium text-[var(--color-berry)] mb-1">ابزار تخصصی</p>
-                  <p className="text-base font-bold text-[var(--color-ink)] group-hover:text-[var(--color-berry)] transition-colors">
+                  <p className="text-base font-bold text-[var(--color-ink)] dark:text-white group-hover:text-[var(--color-berry)] transition-colors">
                     مشاور هوشمند تناسب اندام
                   </p>
                   <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">
@@ -1636,10 +1619,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openJournalPage}
-                  className="text-right rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6 hover:border-[var(--color-berry)]/50 transition-colors cursor-pointer group"
+                  className="text-right rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 sm:p-6 hover:border-[var(--color-berry)]/50 transition-colors cursor-pointer group"
                 >
                   <p className="text-xs font-medium text-[var(--color-berry)] mb-1">محتوا و آموزش</p>
-                  <p className="text-base font-bold text-[var(--color-ink)] group-hover:text-[var(--color-berry)] transition-colors">
+                  <p className="text-base font-bold text-[var(--color-ink)] dark:text-white group-hover:text-[var(--color-berry)] transition-colors">
                     مجله سلامت
                   </p>
                   <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">
@@ -1658,7 +1641,7 @@ export default function App() {
                 <div className="flex items-end justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[var(--color-berry)]">ادامه بازدید</p>
-                    <h2 className="text-xl font-bold text-[var(--color-ink)]">بازدیدهای اخیر شما</h2>
+                    <h2 className="text-xl font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)]">بازدیدهای اخیر شما</h2>
                   </div>
                   <button
                     type="button"
@@ -1678,12 +1661,12 @@ export default function App() {
                         key={product.id}
                         type="button"
                         onClick={() => openProductPage(product)}
-                        className="min-w-[140px] max-w-[140px] p-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-right hover:border-[var(--color-berry)] cursor-pointer"
+                        className="min-w-[140px] max-w-[140px] p-3 rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] text-right hover:border-[var(--color-berry)] cursor-pointer"
                       >
                         <div className="w-full h-20 rounded-lg overflow-hidden mb-2 bg-[var(--color-surface-muted)]">
                           <StudioVessel theme={product.vesselTheme} imageUrl={product.imageUrl} alt={product.name} sku={product.sku} />
                         </div>
-                        <p className="text-[11px] font-semibold line-clamp-2 text-[var(--color-ink)]">{product.name}</p>
+                        <p className="text-[11px] font-semibold line-clamp-2 text-[var(--color-ink)] dark:text-white">{product.name}</p>
                         <p className="text-[11px] text-[var(--color-berry)] font-bold mt-1">{formatToman(product.price)}</p>
                       </button>
                     ))}
@@ -1691,81 +1674,16 @@ export default function App() {
               </section>
             )}
 
-            <section id="journal" className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-8 lg:py-10 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-[var(--color-ink-muted)]">
-                    مجله سلامت و سبک زندگی
-                  </p>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)]">
-                    راهنمای علمی و کاربردی
-                  </h2>
-                </div>
-                <p className="text-xs text-[var(--color-ink-muted)] max-w-sm leading-relaxed">
-                  راهنمای انتخاب مکمل، نکات کاهش وزن و مقالات کاربردی تناسب اندام — همه در یک‌جا.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* صفحه اصلی خلوت: فقط ۲ مقاله؛ بقیه در /journal */}
-                <div className="md:col-span-3 flex justify-end -mt-2 mb-1">
-                  <button
-                    type="button"
-                    onClick={openJournalPage}
-                    className="text-xs font-semibold text-[var(--color-berry)] hover:underline cursor-pointer"
-                  >
-                    مشاهده همه مقالات ←
-                  </button>
-                </div>
-                {articles.slice(0, 2).map((article, index) => (
-                  <button
-                    key={article.id}
-                    type="button"
-                    onClick={() => openArticlePage(article)}
-                    className="text-right rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] transition-colors flex flex-col overflow-hidden cursor-pointer group"
-                  >
-                    {article.imageUrl && (
-                      <div className="aspect-[16/10] w-full bg-[var(--color-surface)] dark:bg-[var(--color-surface-muted)] overflow-hidden border-b border-[var(--color-line)]">
-                        <img
-                          src={article.imageUrl}
-                          alt={article.title}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                      </div>
-                    )}
-                    <div className="p-6 flex-1 flex flex-col gap-3.5">
-                      <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)]">
-                        <span>{article.category} · {article.readTime}</span>
-                        <span className="font-serif text-lg text-[var(--color-ink-subtle)]">
-                          {toPersianDigits(`0${index + 1}`)}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-bold text-[var(--color-ink)] group-hover:text-[var(--color-berry)] dark:group-hover:text-[var(--color-berry)] leading-snug transition-colors">
-                        {article.title}
-                      </h3>
-                      <p className="text-xs text-[var(--color-ink-muted)] dark:text-[var(--color-ink-subtle)] leading-relaxed line-clamp-3">
-                        {article.excerpt}
-                      </p>
-                      <div className="mt-auto pt-4 border-t border-[var(--color-berry-soft)] dark:border-[var(--color-line)] flex items-center justify-between text-xs font-semibold text-[var(--color-berry)]">
-                        <span>مطالعه مقاله</span>
-                        <span className="font-normal text-[var(--color-ink-subtle)]">{formatDateFa(article.publishedAt)}</span>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
+            <!-- homepage journal grid removed; use /journal CTA cards above -->
           </>
         )}
       </main>
 
-      <footer className="border-t border-[var(--color-line)] bg-[var(--color-surface)] no-print">
+      <footer className="border-t border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] no-print">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 flex flex-col gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-sm font-bold text-[var(--color-ink)]">{settings.brandName}</p>
+              <p className="text-sm font-bold text-[var(--color-ink)] dark:text-[var(--color-ink)]">{settings.brandName}</p>
               <p className="text-[11px] text-[var(--color-ink-subtle)] leading-relaxed max-w-md">
                 بدون عوارض آزاردهنده · بدون بازگشت وزن با مصرف منظم · تضمین بهترین قیمت · مکمل غذایی است.
               </p>
