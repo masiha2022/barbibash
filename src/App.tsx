@@ -34,7 +34,6 @@ import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
-import { SuccessStories } from './components/SuccessStories';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { captureReferralFromUrl } from './utils/referral';
@@ -1674,7 +1673,7 @@ export default function App() {
               </section>
             )}
 
-            <!-- homepage journal grid removed; use /journal CTA cards above -->
+            {/* homepage journal grid removed; use /journal CTA cards above */}
           </>
         )}
       </main>
