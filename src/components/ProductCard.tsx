@@ -105,7 +105,7 @@ function ProductCardInner({
             </span>
           )}
           {isLowStock && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-500 text-white">
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--color-warning)] text-white">
               موجودی کم
             </span>
           )}
@@ -186,10 +186,11 @@ function ProductCardInner({
             type="button"
             disabled={!available}
             onClick={add}
-            className="shrink-0 w-11 h-11 rounded-xl bg-[var(--color-berry)] disabled:opacity-40 text-white flex items-center justify-center hover:bg-[var(--color-berry-hover)] active:scale-95 transition-transform cursor-pointer"
+            className="shrink-0 min-h-11 min-w-11 px-2.5 sm:px-3 rounded-xl bg-[var(--color-berry)] disabled:opacity-40 text-white inline-flex items-center justify-center gap-1.5 hover:bg-[var(--color-berry-hover)] active:scale-95 transition-transform cursor-pointer text-xs font-bold"
             aria-label={available ? `افزودن ${product.name} به سبد` : 'ناموجود'}
           >
-            <ShoppingCart className="w-4 h-4" aria-hidden />
+            <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="hidden sm:inline">{available ? 'افزودن' : 'ناموجود'}</span>
           </button>
         </div>
       </div>

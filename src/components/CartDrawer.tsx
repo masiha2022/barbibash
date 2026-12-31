@@ -85,33 +85,33 @@ export function CartDrawer({
   const whatsappNumber = (settings.whatsappNumber || '989307167748').replace(/\D/g, '') || '989307167748';
 
   const whatsappMessage = useMemo(() => {
-    const lines: string[] = ['سلام، قصد ثبت سفارش از فروشگاه باربی باش را دارم:', ''];
-    resolvedItems.forEach((item, idx) => {
+    // لحن محاوره‌ای + نام و تعداد محصول (درخواست مالک فروشگاه)
+    const lines: string[] = ['سلام، اینارو می‌خوام سفارش بدم:', ''];
+    resolvedItems.forEach((item) => {
       const variantText = item.variantLabel ? ` (${item.variantLabel})` : '';
-      lines.push(
-        `${toPersianDigits(idx + 1)}. ${item.product.name}${variantText} × ${toPersianDigits(
-          item.quantity
-        )} — ${formatToman(item.lineTotal)}`
-      );
+      const q = item.quantity;
+      const qtyFa =
+        q === 1 ? 'یک عدد' : `${toPersianDigits(q)} عدد`;
+      lines.push(`${qtyFa} ${item.product.name}${variantText}`);
     });
     lines.push('');
-    lines.push(`جمع اقلام: ${formatToman(subtotal)}`);
+    lines.push(`قابل پرداخت: ${formatToman(total)}`);
     if (discountAmount > 0 && appliedCoupon) {
-      lines.push(`کد تخفیف (${appliedCoupon.code}): − ${formatToman(discountAmount)}`);
+      lines.push(`(با تخفیف ${appliedCoupon.code})`);
     }
-    lines.push(`هزینه ارسال: ${shippingFee === 0 ? 'رایگان' : formatToman(shippingFee)}`);
-    lines.push(`مبلغ نهایی: ${formatToman(total)}`);
+    if (shippingFee === 0 && subtotal > 0) {
+      lines.push('ارسال: رایگان');
+    }
+    lines.push('لطفاً شماره کارت بدید و با هزینه ارسال چقدر واریز کنم.');
 
     const details: string[] = [];
-    if (customerName.trim()) details.push(`نام و نام خانوادگی: ${customerName.trim()}`);
-    if (phone.trim()) details.push(`شماره تماس: ${phone.trim()}`);
+    if (customerName.trim()) details.push(`نام: ${customerName.trim()}`);
+    if (phone.trim()) details.push(`موبایل: ${phone.trim()}`);
     if (city.trim()) details.push(`شهر: ${city.trim()}`);
-    if (address.trim()) details.push(`نشانی ارسال: ${address.trim()}`);
-    if (notes.trim()) details.push(`توضیحات: ${notes.trim()}`);
-
+    if (address.trim()) details.push(`آدرس: ${address.trim()}`);
+    if (notes.trim()) details.push(`توضیح: ${notes.trim()}`);
     if (details.length > 0) {
       lines.push('');
-      lines.push('--- مشخصات گیرنده ---');
       lines.push(...details);
     }
 
