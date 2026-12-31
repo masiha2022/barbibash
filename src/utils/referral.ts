@@ -1,10 +1,17 @@
-/** توابع کمکی رفرال */
+/** توابع کمکی رفرال + پروفایل محلی */
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PENDING_KEY = 'pending_ref';
-const USER_KEY = 'barbibash_referral_user';
+const SESSION_KEY = 'barbibash_referral_session';
 
-/** تولید کد رفرال کوتاه و خوانا */
+export type ReferralSession = {
+  phone: string;
+  referralCode: string;
+  name: string;
+  points?: number;
+  discountPercent?: number;
+};
+
 export function generateReferralCode(prefix = 'BB'): string {
   let code = '';
   for (let i = 0; i < 6; i++) {
@@ -13,19 +20,16 @@ export function generateReferralCode(prefix = 'BB'): string {
   return `${prefix}-${code}`;
 }
 
-/** ساخت لینک رفرال */
 export function buildReferralLink(baseUrl: string, code: string): string {
   try {
     const url = new URL(baseUrl);
     url.searchParams.set('ref', code);
     return url.toString();
   } catch {
-    const base = baseUrl.replace(/\/$/, '');
-    return `${base}/?ref=${encodeURIComponent(code)}`;
+    return `${baseUrl.replace(/\/$/, '')}/?ref=${encodeURIComponent(code)}`;
   }
 }
 
-/** جایگزینی placeholderها در متن پست */
 export function renderPromoPost(template: string, code: string, baseUrl: string): string {
   const link = buildReferralLink(baseUrl, code);
   return template
@@ -34,7 +38,6 @@ export function renderPromoPost(template: string, code: string, baseUrl: string)
     .replace(/\{\{url\}\}/g, link);
 }
 
-/** خواندن کد رفرال از URL فعلی */
 export function getRefFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
@@ -66,7 +69,6 @@ export function clearPendingReferral() {
   }
 }
 
-/** App.tsx این را صدا می‌زند */
 export function captureReferralFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -81,19 +83,31 @@ export function captureReferralFromUrl(): string | null {
   }
 }
 
-export function saveLocalReferralUser(user: { phone: string; referralCode: string; name?: string }) {
+export function saveSession(session: ReferralSession) {
   try {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
     /* ignore */
   }
 }
 
-export function getLocalReferralUser(): { phone: string; referralCode: string; name?: string } | null {
+export function getSession(): ReferralSession | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as ReferralSession) : null;
   } catch {
     return null;
   }
 }
+
+export function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** سازگاری با نام‌های قبلی */
+export const saveLocalReferralUser = saveSession;
+export const getLocalReferralUser = getSession;

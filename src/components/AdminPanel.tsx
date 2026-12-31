@@ -54,6 +54,7 @@ import {
   toPersianDigits,
 } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
+import { AdminReferralPanel } from './AdminReferralPanel';
 import { ImageCropModal } from './ImageCropModal';
 import { IMAGE_SPECS, assessProductImage, fileToOptimizedDataUrl } from '../utils/imageOptimize';
 import {
@@ -144,6 +145,7 @@ export function AdminPanel({
     | 'competitors'
     | 'articles'
     | 'settings'
+    | 'referral'
   >('dashboard');
   const [toolsOpen, setToolsOpen] = useState(false);
   const [competitorStep, setCompetitorStep] = useState<1 | 2 | 3>(1);
@@ -930,6 +932,7 @@ export function AdminPanel({
                     { id: 'products' as const, label: 'محصولات', badge: toPersianDigits(products.length) },
                     { id: 'orders' as const, label: 'سفارش‌ها', badge: pendingOrders ? toPersianDigits(pendingOrders) : undefined },
                     { id: 'engagement' as const, label: 'تعامل', badge: pendingReviews ? toPersianDigits(pendingReviews) : undefined },
+                    { id: 'referral' as const, label: 'طرح معرف', badge: undefined as string | undefined },
                   ] as const
                 ).map((item) => (
                   <button
@@ -3530,6 +3533,10 @@ export function AdminPanel({
       )}
 
       {/* TAB 6: SETTINGS, BACKUP & HEALTH */}
+      {tab === 'referral' && (
+        <AdminReferralPanel />
+      )}
+
       {tab === 'settings' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form

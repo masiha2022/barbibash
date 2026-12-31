@@ -102,6 +102,7 @@ export default function App() {
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [referralOpen, setReferralOpen] = useState(false);
+  const [referralTab, setReferralTab] = useState<'register' | 'login' | 'dashboard' | 'profile'>('register');
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -1691,15 +1692,6 @@ export default function App() {
         )}
       </main>
 
-      {/* طرح معرف — دکمه ثبت‌نام واضح */}
-      {view === 'store' && (
-        <ReferralPromoSection
-          brandName={settings?.brandName || 'باربی باش'}
-          onRegister={() => setReferralOpen(true)}
-          onDashboard={() => setReferralOpen(true)}
-        />
-      )}
-
       <footer className="border-t border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] no-print">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 flex flex-col gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1778,7 +1770,7 @@ export default function App() {
         onAddToCart={handleAddToCart}
       />
 
-      <ReferralModal open={referralOpen} onClose={() => setReferralOpen(false)} />
+      <ReferralModal open={referralOpen} initialTab={referralTab} onClose={() => setReferralOpen(false)} />
 
       <AboutFaqModal
         key={infoModalTab}
