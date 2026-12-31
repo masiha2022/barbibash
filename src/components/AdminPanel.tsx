@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
+  Crop,
   Download,
   Edit3,
   Eye,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Star,
   Trash2,
   Upload,
   X,
@@ -52,6 +54,7 @@ import {
   toPersianDigits,
 } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
+import { ImageCropModal } from './ImageCropModal';
 import { IMAGE_SPECS, assessProductImage, fileToOptimizedDataUrl } from '../utils/imageOptimize';
 import {
   analyzeCatalog,
@@ -202,6 +205,9 @@ export function AdminPanel({
   const [formVariants, setFormVariants] = useState<ProductVariant[]>([]);
   const [formVessel, setFormVessel] = useState<VesselTheme>('emerald-bottle');
   const [formGallery, setFormGallery] = useState<string[]>([]);
+  /** Index of the image shown as catalog cover (imageUrl) */
+  const [formPrimaryIndex, setFormPrimaryIndex] = useState(0);
+  const [cropTarget, setCropTarget] = useState<{ index: number; src: string } | null>(null);
   const [formShortDesc, setFormShortDesc] = useState('');
   const [formDesc, setFormDesc] = useState('');
   const [formBenefits, setFormBenefits] = useState('');
@@ -504,6 +510,8 @@ export function AdminPanel({
     setFormTags([]);
     setFormVessel('emerald-bottle');
     setFormGallery([]);
+    setFormPrimaryIndex(0);
+    setCropTarget(null);
     setFormShortDesc('');
     setFormDesc('');
     setFormBenefits('');
@@ -534,7 +542,20 @@ export function AdminPanel({
     setFormTags(getProductTags(prod));
     setFormVariants(Array.isArray(prod.variants) ? prod.variants.map((v) => ({ ...v })) : []);
     setFormVessel(prod.vesselTheme);
-    setFormGallery(prod.gallery && prod.gallery.length > 0 ? prod.gallery : prod.imageUrl ? [prod.imageUrl] : []);
+    {
+      const gallery =
+        prod.gallery && prod.gallery.length > 0
+          ? prod.gallery
+          : prod.imageUrl
+            ? [prod.imageUrl]
+            : [];
+      setFormGallery(gallery);
+      const primaryIdx = prod.imageUrl
+        ? Math.max(0, gallery.findIndex((g) => g === prod.imageUrl))
+        : 0;
+      setFormPrimaryIndex(primaryIdx >= 0 ? primaryIdx : 0);
+    }
+    setCropTarget(null);
     setFormShortDesc(prod.shortDescription);
     setFormDesc(prod.description);
     setFormBenefits(prod.benefits.join('\n'));
@@ -715,7 +736,7 @@ export function AdminPanel({
         tag: formTags[0] || '',
         keywords: parsedKeywords,
         vesselTheme: formVessel,
-        imageUrl: formGallery[0] || '',
+        imageUrl: formGallery[formPrimaryIndex] || formGallery[0] || '',
         gallery: formGallery,
         shortDescription: formShortDesc.trim(),
         description: formDesc.trim(),
@@ -3943,7 +3964,7 @@ export function AdminPanel({
               </div>
             </div>
 
-            {/* Multi-image gallery upload */}
+            {/* Multi-image gallery upload + primary + crop */}
             <div className="p-3.5 rounded-lg bg-[#FFF7FA] dark:bg-[#241B21] border border-[#F1DBE4] dark:border-[#3B2C36] space-y-2.5">
               <div className="flex flex-wrap items-center gap-3">
                 <label className="px-3 py-1.5 rounded bg-white dark:bg-[#1E111A] border border-[#D6C6C2] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
@@ -3955,20 +3976,68 @@ export function AdminPanel({
                   {VESSEL_OPTIONS.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                 </select>
               </div>
+              <p className="text-[10px] text-[#8E6E7F] leading-relaxed">
+                تصویر دارای نشان «کاتالوگ» در کارت محصول و لیست فروشگاه نمایش داده می‌شود. با ستاره، تصویر پیش‌فرض را انتخاب کنید؛ با آیکون کراپ، برش ساده بزنید.
+              </p>
               {formGallery.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {formGallery.map((img, i) => (
-                    <div key={i} className="relative w-16 h-14 rounded overflow-hidden border border-[#D6C6C2]">
-                      <img src={img} alt="" className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => setFormGallery((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="absolute top-0 left-0 bg-black/65 text-white p-0.5 cursor-pointer"
+                <div className="flex flex-wrap gap-2.5">
+                  {formGallery.map((img, i) => {
+                    const isPrimary = i === formPrimaryIndex;
+                    return (
+                      <div
+                        key={`${img}-${i}`}
+                        className={`relative w-[4.75rem] rounded-lg overflow-hidden border-2 bg-white dark:bg-[#1E111A] ${
+                          isPrimary ? 'border-[#C62872] shadow-sm shadow-[#C62872]/25' : 'border-[#D6C6C2] dark:border-[#3A2233]'
+                        }`}
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="w-full h-16">
+                          <img src={img} alt="" className="w-full h-full object-cover" />
+                        </div>
+                        {isPrimary && (
+                          <span className="absolute top-0 right-0 text-[9px] font-bold bg-[#C62872] text-white px-1 py-0.5 rounded-bl">
+                            کاتالوگ
+                          </span>
+                        )}
+                        <div className="flex items-center justify-between gap-0.5 p-0.5 bg-[#FFF7FA]/95 dark:bg-[#1E111A]/95">
+                          <button
+                            type="button"
+                            title="تصویر پیش‌فرض کاتالوگ"
+                            onClick={() => setFormPrimaryIndex(i)}
+                            className={`p-1 rounded cursor-pointer ${isPrimary ? 'text-[#C62872]' : 'text-[#8E6E7F] hover:text-[#C62872]'}`}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${isPrimary ? 'fill-current' : ''}`} />
+                          </button>
+                          <button
+                            type="button"
+                            title="کراپ تصویر"
+                            onClick={() => setCropTarget({ index: i, src: img })}
+                            className="p-1 rounded text-[#6C4F5E] hover:text-[#C62872] cursor-pointer"
+                          >
+                            <Crop className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title="حذف"
+                            onClick={() => {
+                              setFormGallery((prev) => {
+                                const next = prev.filter((_, idx) => idx !== i);
+                                setFormPrimaryIndex((pri) => {
+                                  if (next.length === 0) return 0;
+                                  if (i < pri) return pri - 1;
+                                  if (i === pri) return Math.min(pri, next.length - 1);
+                                  return pri;
+                                });
+                                return next;
+                              });
+                            }}
+                            className="p-1 rounded text-[#9E2A4F] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -4074,6 +4143,32 @@ export function AdminPanel({
             </div>
           </form>
         </div>
+      )}
+
+      {cropTarget && (
+        <ImageCropModal
+          src={cropTarget.src}
+          title="کراپ تصویر محصول"
+          onClose={() => setCropTarget(null)}
+          onApply={async (dataUrl) => {
+            const idx = cropTarget.index;
+            setUploadingImage(true);
+            try {
+              const res = await api.uploadImage(dataUrl);
+              setFormGallery((prev) => {
+                const next = [...prev];
+                if (idx >= 0 && idx < next.length) next[idx] = res.url;
+                return next;
+              });
+              setCropTarget(null);
+              onNotify('تصویر کراپ و ذخیره شد.');
+            } catch (err) {
+              onNotify(err instanceof Error ? err.message : 'خطا در ذخیره تصویر کراپ‌شده.');
+            } finally {
+              setUploadingImage(false);
+            }
+          }}
+        />
       )}
 
       {/* MANUAL PRODUCT MERGE MODAL */}
