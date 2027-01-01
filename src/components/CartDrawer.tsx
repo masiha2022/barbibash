@@ -192,7 +192,14 @@ export function CartDrawer({
                   {resolvedItems.map((item) => (
                     <li key={`${item.productId}-${item.variantId || ''}`} className="flex gap-3 border border-[var(--color-line)] rounded-xl p-3">
                       <div className="w-14 h-14 rounded-lg overflow-hidden bg-[var(--color-surface-muted)] shrink-0">
-                        <StudioVessel product={item.product} className="w-full h-full object-cover" />
+                        <StudioVessel
+                          theme={item.product.vesselTheme || 'emerald-bottle'}
+                          imageUrl={item.product.imageUrl || item.product.gallery?.[0]}
+                          alt={item.product.name}
+                          sku={item.product.sku}
+                          className="w-full h-full"
+                          loading="lazy"
+                        />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold truncate">{item.product.name}</p>

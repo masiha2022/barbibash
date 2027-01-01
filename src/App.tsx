@@ -349,7 +349,7 @@ export default function App() {
         const route = parsePathname(window.location.pathname);
         if (route.name === 'admin') {
           setView('admin');
-          setIsAdminSession(Boolean(getStoredAdminToken()) || true);
+          setIsAdminSession(Boolean(getStoredAdminToken()));
         } else if (route.name === 'product') {
           const found = data.products.find((p) => p.id === route.id);
           if (found) {
@@ -436,7 +436,7 @@ export default function App() {
       const route = parsePathname(path);
       if (route.name === 'admin') {
         setView('admin');
-          setIsAdminSession(Boolean(getStoredAdminToken()) || true);
+          setIsAdminSession(Boolean(getStoredAdminToken()));
         setActiveProduct(null);
         setActiveArticle(null);
         return;
@@ -984,23 +984,36 @@ export default function App() {
             {settings.brandName}
           </button>
 
-          {/* حساب من / خروج ادمین */}
-          {view === 'admin' || isAdminSession ? (
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  void api.adminLogout?.();
-                } catch { /* ignore */ }
-                setStoredAdminToken(null);
-                setIsAdminSession(false);
-                setView('store');
-                window.history.replaceState(null, '', '/');
-              }}
-              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-red-300 text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
-            >
-              خروج
-            </button>
+          {/* حساب من برای مشتری | خروج فقط داخل پنل ادمین */}
+          {view === 'admin' ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setView('store');
+                  setIsAdminSession(false);
+                  window.history.replaceState(null, '', '/');
+                }}
+                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[var(--color-line)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+              >
+                فروشگاه
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    void api.adminLogout?.();
+                  } catch { /* ignore */ }
+                  setStoredAdminToken(null);
+                  setIsAdminSession(false);
+                  setView('store');
+                  window.history.replaceState(null, '', '/');
+                }}
+                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-red-300 text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+              >
+                خروج
+              </button>
+            </div>
           ) : (
             <button
               type="button"
