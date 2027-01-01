@@ -2,6 +2,7 @@
 /**
  * AdminProductsSection — محصولات، موجودی، قیمت، مودال‌ها
  */
+import { useState, useCallback, useEffect } from 'react';
 import {
   Check, Copy, Crop, Download, Edit3, Eye, EyeOff, GitMerge, Loader2, Plus, Search,
   Sparkles, Star, Trash2, Upload, X, ImagePlus, RotateCcw, Printer, LogOut,
