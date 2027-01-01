@@ -369,15 +369,36 @@ export async function handleReferralRequest(
       let referrer: ReferralUser | undefined;
       let codeValid = false;
 
-      if (incomingCode && codes[incomingCode]) {
-        referrer = users[codes[incomingCode]];
-        if (referrer && referrer.phone !== phone && referrer.status !== 'blocked') {
-          codeValid = true;
-          referredBy = incomingCode;
-          referredByUserId = referrer.id;
+      if (incomingCode) {
+        // فقط کد موجود در بانک + معرف فعال (غیرمسدود، غیرخود شخص)
+        const codeKey = incomingCode.trim().toUpperCase();
+        let refUser: ReferralUser | undefined;
+        if (codes[codeKey] && users[codes[codeKey]]) {
+          refUser = users[codes[codeKey]];
         }
-      } else if (incomingCode) {
-        return jsonResponse({ success: false, error: 'کد معرف نامعتبر است' }, 400);
+        if (!refUser) {
+          refUser = Object.values(users).find(
+            (u) => (u.referralCode || '').trim().toUpperCase() === codeKey
+          );
+        }
+        if (!refUser) {
+          return jsonResponse({ success: false, error: 'کد معرف نامعتبر است' }, 400);
+        }
+        if (refUser.status === 'blocked') {
+          return jsonResponse({ success: false, error: 'کد معرف مربوط به عضو مسدود است' }, 400);
+        }
+        if (refUser.status === 'pending') {
+          return jsonResponse({ success: false, error: 'کد معرف هنوز تأیید نشده و قابل استفاده نیست' }, 400);
+        }
+        if (normalizePhone(refUser.phone) === phone || refUser.id === `u_${phone}`) {
+          return jsonResponse({ success: false, error: 'نمی‌توانید از کد معرف خودتان استفاده کنید' }, 400);
+        }
+        codeValid = true;
+        referrer = refUser;
+        referredBy = (refUser.referralCode || codeKey).trim().toUpperCase();
+        referredByUserId = refUser.id;
+        // همگام‌سازی نقشه کدها
+        codes[referredBy] = refUser.id;
       }
 
       let newCode = generateCode('BB');
