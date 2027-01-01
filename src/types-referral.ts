@@ -7,10 +7,9 @@ export interface ReferralUser {
   referredBy?: string;
   referredByUserId?: string;
   points: number;
-  /** تخفیف مادام‌العمر تأییدشده (٪) */
   discountPercent: number;
-  /** تخفیف در انتظار تأیید ادمین */
   pendingDiscountPercent?: number;
+  pendingPoints?: number;
   createdAt: string;
   lastActivityAt: string;
   status: 'pending' | 'active' | 'blocked';
@@ -19,23 +18,12 @@ export interface ReferralUser {
 
 export interface ReferralSettings {
   percentPerReferral: number;
-  /** تخفیف تشویقی برای کسی که کد معرف وارد می‌کند */
   percentForReferee: number;
   maxDiscountPercent: number;
   promoPostTemplate: string;
   minOrderForDiscount?: number;
   enabled: boolean;
-  /** عضویت جدید تا تأیید ادمین در وضعیت pending */
   requireAdminApproval: boolean;
-}
-
-export interface ReferralLog {
-  id: string;
-  userId: string;
-  referredUserId: string;
-  amount: number;
-  createdAt: string;
-  note?: string;
 }
 
 export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {

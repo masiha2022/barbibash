@@ -34,8 +34,8 @@ import { ExitIntentPopup } from './components/ExitIntentPopup';
 import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
-import { CustomerAuthModal } from './components/CustomerAuthModal';
-import { ClubIntroPopup } from './components/ClubIntroPopup';
+import { AccountPage } from './components/AccountPage';
+import { clearSession, getSession } from './utils/referral';
 import { clearSession, getSession } from './utils/referral';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
@@ -73,6 +73,7 @@ import {
   homePath,
   journalPath,
   advisorPath,
+  accountPath,
   navigateTo,
   parsePathname,
   productPath,
@@ -102,7 +103,6 @@ export default function App() {
   });
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [customerAuthOpen, setCustomerAuthOpen] = useState(false);
   const [customerSession, setCustomerSession] = useState(() =>
     typeof window !== 'undefined' ? getSession() : null
   );
@@ -238,6 +238,15 @@ export default function App() {
     setActiveArticle(null);
     navigateTo(journalPath());
     setLocationPath(journalPath());
+  }, []);
+
+  const openAccountPage = useCallback(() => {
+    setMobileMenuOpen(false);
+    setTrackOpen(false);
+    setActiveProduct(null);
+    setActiveArticle(null);
+    navigateTo(accountPath());
+    setLocationPath(accountPath());
   }, []);
 
   const openAdvisorPage = useCallback(() => {
@@ -831,7 +840,11 @@ export default function App() {
   const pathRoute = parsePathname(locationPath);
   const isIndependentPage =
     view === 'store' &&
-    (pathRoute.name === 'product' || pathRoute.name === 'article' || pathRoute.name === 'journal' || pathRoute.name === 'advisor');
+    (pathRoute.name === 'product' ||
+      pathRoute.name === 'article' ||
+      pathRoute.name === 'journal' ||
+      pathRoute.name === 'advisor' ||
+      pathRoute.name === 'account');
 
   if (isIndependentPage) {
     return (
@@ -882,6 +895,9 @@ export default function App() {
         ) : null}
         {pathRoute.name === 'journal' ? (
           <JournalPage articles={articles} onOpenArticle={openArticlePage} onBack={goHome} />
+        ) : null}
+        {pathRoute.name === 'account' ? (
+          <AccountPage onBack={goHome} onSessionChange={setCustomerSession} />
         ) : null}
         {pathRoute.name === 'advisor' ? (
           <AdvisorPage
@@ -965,20 +981,13 @@ export default function App() {
             {settings.brandName}
           </button>
 
-          {/* ورود / خروج — سمت راست (کنار برند در RTL) */}
+          {/* حساب من — سمت راست کنار برند */}
           <button
             type="button"
-            onClick={() => {
-              if (customerSession) {
-                clearSession();
-                setCustomerSession(null);
-              } else {
-                setCustomerAuthOpen(true);
-              }
-            }}
+            onClick={() => openAccountPage()}
             className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white transition-colors cursor-pointer shrink-0"
           >
-            {customerSession ? 'خروج' : 'ورود'}
+            {customerSession ? 'حساب من' : 'ورود'}
           </button>
 
           {/* Zone 2: nav links (بدون پنل مدیریت) */}
@@ -996,6 +1005,13 @@ export default function App() {
               className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               مشاور هوشمند
+            </button>
+            <button
+              type="button"
+              onClick={openAccountPage}
+              className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer font-semibold text-[var(--color-berry)]"
+            >
+              حساب من
             </button>
             <button
               type="button"
@@ -1072,11 +1088,11 @@ export default function App() {
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                setCustomerAuthOpen(true);
+                openAccountPage();
               }}
               className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
-              ورود / باشگاه مشتریان
+              حساب من
             </button>
           </div>
         )}
@@ -1724,7 +1740,7 @@ export default function App() {
               <button type="button" onClick={openAdvisorPage} className="hover:text-[var(--color-berry)] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[var(--color-berry)] cursor-pointer">مجله</button>
               <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">پیگیری سفارش</button>
-              <button type="button" onClick={() => { setCustomerAuthOpen(true); }} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">باشگاه مشتریان</button>
+              <button type="button" onClick={() => { openAccountPage(); }} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">حساب من</button>
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[var(--color-berry)] cursor-pointer">سوالات متداول</button>
             </nav>
           </div>
@@ -1786,31 +1802,6 @@ export default function App() {
         onClose={() => setCompareOpen(false)}
         onToggleProduct={toggleCompareProduct}
         onAddToCart={handleAddToCart}
-      />
-
-      
-
-      
-
-      
-
-      
-      <CustomerAuthModal
-        open={customerAuthOpen}
-        onClose={() => {
-          setCustomerAuthOpen(false);
-          setCustomerSession(getSession());
-        }}
-        onAdminLogin={() => {
-          setCustomerAuthOpen(false);
-          setView('admin');
-          window.history.replaceState(null, '', '/admin');
-        }}
-      />
-
-      <ClubIntroPopup
-        enabled={view === 'store'}
-        onJoin={() => setCustomerAuthOpen(true)}
       />
 
 <AboutFaqModal

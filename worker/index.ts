@@ -736,8 +736,17 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     return new Response('Not Found', { status: 404 });
   }
 
-  // Referral system (register, me, settings, leaderboard)
-  {
+  // Referral / club — admin endpoints require token
+  if (pathname.startsWith('/api/referral')) {
+    const needsAdmin =
+      pathname.startsWith('/api/referral/admin') ||
+      (pathname === '/api/referral/settings' && method === 'POST');
+    if (needsAdmin) {
+      const ok = await isAdminAuthenticated(request, env);
+      if (!ok) {
+        return json({ error: 'Unauthorized' }, 401);
+      }
+    }
     const referralRes = await handleReferralRequest(request, url, env);
     if (referralRes) return referralRes;
   }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -14,6 +14,7 @@ import { api } from '../api';
 import type { CartItem, Order, Product, StoreSettings } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
+import { getActiveClubDiscountPercent, getSession } from '../utils/referral';
 
 interface CartDrawerProps {
   open: boolean;
@@ -48,6 +49,13 @@ export function CartDrawer({
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; percent: number } | null>(null);
   const [couponMsg, setCouponMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const s = getSession();
+    if (s) {
+      setCustomerName((n) => n || s.name || '');
+      setPhone((p) => p || s.phone || '');
+    }
+  }, []);
 
   const resolvedItems = useMemo(
     () =>
@@ -69,10 +77,18 @@ export function CartDrawer({
     [items, products]
   );
 
+  const clubSession = getSession();
+  const clubPercent = getActiveClubDiscountPercent();
+
   const subtotal = resolvedItems.reduce((sum, item) => sum + item.lineTotal, 0);
-  const discountAmount = appliedCoupon
-    ? Math.round((subtotal * appliedCoupon.percent) / 100 / 1000) * 1000
+  const couponPercent = appliedCoupon?.percent || 0;
+  const couponAmount = couponPercent
+    ? Math.round((subtotal * couponPercent) / 100 / 1000) * 1000
     : 0;
+  const clubAmount = clubPercent
+    ? Math.round((subtotal * clubPercent) / 100 / 1000) * 1000
+    : 0;
+  const discountAmount = couponAmount + clubAmount;
   const afterDiscount = Math.max(0, subtotal - discountAmount);
   const freeThreshold = settings.freeShippingThreshold;
   const remainingForFree = Math.max(0, freeThreshold - afterDiscount);
@@ -96,8 +112,11 @@ export function CartDrawer({
     });
     lines.push('');
     lines.push(`قابل پرداخت: ${formatToman(total)}`);
-    if (discountAmount > 0 && appliedCoupon) {
-      lines.push(`(با تخفیف ${appliedCoupon.code})`);
+    if (couponAmount > 0 && appliedCoupon) {
+      lines.push(`(کد تخفیف ${appliedCoupon.code}: ${couponPercent}٪)`);
+    }
+    if (clubAmount > 0 && clubPercent > 0) {
+      lines.push(`(تخفیف باشگاه مشتریان: ${clubPercent}٪ — کد عضو: ${clubSession?.referralCode || '—'})`);
     }
     if (shippingFee === 0 && subtotal > 0) {
       lines.push('ارسال: رایگان');
@@ -120,6 +139,11 @@ export function CartDrawer({
     resolvedItems,
     subtotal,
     discountAmount,
+    couponAmount,
+    couponPercent,
+    clubAmount,
+    clubPercent,
+    clubSession,
     appliedCoupon,
     shippingFee,
     total,
@@ -449,7 +473,13 @@ export function CartDrawer({
                 <span>جمع کل اقلام</span>
                 <span className="tabular-nums">{formatToman(subtotal)}</span>
               </div>
-              {discountAmount > 0 && (
+              {clubPercent > 0 && (
+                <div className="flex justify-between text-xs text-[var(--color-berry)]">
+                  <span>تخفیف باشگاه ({toPersianDigits(clubPercent)}٪)</span>
+                  <span className="tabular-nums">− {formatToman(clubAmount)}</span>
+                </div>
+              )}
+              {couponAmount > 0 && (
                 <div className="flex justify-between text-[var(--color-berry)] font-medium">
                   <span>تخفیف ({appliedCoupon?.code})</span>
                   <span className="tabular-nums">− {formatToman(discountAmount)}</span>

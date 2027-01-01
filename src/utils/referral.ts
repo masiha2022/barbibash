@@ -1,8 +1,5 @@
-/** نشست باشگاه مشتریان */
-
 const PENDING_KEY = 'pending_ref';
 const SESSION_KEY = 'barbibash_customer_session';
-const POPUP_KEY = 'barbibash_club_popup_seen';
 
 export type CustomerSession = {
   phone: string;
@@ -101,18 +98,9 @@ export function clearSession() {
   }
 }
 
-export function hasSeenClubPopup(): boolean {
-  try {
-    return localStorage.getItem(POPUP_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function markClubPopupSeen() {
-  try {
-    localStorage.setItem(POPUP_KEY, '1');
-  } catch {
-    /* ignore */
-  }
+/** تخفیف قابل اعمال روی سفارش (فقط عضو فعال) */
+export function getActiveClubDiscountPercent(): number {
+  const s = getSession();
+  if (!s || s.status === 'blocked' || s.status === 'pending') return 0;
+  return Math.max(0, Number(s.discountPercent) || 0);
 }

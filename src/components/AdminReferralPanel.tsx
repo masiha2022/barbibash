@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReferralSettings, ReferralUser } from '../types-referral';
 import { DEFAULT_REFERRAL_SETTINGS } from '../types-referral';
+import { getStoredAdminToken } from '../api';
+
+function authHeaders(): HeadersInit {
+  const token = getStoredAdminToken();
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) h.Authorization = `Bearer ${token}`;
+  return h;
+}
 
 export function AdminReferralPanel() {
   const [settings, setSettings] = useState<ReferralSettings>(DEFAULT_REFERRAL_SETTINGS);
@@ -15,7 +23,7 @@ export function AdminReferralPanel() {
     try {
       const [sRes, uRes] = await Promise.all([
         fetch('/api/referral/settings'),
-        fetch('/api/referral/admin/users'),
+        fetch('/api/referral/admin/users', { headers: authHeaders() }),
       ]);
       const sData = await sRes.json();
       const uData = await uRes.json();
@@ -37,7 +45,7 @@ export function AdminReferralPanel() {
     try {
       const res = await fetch('/api/referral/settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify(settings),
       });
       const data = await res.json();
@@ -51,7 +59,7 @@ export function AdminReferralPanel() {
   async function approve(userId: string) {
     const res = await fetch('/api/referral/admin/approve', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify({ userId }),
     });
     const data = await res.json();
@@ -64,7 +72,7 @@ export function AdminReferralPanel() {
   async function reject(userId: string) {
     const res = await fetch('/api/referral/admin/reject', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify({ userId }),
     });
     const data = await res.json();

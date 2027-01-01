@@ -1,6 +1,5 @@
 /**
  * مسیرهای تمیز صفحه مستقل
- * داده از API/KV — افزودن محصول/مقاله از ادمین بدون تغییر کد
  */
 
 export type AppRoute =
@@ -8,6 +7,7 @@ export type AppRoute =
   | { name: 'admin' }
   | { name: 'journal' }
   | { name: 'advisor' }
+  | { name: 'account' }
   | { name: 'product'; id: string }
   | { name: 'article'; id: string };
 
@@ -27,6 +27,10 @@ export function advisorPath(): string {
   return '/advisor';
 }
 
+export function accountPath(): string {
+  return '/account';
+}
+
 export function homePath(): string {
   return '/';
 }
@@ -37,6 +41,7 @@ export function parsePathname(pathname: string): AppRoute {
   if (path === '/admin') return { name: 'admin' };
   if (path === '/journal') return { name: 'journal' };
   if (path === '/advisor') return { name: 'advisor' };
+  if (path === '/account') return { name: 'account' };
 
   const productMatch = path.match(/^\/product\/([^/]+)$/);
   if (productMatch) return { name: 'product', id: decodeURIComponent(productMatch[1]) };
