@@ -257,6 +257,21 @@ export function AdminReferralPanel() {
             <button type="button" onClick={() => void load()} className="text-xs text-[var(--color-berry)]">
               بروزرسانی
             </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetch('/api/referral/admin/repair-discounts', {
+                  method: 'POST',
+                  headers: authHeaders(),
+                });
+                const data = await res.json();
+                setMsg(data.message || data.error || '');
+                if (data.success) void load();
+              }}
+              className="text-xs px-2 py-1 rounded-lg border border-[var(--color-line)]"
+            >
+              اعمال تخفیف‌های معوق
+            </button>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -286,27 +301,34 @@ export function AdminReferralPanel() {
                   <td className="py-2 px-1">
                     {u.status === 'pending' ? 'در انتظار' : u.status === 'active' ? 'فعال' : 'مسدود'}
                   </td>
-                  <td className="py-2 px-1 whitespace-nowrap space-x-1 space-x-reverse">
-                    <button
-                      type="button"
-                      className="text-[var(--color-berry)] font-semibold"
-                      onClick={() => setEditing({ ...u })}
-                    >
-                      ویرایش
-                    </button>
-                    {u.status === 'pending' && (
-                      <button type="button" onClick={() => void approve(u.id)} className="text-emerald-600">
-                        تأیید
+                  <td className="py-2 px-1 whitespace-nowrap">
+                    <div className="inline-flex flex-wrap gap-x-2 gap-y-1">
+                      <button
+                        type="button"
+                        className="text-[var(--color-berry)] font-semibold"
+                        onClick={() => setEditing({ ...u })}
+                      >
+                        ویرایش
                       </button>
-                    )}
-                    {u.status !== 'blocked' && (
-                      <button type="button" onClick={() => void reject(u.id)} className="text-amber-700">
-                        مسدود
+                      {u.status === 'pending' && (
+                        <button type="button" onClick={() => void approve(u.id)} className="text-emerald-600">
+                          تأیید
+                        </button>
+                      )}
+                      {u.status === 'active' && (u.referredBy || u.referredByUserId) && (u.discountPercent || 0) === 0 && (
+                        <button type="button" onClick={() => void approve(u.id)} className="text-emerald-700">
+                          اعمال تخفیف
+                        </button>
+                      )}
+                      {u.status !== 'blocked' && (
+                        <button type="button" onClick={() => void reject(u.id)} className="text-amber-700">
+                          مسدود
+                        </button>
+                      )}
+                      <button type="button" onClick={() => void deleteMember(u.id)} className="text-red-600">
+                        حذف
                       </button>
-                    )}
-                    <button type="button" onClick={() => void deleteMember(u.id)} className="text-red-600">
-                      حذف
-                    </button>
+                    </div>
                   </td>
                 </tr>
               ))}
