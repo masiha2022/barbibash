@@ -13,6 +13,7 @@ import {
   Users,
   Percent,
   LayoutDashboard,
+  RefreshCw,
 } from 'lucide-react';
 import {
   buildReferralLink,
@@ -697,35 +698,40 @@ function OrdersList({ phone }: { phone: string }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {(
-          [
-            ['all', 'همه'],
-            ['active', 'جاری'],
-            ['done', 'بایگانی'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setFilter(id)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
-              filter === id
-                ? 'bg-[var(--color-berry)] text-white border-[var(--color-berry)]'
-                : 'border-[var(--color-line)] text-[var(--color-ink-muted)]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-bold text-[var(--color-ink)] ml-1">سفارش‌های من</h2>
         <button
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="mr-auto px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-[var(--color-line)] text-[var(--color-ink-muted)] hover:text-[var(--color-berry)] hover:border-[var(--color-berry)] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--color-berry)] text-[var(--color-berry)] bg-white dark:bg-[var(--color-surface)] hover:bg-[var(--color-berry)] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+          title="بازخوانی لیست سفارش‌ها"
         >
-          {loading ? '…' : 'بازخوانی'}
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'در حال بارگذاری…' : 'بازخوانی'}
         </button>
+        <div className="flex flex-wrap gap-1.5 w-full sm:w-auto sm:mr-auto">
+          {(
+            [
+              ['all', 'همه'],
+              ['active', 'جاری'],
+              ['done', 'بایگانی'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                filter === id
+                  ? 'bg-[var(--color-berry)] text-white border-[var(--color-berry)]'
+                  : 'border-[var(--color-line)] text-[var(--color-ink-muted)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       {msg && <p className="text-[11px] text-[var(--color-berry)]">{msg}</p>}
       {err && <p className="text-[11px] text-red-600">{err}</p>}

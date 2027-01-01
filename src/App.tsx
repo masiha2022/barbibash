@@ -1304,8 +1304,33 @@ export default function App() {
                     >
                       شروع مشاوره هوشمند
                     </button>
+                    <button
+                      type="button"
+                      onClick={openAccountPage}
+                      className="text-sm font-semibold text-white/90 border border-white/40 rounded-xl px-4 py-2 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      عضویت باشگاه مشتریان
+                    </button>
                   </div>
                 </div>
+              </div>
+
+              {/* بنر طرح باشگاه مشتریان */}
+              <div className="mt-5 sm:mt-6 rounded-2xl border border-[var(--color-berry)]/25 bg-gradient-to-l from-[var(--color-berry)]/10 via-white to-[var(--color-berry)]/5 dark:from-[var(--color-berry)]/20 dark:via-[var(--color-surface)] dark:to-[var(--color-berry)]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <p className="text-[11px] font-bold text-[var(--color-berry)] tracking-wide">باشگاه مشتریان باربی‌باش</p>
+                  <p className="text-sm font-bold text-[var(--color-ink)]">تخفیف اختصاصی · معرفی دوستان · پیگیری سفارش</p>
+                  <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+                    با ورود به حساب، وضعیت سفارش‌ها را ببینید، فیش واریزی بارگذاری کنید و از مزایای عضویت بهره‌مند شوید.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openAccountPage}
+                  className="shrink-0 px-5 py-2.5 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer shadow-md shadow-[var(--color-berry)]/25"
+                >
+                  {customerSession ? 'ورود به حساب من' : 'عضویت / ورود'}
+                </button>
               </div>
 
               {/* trust strip hidden */}
