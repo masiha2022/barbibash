@@ -605,7 +605,7 @@ export async function handleReferralRequest(
         body.discountPercent != null ? Number(body.discountPercent) : (existing && existing.discountPercent) || 0
       );
 
-      const user: ReferralUser = {
+      let user: ReferralUser = {
         id: userId,
         name,
         phone,
