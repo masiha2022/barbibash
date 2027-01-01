@@ -1,6 +1,5 @@
 /**
- * AdminCompetitorsSection — رصد هوشمند رقبا
- * استخراج‌شده از AdminPanel — UI/رفتار بدون تغییر (پله ۳-الف)
+ * AdminCompetitorsSection — رصد رقبا
  */
 import {
   Check, Copy, Crop, Download, Edit3, Eye, EyeOff, GitMerge, Loader2, Plus, Search,
@@ -274,6 +273,32 @@ export function AdminCompetitorsSection() {
     setNewPwd,
     pwdMsg,
     setPwdMsg,
+    resolveCompetitorImage,
+    loadAdminData,
+    handleUnauthorized,
+    check,
+    handleLogin,
+    handleLogout,
+    filteredAdminProducts,
+    resetAdminFilters,
+    handleModalDiscountPercentChange,
+    openNewProductModal,
+    openEditProductModal,
+    selectedMergeProducts,
+    openMergeModal,
+    handleConfirmMerge,
+    handleMultiImageUpload,
+    handleArticleImageUpload,
+    resetArticleForm,
+    loadArticleIntoForm,
+    handleSaveProduct,
+    handleRestoreBackup,
+    skuPriceReports,
+    catalogGapSuggestions,
+    pricePositionSummary,
+    imageAuditList,
+    reloadSourceLists,
+    cand,
     products,
     categories,
     articles,
@@ -294,12 +319,36 @@ export function AdminCompetitorsSection() {
     formatBandRange,
     assessProductImage,
     fileToOptimizedDataUrl,
-    IMAGE_SPECS
+    IMAGE_SPECS,
+    COMPETITOR_CATALOG,
+    loadWatchlist,
+    saveWatchlist,
+    suggestCompetitors,
+    tierLabel,
+    scoreUnknownDomain,
+    scoreUnknownDomainRelaxed,
+    CLAIMS_NEUTRAL_POLICY,
+    upsertCustomCompetitor,
+    removeCustomCompetitor,
+    findCompetitorById,
+    findCompetitorByDomain,
+    getFullCatalog,
+    loadApprovedSources,
+    loadRejectedSources,
+    loadPendingSources,
+    approveCompetitorSource,
+    rejectCompetitorSource,
+    restoreToPending,
+    removeFromApproved,
+    removeFromRejected,
+    updateSourceRecord,
+    runAutoDiscovery,
+    ensureDiscoverySeeded
   } = useAdminPanel();
 
   return (
     <>
-      {tab === 'competitors' && (
+
         <div className="space-y-5">
 <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1246,9 +1295,7 @@ export function AdminCompetitorsSection() {
 
 
         </div>
-      )}
-
-      {/* TAB 5: ARTICLES & SEO */}
+      
     </>
   );
 }

@@ -1140,6 +1140,32 @@ export function AdminPanel({
     setNewPwd,
     pwdMsg,
     setPwdMsg,
+    resolveCompetitorImage,
+    loadAdminData,
+    handleUnauthorized,
+    check,
+    handleLogin,
+    handleLogout,
+    filteredAdminProducts,
+    resetAdminFilters,
+    handleModalDiscountPercentChange,
+    openNewProductModal,
+    openEditProductModal,
+    selectedMergeProducts,
+    openMergeModal,
+    handleConfirmMerge,
+    handleMultiImageUpload,
+    handleArticleImageUpload,
+    resetArticleForm,
+    loadArticleIntoForm,
+    handleSaveProduct,
+    handleRestoreBackup,
+    skuPriceReports,
+    catalogGapSuggestions,
+    pricePositionSummary,
+    imageAuditList,
+    reloadSourceLists,
+    cand,
     products,
     categories,
     articles,
@@ -1160,7 +1186,31 @@ export function AdminPanel({
     formatBandRange,
     assessProductImage,
     fileToOptimizedDataUrl,
-    IMAGE_SPECS
+    IMAGE_SPECS,
+    COMPETITOR_CATALOG,
+    loadWatchlist,
+    saveWatchlist,
+    suggestCompetitors,
+    tierLabel,
+    scoreUnknownDomain,
+    scoreUnknownDomainRelaxed,
+    CLAIMS_NEUTRAL_POLICY,
+    upsertCustomCompetitor,
+    removeCustomCompetitor,
+    findCompetitorById,
+    findCompetitorByDomain,
+    getFullCatalog,
+    loadApprovedSources,
+    loadRejectedSources,
+    loadPendingSources,
+    approveCompetitorSource,
+    rejectCompetitorSource,
+    restoreToPending,
+    removeFromApproved,
+    removeFromRejected,
+    updateSourceRecord,
+    runAutoDiscovery,
+    ensureDiscoverySeeded
   };
 
   return (
@@ -1359,13 +1409,15 @@ export function AdminPanel({
         </div>
       )}
 
-        {tab === 'products' && <AdminProductsSection />}
+      {tab === 'products' && <AdminProductsSection />}
 
-      {/* TAB 2: ORDERS      {/* TAB 2: ORDERS */}
+
+      {/* TAB 2: ORDERS */}
 
       {tab === 'orders' && <AdminOrdersSection />}
 
-      {tab === 'engagement' && (      {tab === 'engagement' && (
+
+      {tab === 'engagement' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Coupons */}
           <div className="p-5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] space-y-4">
@@ -1699,17 +1751,22 @@ export function AdminPanel({
       {/* COMPETITORS STUDIO */}
       {tab === 'competitors' && <AdminCompetitorsSection />}
 
-      {/* TAB 5: ARTICLES      {/* TAB 5: ARTICLES & SEO */}
+
+      {/* TAB 5: ARTICLES & SEO */}
       {tab === 'articles' && <AdminStudioSection />}
 
-      {/* TAB 6: SETTINGS      {/* TAB 6: SETTINGS, BACKUP & HEALTH */}
+
+      {/* TAB 6: SETTINGS, BACKUP & HEALTH */}
       {tab === 'referral' && (
         <AdminReferralPanel />
       )}
 
       {tab === 'settings' && <AdminSettingsSection />}
 
-      {cardPreviewProduct && (      {cardPreviewProduct && (
+
+      {/* PRODUCT ADD / EDIT MODAL */}
+      
+      {cardPreviewProduct && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4" onClick={() => setCardPreviewProduct(null)}>
           <div className="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-line)] p-4 space-y-3 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2">
@@ -1734,7 +1791,7 @@ export function AdminPanel({
         </div>
       )}
 
-      {/* product/merge/crop modals live in AdminProductsSection */}
+      {/* product/merge/crop modals: AdminProductsSection */}
     </main>
       </div>
     </div>

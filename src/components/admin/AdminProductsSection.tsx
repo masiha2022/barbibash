@@ -1,6 +1,5 @@
 /**
  * AdminProductsSection — محصولات، موجودی، قیمت، مودال‌ها
- * استخراج‌شده از AdminPanel — UI/رفتار بدون تغییر (پله ۳-الف)
  */
 import {
   Check, Copy, Crop, Download, Edit3, Eye, EyeOff, GitMerge, Loader2, Plus, Search,
@@ -274,6 +273,32 @@ export function AdminProductsSection() {
     setNewPwd,
     pwdMsg,
     setPwdMsg,
+    resolveCompetitorImage,
+    loadAdminData,
+    handleUnauthorized,
+    check,
+    handleLogin,
+    handleLogout,
+    filteredAdminProducts,
+    resetAdminFilters,
+    handleModalDiscountPercentChange,
+    openNewProductModal,
+    openEditProductModal,
+    selectedMergeProducts,
+    openMergeModal,
+    handleConfirmMerge,
+    handleMultiImageUpload,
+    handleArticleImageUpload,
+    resetArticleForm,
+    loadArticleIntoForm,
+    handleSaveProduct,
+    handleRestoreBackup,
+    skuPriceReports,
+    catalogGapSuggestions,
+    pricePositionSummary,
+    imageAuditList,
+    reloadSourceLists,
+    cand,
     products,
     categories,
     articles,
@@ -294,11 +319,36 @@ export function AdminProductsSection() {
     formatBandRange,
     assessProductImage,
     fileToOptimizedDataUrl,
-    IMAGE_SPECS
+    IMAGE_SPECS,
+    COMPETITOR_CATALOG,
+    loadWatchlist,
+    saveWatchlist,
+    suggestCompetitors,
+    tierLabel,
+    scoreUnknownDomain,
+    scoreUnknownDomainRelaxed,
+    CLAIMS_NEUTRAL_POLICY,
+    upsertCustomCompetitor,
+    removeCustomCompetitor,
+    findCompetitorById,
+    findCompetitorByDomain,
+    getFullCatalog,
+    loadApprovedSources,
+    loadRejectedSources,
+    loadPendingSources,
+    approveCompetitorSource,
+    rejectCompetitorSource,
+    restoreToPending,
+    removeFromApproved,
+    removeFromRejected,
+    updateSourceRecord,
+    runAutoDiscovery,
+    ensureDiscoverySeeded
   } = useAdminPanel();
 
   return (
     <>
+
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 no-print">
             <p className="text-xs text-[var(--color-ink-subtle)]">
@@ -1082,6 +1132,7 @@ export function AdminProductsSection() {
             </table>
           </div>
         </div>
+      
       {productModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-6 animate-fade-in"

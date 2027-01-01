@@ -1,6 +1,5 @@
 /**
  * AdminStudioSection — مقالات و محتوای ویترین
- * استخراج‌شده از AdminPanel — UI/رفتار بدون تغییر (پله ۳-الف)
  */
 import {
   Check, Copy, Crop, Download, Edit3, Eye, EyeOff, GitMerge, Loader2, Plus, Search,
@@ -274,6 +273,32 @@ export function AdminStudioSection() {
     setNewPwd,
     pwdMsg,
     setPwdMsg,
+    resolveCompetitorImage,
+    loadAdminData,
+    handleUnauthorized,
+    check,
+    handleLogin,
+    handleLogout,
+    filteredAdminProducts,
+    resetAdminFilters,
+    handleModalDiscountPercentChange,
+    openNewProductModal,
+    openEditProductModal,
+    selectedMergeProducts,
+    openMergeModal,
+    handleConfirmMerge,
+    handleMultiImageUpload,
+    handleArticleImageUpload,
+    resetArticleForm,
+    loadArticleIntoForm,
+    handleSaveProduct,
+    handleRestoreBackup,
+    skuPriceReports,
+    catalogGapSuggestions,
+    pricePositionSummary,
+    imageAuditList,
+    reloadSourceLists,
+    cand,
     products,
     categories,
     articles,
@@ -294,11 +319,36 @@ export function AdminStudioSection() {
     formatBandRange,
     assessProductImage,
     fileToOptimizedDataUrl,
-    IMAGE_SPECS
+    IMAGE_SPECS,
+    COMPETITOR_CATALOG,
+    loadWatchlist,
+    saveWatchlist,
+    suggestCompetitors,
+    tierLabel,
+    scoreUnknownDomain,
+    scoreUnknownDomainRelaxed,
+    CLAIMS_NEUTRAL_POLICY,
+    upsertCustomCompetitor,
+    removeCustomCompetitor,
+    findCompetitorById,
+    findCompetitorByDomain,
+    getFullCatalog,
+    loadApprovedSources,
+    loadRejectedSources,
+    loadPendingSources,
+    approveCompetitorSource,
+    rejectCompetitorSource,
+    restoreToPending,
+    removeFromApproved,
+    removeFromRejected,
+    updateSourceRecord,
+    runAutoDiscovery,
+    ensureDiscoverySeeded
   } = useAdminPanel();
 
   return (
     <>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={async (e) => {
@@ -541,6 +591,7 @@ export function AdminStudioSection() {
             ))}
           </div>
         </div>
+      
     </>
   );
 }

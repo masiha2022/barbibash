@@ -1,6 +1,5 @@
 /**
  * Admin panel shared context (پله ۳-الف)
- * State owner: AdminPanel shell. Domain sections consume via useAdminPanel().
  */
 import { createContext, useContext, type ReactNode } from 'react';
 
