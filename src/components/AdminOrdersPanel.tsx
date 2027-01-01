@@ -22,7 +22,6 @@ import {
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 import { openWhatsApp } from '../utils/whatsapp';
 import { OrderChat } from './OrderChat';
-import { AdminBroadcastPanel } from './AdminBroadcastPanel';
 import { buildOrderWhatsAppText, whatsAppUrl } from '../utils/orderFlow';
 
 type QueueId = 'pending' | 'confirmed' | 'payment_review' | 'ready_to_ship' | 'shipped' | 'archive';
@@ -198,6 +197,11 @@ export function AdminOrdersPanel({
   const [onlyMyAction, setOnlyMyAction] = useState(false);
   const [chatFocusId, setChatFocusId] = useState<string | null>(null);
   const [autoConfirmReturning, setAutoConfirmReturning] = useState(true);
+  const [autoPaymentReminder24h, setAutoPaymentReminder24h] = useState(false);
+  const [reminderBody, setReminderBody] = useState(
+    `لطفاً فیش واریزی سفارش‌های باز خود را از بخش حساب من بارگذاری کنید. مهلت ${EXPIRE_DAYS} روز است.`
+  );
+  const [reminderBusy, setReminderBusy] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -207,6 +211,9 @@ export function AdminOrdersPanel({
         const s = data.settings || data;
         if (typeof s.autoConfirmReturningCustomers === 'boolean') {
           setAutoConfirmReturning(s.autoConfirmReturningCustomers);
+        }
+        if (typeof s.autoPaymentReminder24h === 'boolean') {
+          setAutoPaymentReminder24h(s.autoPaymentReminder24h);
         }
       } catch { /* */ }
     })();
@@ -394,13 +401,28 @@ export function AdminOrdersPanel({
   };
 
   const remindAll = async () => {
+    if (queueId !== 'confirmed') {
+      onNotify('یادآوری گروهی فقط در فیلتر «منتظر پرداخت» فعال است');
+      return;
+    }
     const list = filtered.filter((o) => o.status === 'confirmed' || o.status === 'awaiting_payment');
     if (!list.length) {
       onNotify('سفارشی برای یادآوری نیست');
       return;
     }
+    const phones = Array.from(
+      new Set(
+        list
+          .map((o) => String(o.phone || '').replace(/\D/g, '').slice(-10))
+          .filter((p) => p.length >= 7)
+      )
+    );
+    if (!phones.length) {
+      onNotify('شماره معتبری برای یادآوری یافت نشد');
+      return;
+    }
+    setReminderBusy(true);
     try {
-      await api.updateSettings({} as never); // no-op keep types warm
       const token = getStoredAdminToken();
       const res = await fetch('/api/admin/inbox/broadcast', {
         method: 'POST',
@@ -409,16 +431,21 @@ export function AdminOrdersPanel({
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          title: 'یادآوری پرداخت سفارش',
-          body: `لطفاً فیش واریزی سفارش‌های باز خود را از بخش حساب من بارگذاری کنید. مهلت ${EXPIRE_DAYS} روز است.`,
-          audience: 'buyers',
+          title: 'یادآوری تکمیل خرید',
+          body: (reminderBody || '').trim().slice(0, 2000) ||
+            `لطفاً فیش واریزی سفارش‌های باز خود را از بخش حساب من بارگذاری کنید. مهلت ${EXPIRE_DAYS} روز است.`,
+          audience: 'phones',
+          targetPhones: phones,
+          orderIds: list.map((o) => o.id),
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'ارسال ناموفق');
-      onNotify(`یادآوری گروهی فقط در صندوق پیام ثبت شد (${list.length} سفارش باز در صف)`);
+      onNotify(`یادآوری گروهی در صندوق پیام ثبت شد (${toPersianDigits(phones.length)} مخاطب · ${toPersianDigits(list.length)} سفارش)`);
     } catch (e) {
       onNotify(e instanceof Error ? e.message : 'خطا در یادآوری گروهی');
+    } finally {
+      setReminderBusy(false);
     }
   };
 
@@ -482,24 +509,70 @@ export function AdminOrdersPanel({
         </button>
 
         {queueId === 'confirmed' && (
-          <button type="button" onClick={() => void remindAll()} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
-            <Bell className="w-3.5 h-3.5" /> یادآوری در صندوق پیام
-          </button>
+          <div className="w-full basis-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)]/50 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--color-ink)]">یادآوری گروهی تکمیل خرید (فقط منتظر پرداخت)</p>
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoPaymentReminder24h}
+                  onChange={async (e) => {
+                    const v = e.target.checked;
+                    setAutoPaymentReminder24h(v);
+                    try {
+                      await api.updateSettings({ autoPaymentReminder24h: v } as never);
+                      onNotify(v ? 'یادآوری خودکار ۲۴ساعته روشن شد' : 'یادآوری خودکار خاموش شد');
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'خطا در ذخیره تنظیم');
+                    }
+                  }}
+                />
+                یادآوری خودکار ۲۴ساعته
+              </label>
+            </div>
+            <textarea
+              value={reminderBody}
+              onChange={(e) => setReminderBody(e.target.value)}
+              rows={2}
+              className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[11px]"
+              placeholder="متن یادآوری تکمیل خرید…"
+            />
+            <div className="flex flex-wrap gap-2 items-center">
+              <button
+                type="button"
+                disabled={reminderBusy}
+                onClick={() => void remindAll()}
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
+              >
+                <Bell className="w-3.5 h-3.5" /> {reminderBusy ? '…' : 'یادآوری گروهی در صندوق پیام'}
+              </button>
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoConfirmReturning}
+                  onChange={async (e) => {
+                    const v = e.target.checked;
+                    setAutoConfirmReturning(v);
+                    try {
+                      await api.updateSettings({ autoConfirmReturningCustomers: v } as never);
+                      onNotify(v ? 'مسیر سریع مشتریان قدیمی روشن شد' : 'مسیر سریع خاموش شد');
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'خطا');
+                    }
+                  }}
+                />
+                تأیید خودکار مشتریان قدیمی
+              </label>
+            </div>
+            <p className="text-[10px] text-[var(--color-ink-subtle)] leading-relaxed">
+              سفارش‌های منتظر پرداخت بدون فیش پس از {toPersianDigits(EXPIRE_DAYS)} روز به‌صورت خودکار لغو و موجودی رزرو آزاد می‌شود.
+            </p>
+          </div>
         )}
         <button type="button" onClick={() => void downloadAuthedFile('/api/admin/export/orders.csv', 'orders.csv')} className="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1">
           <Download className="w-3.5 h-3.5" /> CSV
         </button>
       </div>
-
-      <AdminBroadcastPanel
-        autoConfirmReturningCustomers={autoConfirmReturning}
-        onNotify={onNotify}
-        onToggleAutoConfirm={async (value) => {
-          await api.updateSettings({ autoConfirmReturningCustomers: value } as never);
-          setAutoConfirmReturning(value);
-          onNotify(value ? 'مسیر سریع مشتریان قدیمی روشن شد' : 'مسیر سریع خاموش شد');
-        }}
-      />
 
       {filtered.length === 0 ? (
         <p className="text-center text-xs text-[var(--color-ink-muted)] py-10">خالی</p>

@@ -462,6 +462,19 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
               autoMarkOnOpen={true}
               onUnreadChange={(n) => {
                 setInboxUnread(n);
+                try {
+                  const actionN = orders.filter((o) => {
+                    try {
+                      return getOrderActionMeta(o).actionOwner === 'customer';
+                    } catch {
+                      return false;
+                    }
+                  }).length;
+                  localStorage.setItem('barbibash_order_badge_v1', String(actionN + n));
+                  window.dispatchEvent(
+                    new CustomEvent('barbibash-order-badge', { detail: { count: actionN + n } })
+                  );
+                } catch { /* */ }
               }}
             />
           )}

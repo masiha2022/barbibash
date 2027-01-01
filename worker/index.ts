@@ -8,6 +8,11 @@ import {
   shouldReleaseStockOnCancel,
   isPendingHoldExpired,
   PENDING_HOLD_DAYS,
+  RECEIPT_WINDOW_DAYS,
+  isAwaitingPayment,
+  receiptWindowStart,
+  daysSince as orderDaysSince,
+  receiptUrls,
 } from '../src/shared/orderFlow';
 import { handleReferralRequest } from './referral';
 
@@ -150,6 +155,7 @@ interface Order {
   shippingNote?: string;
   stockReserved?: boolean;
   stockReleased?: boolean;
+  lastPaymentReminderAt?: string;
   messages?: Array<{
     id: string;
     sender: 'customer' | 'admin';
@@ -210,6 +216,88 @@ function expireStalePendingOrders(store: { products: Product[]; orders: Order[] 
   }
   return n;
 }
+
+/** سفارش‌های منتظر پرداخت بدون فیش پس از RECEIPT_WINDOW_DAYS روز — لغو + آزادسازی یک‌باره موجودی */
+function expireStaleAwaitingPaymentOrders(store: { products: Product[]; orders: Order[] }): number {
+  let n = 0;
+  const now = Date.now();
+  for (const order of store.orders) {
+    if (!isAwaitingPayment(order.status)) continue;
+    // فقط بدون فیش
+    if (receiptUrls(order).length > 0) continue;
+    const start = receiptWindowStart(order);
+    if (orderDaysSince(start) < RECEIPT_WINDOW_DAYS) continue;
+    const prev = order.status;
+    order.status = 'cancelled';
+    order.cancelReason = `عدم بارگذاری فیش طی ${RECEIPT_WINDOW_DAYS} روز — لغو خودکار`;
+    order.customerMessage = statusCustomerMessage(
+      'cancelled',
+      `سفارش به‌دلیل عدم بارگذاری فیش طی ${RECEIPT_WINDOW_DAYS} روز لغو و موجودی آزاد شد.`
+    );
+    order.updatedAt = new Date().toISOString();
+    // restoreStockForOrder خودش stockReleased را چک می‌کند تا double-release نشود
+    if (shouldReleaseStockOnCancel(prev) && restoreStockForOrder(store, order)) {
+      pushOrderEvent(order, 'system', 'stock_restored', 'موجودی پس از انقضای مهلت فیش آزاد شد.', true);
+    }
+    pushOrderEvent(order, 'system', 'expired', order.customerMessage || 'انقضای مهلت فیش');
+    n += 1;
+  }
+  return n;
+}
+
+function phoneKey(phone: string): string {
+  return String(phone || '').replace(/\D/g, '').slice(-10);
+}
+
+/**
+ * یادآوری خودکار ۲۴ساعته برای سفارش‌های منتظر پرداخت (بدون فیش)
+ * فقط وقتی settings.autoPaymentReminder24h === true
+ */
+function processAutoPaymentReminders(store: WorkerStore): number {
+  if (!store.settings?.autoPaymentReminder24h) return 0;
+  if (!Array.isArray(store.inboxMessages)) store.inboxMessages = [];
+  let n = 0;
+  const now = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  for (const order of store.orders) {
+    if (!isAwaitingPayment(order.status)) continue;
+    if (receiptUrls(order).length > 0) continue;
+    const last = order.lastPaymentReminderAt ? new Date(order.lastPaymentReminderAt).getTime() : 0;
+    if (last && now - last < DAY_MS) continue;
+    const pk = phoneKey(order.phone || '');
+    if (pk.length < 7) continue;
+    const title = 'یادآوری تکمیل پرداخت';
+    const body =
+      `سلام ${order.customerName || 'مشتری'} عزیز،\n` +
+      `سفارش ${order.trackingCode} هنوز منتظر بارگذاری فیش است.\n` +
+      `لطفاً از بخش «حساب من» فیش واریزی را ارسال کنید.\n` +
+      `مهلت کلی ${RECEIPT_WINDOW_DAYS} روز از زمان تأیید سفارش است.`;
+    store.inboxMessages.unshift({
+      id: `inbox-auto-${order.id}-${now}`,
+      title,
+      body,
+      createdAt: new Date().toISOString(),
+      audience: 'phones',
+      targetPhones: [pk],
+      orderId: order.id,
+      readBy: {},
+    });
+    order.lastPaymentReminderAt = new Date().toISOString();
+    pushOrderEvent(order, 'system', 'payment_reminder', 'یادآوری خودکار پرداخت در صندوق پیام ارسال شد.', true);
+    n += 1;
+  }
+  if (store.inboxMessages.length > 300) store.inboxMessages = store.inboxMessages.slice(0, 300);
+  return n;
+}
+
+/** اجرای نگهداری دوره‌ای: انقضا + یادآوری */
+function runOrderMaintenance(store: WorkerStore): { expiredPending: number; expiredReceipt: number; reminders: number } {
+  const expiredPending = expireStalePendingOrders(store);
+  const expiredReceipt = expireStaleAwaitingPaymentOrders(store);
+  const reminders = processAutoPaymentReminders(store);
+  return { expiredPending, expiredReceipt, reminders };
+}
+
 
 
 function pushOrderEvent(
@@ -316,6 +404,7 @@ interface StoreSettings {
   gaMeasurementId?: string;
   gscVerification?: string;
   autoConfirmReturningCustomers?: boolean;
+  autoPaymentReminder24h?: boolean;
   tipaxEnabled?: boolean;
   courierAllowedCities?: string[];
 }
@@ -333,7 +422,8 @@ interface InboxMessage {
   title: string;
   body: string;
   createdAt: string;
-  audience?: 'all' | 'buyers';
+  audience?: 'all' | 'buyers' | 'phones';
+  targetPhones?: string[];
   /** phone digits -> read flag; missing key = unread */
   readBy?: Record<string, boolean>;
   orderId?: string;
@@ -1113,8 +1203,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (reqItems.length === 0) return json({ error: 'سبد خرید خالی است.' }, 400);
     const store = await readStore(env);
-    // آزادسازی رزرو سفارش‌های pending منقضی قبل از رزرو جدید
-    expireStalePendingOrders(store);
+    // نگهداری: انقضای pending/فیش + یادآوری خودکار پرداخت
+    runOrderMaintenance(store);
     const orderItems: OrderItem[] = [];
     let subtotal = 0;
     for (const ri of reqItems) {
@@ -1399,11 +1489,22 @@ const order: Order = {
       return (
         op &&
         (op.endsWith(phone.slice(-7)) || phone.endsWith(op.slice(-7))) &&
-        (o.status === 'ready_to_ship' || o.status === 'shipped' || o.status === 'delivered' || o.status === 'payment_review' || o.status === 'confirmed')
+        (o.status === 'ready_to_ship' || o.status === 'shipped' || o.status === 'delivered' || o.status === 'payment_review' || o.status === 'confirmed' || o.status === 'awaiting_payment')
       );
     });
     const list = all
-      .filter((m) => m.audience === 'all' || (m.audience === 'buyers' && isBuyer) || !m.audience)
+      .filter((m) => {
+        if (!m.audience || m.audience === 'all') return true;
+        if (m.audience === 'buyers') return isBuyer;
+        if (m.audience === 'phones') {
+          const targets = Array.isArray(m.targetPhones) ? m.targetPhones : [];
+          return targets.some((tp) => {
+            const t = String(tp || '').replace(/\D/g, '');
+            return t && (t.endsWith(phone.slice(-7)) || phone.endsWith(t.slice(-7)));
+          });
+        }
+        return false;
+      })
       .map((m) => ({
         id: m.id,
         title: m.title,
@@ -1499,11 +1600,19 @@ const order: Order = {
       title?: string;
       body?: string;
       audience?: string;
+      targetPhones?: string[];
+      orderIds?: string[];
     };
     const title = String(body.title || '').trim().slice(0, 120);
     const msgBody = String(body.body || '').trim().slice(0, 2000);
     if (!title || !msgBody) return json({ success: false, error: 'عنوان و متن لازم است' }, 400);
-    const audience = body.audience === 'buyers' ? 'buyers' : 'all';
+    const rawPhones = Array.isArray(body.targetPhones)
+      ? body.targetPhones.map((p) => String(p || '').replace(/\D/g, '').slice(-10)).filter((p) => p.length >= 7)
+      : [];
+    let audience: 'all' | 'buyers' | 'phones' = 'all';
+    if (rawPhones.length) audience = 'phones';
+    else if (body.audience === 'buyers') audience = 'buyers';
+    else if (body.audience === 'phones') audience = 'phones';
     const store = await readStore(env);
     if (!Array.isArray(store.inboxMessages)) store.inboxMessages = [];
     const msg = {
@@ -1511,13 +1620,22 @@ const order: Order = {
       title,
       body: msgBody,
       createdAt: new Date().toISOString(),
-      audience: audience as 'all' | 'buyers',
+      audience,
+      targetPhones: audience === 'phones' ? Array.from(new Set(rawPhones)) : undefined,
       readBy: {},
     };
     store.inboxMessages.unshift(msg);
-    if (store.inboxMessages.length > 200) store.inboxMessages = store.inboxMessages.slice(0, 200);
+    if (store.inboxMessages.length > 300) store.inboxMessages = store.inboxMessages.slice(0, 300);
+    // ثبت زمان یادآوری روی سفارش‌های مرتبط
+    if (Array.isArray(body.orderIds) && body.orderIds.length) {
+      const idSet = new Set(body.orderIds.map(String));
+      const nowIso = new Date().toISOString();
+      for (const o of store.orders) {
+        if (idSet.has(o.id)) o.lastPaymentReminderAt = nowIso;
+      }
+    }
     await writeStore(env, store);
-    return json({ success: true, message: msg });
+    return json({ success: true, message: msg, recipients: audience === 'phones' ? rawPhones.length : audience });
   }
 
   if (pathname === '/api/admin/inbox' && method === 'GET') {
@@ -2311,8 +2429,8 @@ const order: Order = {
 
   if (pathname === '/api/orders' && method === 'GET') {
     const store = await readStore(env);
-    const expired = expireStalePendingOrders(store);
-    if (expired > 0) await writeStore(env, store);
+    const maint = runOrderMaintenance(store);
+    if (maint.expiredPending + maint.expiredReceipt + maint.reminders > 0) await writeStore(env, store);
     return json(store.orders);
   }
   const ordMatch = /^\/api\/orders\/([^/]+)$/.exec(pathname);
@@ -2664,6 +2782,9 @@ const order: Order = {
     if (typeof b.announcementEnabled === 'boolean') s.announcementEnabled = b.announcementEnabled;
     if (typeof b.autoConfirmReturningCustomers === 'boolean') {
       s.autoConfirmReturningCustomers = b.autoConfirmReturningCustomers;
+    }
+    if (typeof (b as { autoPaymentReminder24h?: boolean }).autoPaymentReminder24h === 'boolean') {
+      s.autoPaymentReminder24h = Boolean((b as { autoPaymentReminder24h?: boolean }).autoPaymentReminder24h);
     }
     if (typeof b.tipaxEnabled === 'boolean') {
       s.tipaxEnabled = b.tipaxEnabled;

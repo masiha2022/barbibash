@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReferralSettings, ReferralUser } from '../types-referral';
 import { DEFAULT_REFERRAL_SETTINGS } from '../types-referral';
 import { getStoredAdminToken } from '../api';
+import { AdminBroadcastPanel } from './AdminBroadcastPanel';
 
 function authHeaders(): HeadersInit {
   const token = getStoredAdminToken();
@@ -149,6 +150,8 @@ export function AdminReferralPanel() {
 
   return (
     <div className="space-y-6" dir="rtl">
+      <AdminBroadcastPanel onNotify={setMsg} />
+
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-[var(--color-ink)]">باشگاه مشتریان</h2>

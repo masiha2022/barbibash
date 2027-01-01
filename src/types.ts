@@ -92,8 +92,10 @@ export interface InboxMessage {
   title: string;
   body: string;
   createdAt: string;
-  /** all | buyers — مخاطب پخش */
-  audience?: 'all' | 'buyers';
+  /** all | buyers | phones — مخاطب پخش */
+  audience?: 'all' | 'buyers' | 'phones';
+  /** وقتی audience=phones: آخرین ارقام موبایل مخاطبان */
+  targetPhones?: string[];
   read?: boolean;
   /** اختیاری: لینک به سفارش */
   orderId?: string;
@@ -169,6 +171,8 @@ export interface Order {
   stockReserved?: boolean;
   /** آزادسازی رزرو انجام شده — جلوگیری از double-release */
   stockReleased?: boolean;
+  /** آخرین یادآوری خودکار/دستی پرداخت (صندوق پیام) */
+  lastPaymentReminderAt?: string;
   /** گفت‌وگوی درون‌سفارشی مشتری ↔ ادمین */
   messages?: OrderMessage[];
 }
@@ -261,6 +265,11 @@ export interface StoreSettings {
    * بدون صف تأیید اولیه ادمین.
    */
   autoConfirmReturningCustomers?: boolean;
+  /**
+   * یادآوری خودکار پرداخت برای سفارش‌های منتظر پرداخت
+   * اگر از آخرین یادآوری بیش از ۲۴ ساعت گذشته باشد.
+   */
+  autoPaymentReminder24h?: boolean;
   /** ارسال با تیپاکس — پیش‌فرض خاموش */
   tipaxEnabled?: boolean;
   /**

@@ -1,30 +1,25 @@
 /**
- * ارسال پیام گروهی درون‌برنامه‌ای + سوئیچ تأیید خودکار مشتریان قدیمی
+ * پیام گروهی تبلیغاتی / اطلاع‌رسانی — باشگاه مشتریان
+ * فقط صندوق پیام درون‌برنامه‌ای (بدون واتساپ)
  */
 import { useState } from 'react';
 import { getStoredAdminToken } from '../api';
-import { toPersianDigits } from '../utils/format';
 
 interface Props {
-  autoConfirmReturningCustomers?: boolean;
-  onToggleAutoConfirm?: (value: boolean) => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
-export function AdminBroadcastPanel({
-  autoConfirmReturningCustomers = true,
-  onToggleAutoConfirm,
-  onNotify,
-}: Props) {
+export function AdminBroadcastPanel({ onNotify }: Props) {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState<'all' | 'buyers'>('all');
   const [sending, setSending] = useState(false);
-  const [toggling, setToggling] = useState(false);
 
   const send = async () => {
-    if (!title.trim() || !body.trim()) {
-      onNotify('عنوان و متن را وارد کنید');
+    const t = title.trim();
+    const b = body.trim();
+    if (t.length < 2 || b.length < 4) {
+      onNotify('عنوان و متن پیام را کامل وارد کنید');
       return;
     }
     setSending(true);
@@ -36,15 +31,19 @@ export function AdminBroadcastPanel({
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ title: title.trim(), body: body.trim(), audience }),
+        body: JSON.stringify({ title: t.slice(0, 120), body: b.slice(0, 2000), audience }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'ارسال ناموفق');
-      onNotify('پیام گروهی در صندوق مشتریان ثبت شد');
+      onNotify(
+        audience === 'buyers'
+          ? 'پیام گروهی برای مشتریان دارای سابقه خرید در صندوق پیام ثبت شد'
+          : 'پیام گروهی برای همه اعضا در صندوق پیام ثبت شد'
+      );
       setTitle('');
       setBody('');
     } catch (e) {
-      onNotify(e instanceof Error ? e.message : 'خطا');
+      onNotify(e instanceof Error ? e.message : 'خطا در ارسال پیام گروهی');
     } finally {
       setSending(false);
     }
@@ -52,30 +51,12 @@ export function AdminBroadcastPanel({
 
   return (
     <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-4 space-y-3 text-xs mb-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold">پیام گروهی و مسیر سریع مشتریان قدیمی</h3>
-        {onToggleAutoConfirm && (
-          <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
-            <input
-              type="checkbox"
-              checked={autoConfirmReturningCustomers}
-              disabled={toggling}
-              onChange={async (e) => {
-                setToggling(true);
-                try {
-                  await onToggleAutoConfirm(e.target.checked);
-                } finally {
-                  setToggling(false);
-                }
-              }}
-            />
-            تأیید خودکار مشتریان قدیمی (مسیر سریع فیش)
-          </label>
-        )}
+      <div>
+        <h3 className="text-sm font-bold text-[var(--color-ink)]">پیام گروهی تبلیغاتی و اطلاع‌رسانی</h3>
+        <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed mt-1">
+          متن مستقیماً به صندوق پیام درون‌برنامه‌ای اعضا ارسال می‌شود (کد تخفیف، شارژ مکمل، کمپین و …).
+        </p>
       </div>
-      <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
-        مشتریانی که حداقل یک سفارش با فیش تأییدشده / ارسال‌شده دارند، در صورت روشن بودن سوئیچ، سفارش جدیدشان مستقیم وارد «منتظر فیش» می‌شود.
-      </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <input
           value={title}
@@ -110,3 +91,5 @@ export function AdminBroadcastPanel({
     </div>
   );
 }
+
+export default AdminBroadcastPanel;
