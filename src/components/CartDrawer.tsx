@@ -149,14 +149,14 @@ export function CartDrawer({
       });
       const s = getSession();
       if (s) {
-        // به‌روزرسانی مشخصات پستی پروفایل با مقادیر ثبت‌شده در سبد
+        // فقط فیلدهای خالی پروفایل از سبد پر می‌شوند
         saveSession({
           ...s,
-          name: customerName.trim() || s.name,
-          phone: phone.trim() || s.phone,
-          city: city.trim() || s.city || '',
-          address: address.trim() || s.address || '',
-          postalCode: postalCode.trim() || s.postalCode || '',
+          name: (s.name || '').trim() ? s.name : customerName.trim() || s.name,
+          phone: (s.phone || '').trim() ? s.phone : phone.trim() || s.phone,
+          city: (s.city || '').trim() ? s.city : city.trim(),
+          address: (s.address || '').trim() ? s.address : address.trim(),
+          postalCode: (s.postalCode || '').trim() ? s.postalCode : postalCode.trim(),
         });
       } else if (phone.trim().length >= 10) {
         // اگر هنوز session نیست ولی مشخصات کامل شد، حداقل برای سفارش کافی است

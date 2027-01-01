@@ -73,7 +73,16 @@ export function AdminOrdersPanel({
 }: Props) {
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [receiptViewer, setReceiptViewer] = useState<{ urls: string[]; index: number } | null>(null);
+  const orderReceipts = (o: Order): string[] => {
+    const list =
+      Array.isArray(o.paymentReceiptUrls) && o.paymentReceiptUrls.length > 0
+        ? o.paymentReceiptUrls.filter(Boolean)
+        : o.paymentReceiptUrl
+          ? [o.paymentReceiptUrl]
+          : [];
+    return list.slice(0, 3);
+  };
   const [customerPhone, setCustomerPhone] = useState<string | null>(null);
   const [rejectReasonId, setRejectReasonId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -86,7 +95,9 @@ export function AdminOrdersPanel({
   const displayOrders = useMemo(
     () =>
       orders.map((o) =>
-        o.status === 'payment_review' && !o.paymentReceiptUrl
+        o.status === 'payment_review' &&
+        !o.paymentReceiptUrl &&
+        !(Array.isArray(o.paymentReceiptUrls) && o.paymentReceiptUrls.some(Boolean))
           ? { ...o, status: 'confirmed' as OrderStatus }
           : o
       ),
@@ -298,11 +309,27 @@ export function AdminOrdersPanel({
                   {queueId === 'pending' && (
                     <span className="text-[var(--color-ink-muted)] truncate max-w-[180px] hidden sm:inline">{itemsSummary(ord.items)}</span>
                   )}
-                  {queueId === 'payment_review' && ord.paymentReceiptUrl && (
-                    <button type="button" onClick={() => setReceiptUrl(ord.paymentReceiptUrl!)} className="text-[var(--color-berry)] font-bold inline-flex items-center gap-0.5 cursor-pointer shrink-0">
-                      <Receipt className="w-3.5 h-3.5" /> فیش
-                    </button>
-                  )}
+                  {(() => {
+                    const recs = orderReceipts(ord);
+                    if (!recs.length) return null;
+                    if (
+                      queueId !== 'payment_review' &&
+                      queueId !== 'confirmed' &&
+                      queueId !== 'ready_to_ship' &&
+                      queueId !== 'archive'
+                    )
+                      return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setReceiptViewer({ urls: recs, index: 0 })}
+                        className="text-[var(--color-berry)] font-bold inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                      >
+                        <Receipt className="w-3.5 h-3.5" />
+                        فیش{recs.length > 1 ? ` (${recs.length})` : ''}
+                      </button>
+                    );
+                  })()}
                   {queueId === 'ready_to_ship' && (
                     <span className="text-[var(--color-ink-muted)] truncate max-w-[200px] hidden md:inline" title={`${ord.city} ${ord.address}`}>
                       <MapPin className="w-3 h-3 inline" /> {ord.city} — {ord.address}
@@ -410,17 +437,84 @@ export function AdminOrdersPanel({
         </div>
       )}
 
-      {receiptUrl && (
-        <div className="fixed inset-0 z-[100] bg-black/55 flex items-center justify-center p-4" onClick={() => setReceiptUrl(null)}>
-          <div className="bg-[var(--color-surface)] rounded-2xl max-w-lg w-full p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between mb-2">
-              <span className="text-sm font-bold">فیش</span>
-              <button type="button" onClick={() => setReceiptUrl(null)} className="p-1.5 border rounded-lg cursor-pointer"><X className="w-4 h-4" /></button>
+      {receiptViewer && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/55 flex items-center justify-center p-4"
+          onClick={() => setReceiptViewer(null)}
+        >
+          <div
+            className="bg-[var(--color-surface)] rounded-2xl max-w-lg w-full p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-bold">
+                فیش‌های واریزی
+                {receiptViewer.urls.length > 1
+                  ? ` (${receiptViewer.index + 1} از ${receiptViewer.urls.length})`
+                  : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => setReceiptViewer(null)}
+                className="p-1.5 border rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <img src={receiptUrl} alt="فیش" className="w-full rounded-xl border" />
+            <img
+              src={receiptViewer.urls[receiptViewer.index]}
+              alt={`فیش ${receiptViewer.index + 1}`}
+              className="w-full max-h-[70vh] object-contain rounded-xl border"
+            />
+            {receiptViewer.urls.length > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-40"
+                  disabled={receiptViewer.index <= 0}
+                  onClick={() =>
+                    setReceiptViewer((v) =>
+                      v ? { ...v, index: Math.max(0, v.index - 1) } : v
+                    )
+                  }
+                >
+                  قبلی
+                </button>
+                <div className="flex-1 flex justify-center gap-1.5">
+                  {receiptViewer.urls.map((u, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setReceiptViewer((v) => (v ? { ...v, index: i } : v))}
+                      className={`w-12 h-12 rounded-lg overflow-hidden border-2 cursor-pointer ${
+                        i === receiptViewer.index
+                          ? 'border-[var(--color-berry)]'
+                          : 'border-transparent opacity-70'
+                      }`}
+                    >
+                      <img src={u} alt="" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-40"
+                  disabled={receiptViewer.index >= receiptViewer.urls.length - 1}
+                  onClick={() =>
+                    setReceiptViewer((v) =>
+                      v ? { ...v, index: Math.min(v.urls.length - 1, v.index + 1) } : v
+                    )
+                  }
+                >
+                  بعدی
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
+
+
     </div>
   );
 }
