@@ -4,6 +4,7 @@ import { api } from '../api';
 import type { CartItem, Order, Product, StoreSettings } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
+import { FreeShippingProgress } from './FreeShippingProgress';
 import { getActiveClubDiscountPercent, getSession, saveSession } from '../utils/referral';
 
 interface CartDrawerProps {
@@ -231,6 +232,11 @@ export function CartDrawer({
 
               {resolvedItems.length > 0 && (
                 <div className="space-y-2 border-t border-[var(--color-line)] pt-3">
+                  <FreeShippingProgress
+                    currentTotal={afterDiscount}
+                    threshold={freeThreshold}
+                    formatToman={formatToman}
+                  />
                   <div className="flex gap-2">
                     <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="کد تخفیف" className="flex-1 h-10 px-3 rounded-lg border border-[var(--color-line)] text-xs" />
                     <button type="button" onClick={() => void handleApplyCoupon()} className="px-3 rounded-lg border border-[var(--color-line)] text-xs font-semibold inline-flex items-center gap-1">
