@@ -143,6 +143,8 @@ export default function App() {
     toggleWishlist,
     recentIds,
     pushRecent,
+    clearRecent,
+    setRecentIds,
     publishedProducts,
     availableOrigins,
     instantMatches,
@@ -151,6 +153,8 @@ export default function App() {
     visibleProducts,
     resetFilters,
   } = useCatalog(products, showToast);
+
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
 
   const [view, setView] = useState<'store' | 'admin'>(() => {
@@ -667,16 +671,6 @@ export default function App() {
       return;
     }
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const resetFilters = () => {
-    setSearchQuery('');
-    setSelectedCategory('all');
-    setSelectedTag('all');
-    setSelectedOrigin('all');
-    setOnlyInStock(false);
-    setPriceMax(null);
-    setOnlyWishlist(false);
   };
 
   if (loading) {
@@ -1709,7 +1703,7 @@ export default function App() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setRecentIds([])}
+                    onClick={() => clearRecent()}
                     className="text-xs text-[var(--color-ink-subtle)] hover:text-[var(--color-berry)] cursor-pointer"
                   >
                     پاک کردن

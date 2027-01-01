@@ -60,6 +60,8 @@ export function useCatalog(products: Product[], showToast: (msg: string) => void
     setRecentIds((prev) => [productId, ...prev.filter((id) => id !== productId)].slice(0, 12));
   }, []);
 
+  const clearRecent = useCallback(() => setRecentIds([]), []);
+
   const publishedProducts = useMemo(
     () => products.filter((p) => p.published !== false),
     [products]
@@ -204,6 +206,8 @@ export function useCatalog(products: Product[], showToast: (msg: string) => void
     toggleWishlist,
     recentIds,
     pushRecent,
+    clearRecent,
+    setRecentIds,
     publishedProducts,
     availableOrigins,
     instantMatches,
