@@ -58,6 +58,17 @@ export interface CategoryInfo {
   description: string;
 }
 
+export type OrderActor = 'customer' | 'admin' | 'system';
+
+export interface OrderEvent {
+  id: string;
+  at: string;
+  by: OrderActor;
+  type: string;
+  message: string;
+  internal?: boolean;
+}
+
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
@@ -97,6 +108,8 @@ export interface Order {
   customerMessage?: string;
   /** علت لغو/رد برای نمایش در حساب مشتری */
   cancelReason?: string;
+  /** تاریخچه شفاف وضعیت برای مشتری و ادمین */
+  timeline?: OrderEvent[];
   couponCode?: string;
   discountAmount?: number;
   items: OrderItem[];

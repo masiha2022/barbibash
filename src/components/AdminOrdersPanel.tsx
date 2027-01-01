@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { Order, OrderStatus } from '../types';
+import { adminNextAction, receiptUrls, STATUS_LABEL } from '../utils/orderFlow';
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 import { openWhatsApp } from '../utils/whatsapp';
 
@@ -154,17 +155,26 @@ export function AdminOrdersPanel({
   const approve = async (o: Order) => {
     try {
       if (queueId === 'pending') {
-        await patch(o.id, { status: 'confirmed' });
-        onNotify(`${o.trackingCode}: تأیید شد`);
+        await patch(o.id, {
+          status: 'confirmed',
+          customerMessage: 'سفارش تأیید شد. لطفاً فیش واریزی را از حساب کاربری بارگذاری کنید.',
+        } as never);
+        onNotify(`${o.trackingCode}: تأیید شد — مشتری می‌تواند فیش بفرستد`);
       } else if (queueId === 'payment_review') {
-        await patch(o.id, { status: 'ready_to_ship' });
-        onNotify(`${o.trackingCode}: فیش تأیید شد`);
+        await patch(o.id, {
+          status: 'ready_to_ship',
+          customerMessage: 'فیش تأیید شد. سفارش در حال آماده‌سازی برای ارسال است.',
+        } as never);
+        onNotify(`${o.trackingCode}: فیش تأیید — مرحله بسته‌بندی`);
       } else if (queueId === 'ready_to_ship') {
         await patch(o.id, { status: 'shipped' });
         onNotify(`${o.trackingCode}: به ارسال رفت`);
       } else if (queueId === 'shipped') {
-        await patch(o.id, { status: 'delivered' });
-        onNotify(`${o.trackingCode}: تحویل شد`);
+        await patch(o.id, {
+          status: 'delivered',
+          customerMessage: 'سفارش با موفقیت تحویل شد. از خرید شما سپاسگزاریم.',
+        } as never);
+        onNotify(`${o.trackingCode}: تکمیل شد`);
       }
     } catch (e) {
       onNotify(e instanceof Error ? e.message : 'خطا');
@@ -336,6 +346,12 @@ export function AdminOrdersPanel({
                     </span>
                   )}
 
+                  <span
+                    className="text-[10px] text-[var(--color-ink-muted)] truncate max-w-[220px] hidden lg:inline"
+                    title={adminNextAction(ord)}
+                  >
+                    {adminNextAction(ord)}
+                  </span>
                   <span className="font-extrabold text-[var(--color-berry)] tabular-nums shrink-0">{formatToman(ord.total)}</span>
 
                   {/* دکمه‌های مستقیم — بدون «اقدام» */}

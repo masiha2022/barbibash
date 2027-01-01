@@ -89,6 +89,15 @@ interface OrderItem {
   unitPrice: number;
 }
 
+interface OrderEvent {
+  id: string;
+  at: string;
+  by: 'customer' | 'admin' | 'system';
+  type: string;
+  message: string;
+  internal?: boolean;
+}
+
 interface Order {
   id: string;
   trackingCode: string;
@@ -113,12 +122,47 @@ interface Order {
   updatedAt?: string;
   customerMessage?: string;
   cancelReason?: string;
+  timeline?: OrderEvent[];
   paymentReceiptUrl?: string;
   paymentReceiptUrls?: string[];
   paymentReceiptAt?: string;
   paymentConfirmedAt?: string;
   shippingMethod?: 'post' | 'tipax' | 'courier';
 }
+
+function pushOrderEvent(
+  order: Order,
+  by: 'customer' | 'admin' | 'system',
+  type: string,
+  message: string,
+  internal = false
+) {
+  const ev: OrderEvent = {
+    id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    at: new Date().toISOString(),
+    by,
+    type,
+    message,
+    internal: internal || undefined,
+  };
+  if (!Array.isArray(order.timeline)) order.timeline = [];
+  order.timeline.push(ev);
+  if (order.timeline.length > 40) order.timeline = order.timeline.slice(-40);
+}
+
+function statusCustomerMessage(status: OrderStatus, extra?: string): string {
+  const map: Partial<Record<OrderStatus, string>> = {
+    confirmed: 'سفارش تأیید شد. لطفاً فیش واریزی را از حساب کاربری بارگذاری کنید.',
+    payment_review: 'فیش دریافت شد و در صف بررسی قرار گرفت.',
+    ready_to_ship: 'فیش تأیید شد. سفارش در حال آماده‌سازی برای ارسال است.',
+    shipped: extra ? `سفارش ارسال شد. کد رهگیری: ${extra}` : 'سفارش ارسال شد.',
+    delivered: 'سفارش با موفقیت تحویل شد. از خرید شما سپاسگزاریم.',
+    cancelled: extra || 'سفارش لغو شد.',
+  };
+  return map[status] || status;
+}
+
+
 
 interface Review {
   id: string;
@@ -982,6 +1026,11 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
+    if (!order.timeline) {
+      order.timeline = [];
+      pushOrderEvent(order, 'customer', 'created', 'درخواست سفارش ثبت شد و منتظر تأیید فروشگاه است.');
+      order.customerMessage = 'درخواست شما ثبت شد. پس از تأیید فروشگاه می‌توانید فیش واریزی را بارگذاری کنید.';
+    }
     store.orders.unshift(order);
     await writeStore(env, store);
     return json(order, 201);
@@ -1176,6 +1225,14 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     order.paymentReceiptUrl = urls[0];
     order.paymentReceiptAt = new Date().toISOString();
     order.status = 'payment_review';
+    order.customerMessage = statusCustomerMessage('payment_review');
+    pushOrderEvent(
+      order,
+      'customer',
+      'receipt_uploaded',
+      `فیش واریزی بارگذاری/به‌روز شد (${urls.length} تصویر).`,
+      false
+    );
     order.updatedAt = new Date().toISOString();
     await writeStore(env, store);
     return json({ success: true, order });
@@ -1672,6 +1729,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     const store = await readStore(env);
     const order = store.orders.find((o) => o.id === id);
     if (!order) return json({ error: 'سفارش یافت نشد.' }, 404);
+    const prevStatus = order.status;
     if (b.status && ['pending', 'confirmed', 'payment_review', 'ready_to_ship', 'shipped', 'delivered', 'cancelled'].includes(b.status)) {
       order.status = b.status;
     }
@@ -1682,6 +1740,31 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (typeof (b as { cancelReason?: string }).cancelReason === 'string') {
       order.cancelReason = String((b as { cancelReason?: string }).cancelReason).trim() || undefined;
+    }
+    // همگام‌سازی شفاف وضعیت برای مشتری
+    if (order.status !== prevStatus) {
+      const track = order.postalTrackingNumber || '';
+      const autoMsg =
+        (typeof (b as { customerMessage?: string }).customerMessage === 'string' &&
+          String((b as { customerMessage?: string }).customerMessage).trim()) ||
+        (order.status === 'cancelled'
+          ? order.customerMessage || order.cancelReason || 'سفارش لغو شد.'
+          : statusCustomerMessage(order.status, track));
+      order.customerMessage = autoMsg;
+      pushOrderEvent(
+        order,
+        'admin',
+        `status:${order.status}`,
+        autoMsg,
+        false
+      );
+      if (order.status === 'ready_to_ship' || order.status === 'payment_review') {
+        order.paymentConfirmedAt = order.paymentConfirmedAt || new Date().toISOString();
+      }
+    } else if (typeof b.postalTrackingNumber === 'string' && b.postalTrackingNumber.trim()) {
+      const msg = `کد رهگیری به‌روز شد: ${b.postalTrackingNumber.trim()}`;
+      order.customerMessage = msg;
+      pushOrderEvent(order, 'admin', 'tracking_updated', msg, false);
     }
     if (Array.isArray((b as { paymentReceiptUrls?: string[] }).paymentReceiptUrls)) {
       order.paymentReceiptUrls = ((b as { paymentReceiptUrls?: string[] }).paymentReceiptUrls || [])

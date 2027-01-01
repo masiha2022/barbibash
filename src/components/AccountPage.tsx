@@ -27,6 +27,7 @@ import {
 } from '../utils/referral';
 import type { ReferralUser } from '../types-referral';
 import { toPersianDigits } from '../utils/format';
+import { canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, publicTimeline, receiptUrls, STATUS_LABEL } from '../utils/orderFlow';
 
 interface Props {
   onBack: () => void;
@@ -717,8 +718,8 @@ function OrdersList({ phone }: { phone: string }) {
         <ul className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] divide-y divide-[var(--color-line)] overflow-hidden">
           {filtered.map((o) => {
             const isOpen = openId === o.id;
-            const canReceipt = o.status === 'confirmed' || o.status === 'payment_review';
-            const canEdit = o.status === 'pending' || o.status === 'confirmed';
+            const canReceipt = canCustomerUploadReceipt(o as never);
+            const canEdit = canCustomerEdit(o as never);
             const recs = receipts(o);
             const alert = o.customerMessage || o.cancelReason;
             return (
@@ -734,18 +735,13 @@ function OrdersList({ phone }: { phone: string }) {
                   <span className="font-mono font-bold text-[var(--color-berry)] shrink-0">
                     {o.trackingCode}
                   </span>
-                  <span className="text-[var(--color-ink-muted)] shrink-0">
-                    {statusFa[o.status] || o.status}
+                  <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
+                    {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || o.status}
                   </span>
-                  {alert && o.status === 'cancelled' && (
-                    <span className="text-[10px] text-red-600 font-semibold truncate max-w-[100px]">
-                      {o.cancelReason || 'رد شده'}
-                    </span>
-                  )}
-                  {recs.length > 0 && (
-                    <span className="text-[10px] text-emerald-700 shrink-0">{recs.length} فیش</span>
-                  )}
-                  <span className="mr-auto font-bold tabular-nums shrink-0">
+                  <span className="truncate text-[10px] text-[var(--color-ink-muted)] min-w-0 flex-1 text-right">
+                    {customerNextAction(o as never)}
+                  </span>
+                  <span className="font-bold tabular-nums shrink-0">
                     {(o.total || 0).toLocaleString('fa-IR')}
                   </span>
                   <span className="text-[var(--color-ink-muted)] text-[10px] shrink-0">
@@ -755,12 +751,32 @@ function OrdersList({ phone }: { phone: string }) {
 
                 {isOpen && (
                   <div className="px-3 pb-3 space-y-2 border-t border-[var(--color-line)]/60 bg-[var(--color-surface-muted)]/30">
-                    {alert && (
-                      <p className="text-[11px] leading-relaxed text-red-800 dark:text-red-200 pt-2">
-                        <span className="font-bold">پیام فروشگاه: </span>
+                    <p className="text-[11px] leading-relaxed pt-2 text-[var(--color-ink)]">
+                      <span className="font-bold text-[var(--color-berry)]">اقدام شما: </span>
+                      {customerNextAction(o as never)}
+                    </p>
+                    {alert && o.status === 'cancelled' && (
+                      <p className="text-[11px] leading-relaxed text-red-800 dark:text-red-200">
+                        <span className="font-bold">علت: </span>
                         {alert}
                       </p>
                     )}
+                    {Array.isArray((o as { timeline?: unknown }).timeline) &&
+                      ((o as { timeline: Array<{ at: string; message: string; internal?: boolean }> }).timeline || [])
+                        .filter((e) => !e.internal)
+                        .slice(-4)
+                        .length > 0 && (
+                        <ul className="text-[10px] text-[var(--color-ink-muted)] space-y-0.5 border-r-2 border-[var(--color-line)] pr-2">
+                          {((o as { timeline: Array<{ at: string; message: string; internal?: boolean }> }).timeline || [])
+                            .filter((e) => !e.internal)
+                            .slice(-4)
+                            .map((e, i) => (
+                              <li key={i}>
+                                {new Date(e.at).toLocaleDateString('fa-IR')} — {e.message}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
                     {o.items && o.items.length > 0 && (
                       <p className="text-[11px] text-[var(--color-ink-muted)] pt-1">
                         {o.items.map((it) => `${it.name}×${it.quantity}`).join(' · ')}
