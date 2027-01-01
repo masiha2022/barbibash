@@ -23,6 +23,7 @@ import {
   getRefFromUrl,
   getSession,
   loadPostalProfileFallback,
+  POSTAL_PROFILE_SYNC_EVENT,
   savePendingReferral,
   saveSession,
   type CustomerSession,
@@ -90,6 +91,21 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
   useEffect(() => {
     if (session?.phone) void loadMe(session.phone);
   }, [session?.phone, loadMe]);
+
+  useEffect(() => {
+    const onPostalSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<CustomerSession>).detail;
+      if (!detail?.phone) return;
+      const current = getSession();
+      const next = { ...(current || detail), ...detail } as CustomerSession;
+      saveSession(next);
+      setSession(next);
+      onSessionChange?.(next);
+    };
+    window.addEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostalSync);
+    return () => window.removeEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostalSync);
+  }, [onSessionChange]);
+
 
   const code = user?.referralCode || session?.referralCode || '';
   const link = typeof window !== 'undefined' && code ? buildReferralLink(window.location.origin, code) : '';
@@ -489,12 +505,13 @@ function PostalProfile({
 
   useEffect(() => {
     const fb = loadPostalProfileFallback();
-    setName((v) => v || session.name || fb?.name || '');
-    setPhone((v) => v || session.phone || fb?.phone || '');
-    setCity((v) => v || session.city || fb?.city || '');
-    setAddress((v) => v || session.address || fb?.address || '');
-    setPostalCode((v) => v || session.postalCode || fb?.postalCode || '');
-    setEmail((v) => v || session.email || fb?.email || '');
+    // اولویت با session به‌روزشده پس از checkout؛ در غیر این صورت fallback
+    setName(session.name || fb?.name || '');
+    setPhone(session.phone || fb?.phone || '');
+    setCity(session.city || fb?.city || '');
+    setAddress(session.address || fb?.address || '');
+    setPostalCode(session.postalCode || fb?.postalCode || '');
+    setEmail(session.email || fb?.email || '');
   }, [session.phone, session.city, session.address, session.postalCode, session.name, session.email]);
 
   return (

@@ -210,7 +210,7 @@ function ProductCardInner({
         )}
         <div className="flex items-end justify-between gap-2 pt-1">
           <div className="min-w-0">
-            <p className="text-base sm:text-lg font-extrabold text-[var(--color-berry)] tabular-nums">
+            <p className="text-base sm:text-lg font-extrabold text-[var(--color-berry)] tabular-nums bb-price">
               {formatToman(product.price)}
             </p>
             {product.compareAtPrice && product.compareAtPrice > product.price && (

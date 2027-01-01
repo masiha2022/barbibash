@@ -22,7 +22,6 @@ import { AuthenticitySection } from './components/AuthenticitySection';
 import { CartDrawer } from './components/CartDrawer';
 import { CompareModal } from './components/CompareModal';
 import { HeroComposition } from './components/HeroComposition';
-import { OrderTrackModal } from './components/OrderTrackModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { RitualBuilderSection } from './components/RitualBuilderSection';
 import { StudioVessel } from './components/StudioVessel';
@@ -35,7 +34,7 @@ import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { AccountPage } from './components/AccountPage';
-import { captureReferralFromUrl, getSession } from './utils/referral';
+import { captureReferralFromUrl, getSession, POSTAL_PROFILE_SYNC_EVENT, type CustomerSession } from './utils/referral';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { storeUtmOnce } from './utils/tracking';
@@ -104,6 +103,17 @@ export default function App() {
   const [customerSession, setCustomerSession] = useState(() =>
     typeof window !== 'undefined' ? getSession() : null
   );
+
+  useEffect(() => {
+    const onPostal = (ev: Event) => {
+      const detail = (ev as CustomEvent<CustomerSession>).detail;
+      if (!detail?.phone) return;
+      setCustomerSession((prev) => ({ ...(prev || detail), ...detail }));
+    };
+    window.addEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostal);
+    return () => window.removeEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostal);
+  }, []);
+
   const [isAdminSession, setIsAdminSession] = useState(() =>
     typeof window !== 'undefined' ? Boolean(getStoredAdminToken()) : false
   );
@@ -302,11 +312,8 @@ export default function App() {
     setLocationPath(window.location.pathname);
   }, []);
 
-  const [trackOpen, setTrackOpen] = useState(false);
-
   const openProductPage = useCallback((product: Product) => {
     setMobileMenuOpen(false);
-    setTrackOpen(false);
     setActiveArticle(null);
     setActiveProduct(product);
     pushRecent(product.id);
@@ -316,7 +323,6 @@ export default function App() {
 
   const openArticlePage = useCallback((article: Article) => {
     setMobileMenuOpen(false);
-    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(article);
     navigateTo(articlePath(article.id));
@@ -325,7 +331,6 @@ export default function App() {
 
   const openJournalPage = useCallback(() => {
     setMobileMenuOpen(false);
-    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
     navigateTo(journalPath());
@@ -334,7 +339,6 @@ export default function App() {
 
   const openAccountPage = useCallback(() => {
     setMobileMenuOpen(false);
-    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
     try {
@@ -348,7 +352,6 @@ export default function App() {
 
   const openAdvisorPage = useCallback(() => {
     setMobileMenuOpen(false);
-    setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
     navigateTo(advisorPath());
@@ -1040,9 +1043,7 @@ export default function App() {
             productName={activeProduct?.name}
           />
         ) : null}
-        <OrderTrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
-
-        {toast && (
+{toast && (
           <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-lg bg-[var(--color-ink)] dark:bg-[var(--color-ink)] text-white dark:text-[var(--color-canvas)] text-xs font-medium shadow-lg animate-panel-rise whitespace-nowrap no-print">
             {toast}
           </div>
@@ -2069,10 +2070,7 @@ export default function App() {
         onClearCart={() => setCart([])}
         onOrderCreated={handleOrderCreated}
       />
-
-      <OrderTrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
-
-      {settings?.whatsappNumber ? (
+{settings?.whatsappNumber ? (
         <FloatingWhatsApp
           phone={settings.whatsappNumber.replace(/\D/g, '')}
           cartCount={cartCount}

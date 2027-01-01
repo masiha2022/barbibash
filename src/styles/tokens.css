@@ -1,0 +1,190 @@
+/**
+ * Design tokens — هم‌راستا با ProductCard / فروشگاه باربی‌باش
+ * منبع واحد فاصله، رنگ CTA، تایپوگرافی فارسی و اعداد tabular تومان
+ */
+
+:root {
+  /* Brand */
+  --bb-berry: #c62872;
+  --bb-berry-hover: #a91e5f;
+  --bb-berry-soft: #f7c6dd;
+  --bb-ink: #2a1320;
+  --bb-ink-muted: #6b4a5a;
+  --bb-ink-subtle: #9a7a88;
+  --bb-line: #ead6df;
+  --bb-canvas: #fff7fa;
+  --bb-surface: #ffffff;
+  --bb-surface-muted: #f8eef3;
+  --bb-success: #047857;
+  --bb-warning: #b45309;
+  --bb-danger: #b91c1c;
+
+  /* Spacing scale */
+  --bb-space-1: 0.25rem;
+  --bb-space-2: 0.5rem;
+  --bb-space-3: 0.75rem;
+  --bb-space-4: 1rem;
+  --bb-space-5: 1.25rem;
+  --bb-space-6: 1.5rem;
+  --bb-space-8: 2rem;
+
+  /* Radii */
+  --bb-radius-sm: 0.5rem;
+  --bb-radius-md: 0.75rem;
+  --bb-radius-lg: 1rem;
+  --bb-radius-xl: 1.25rem;
+  --bb-radius-2xl: 1.5rem;
+
+  /* Typography */
+  --bb-font-sans: 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bb-font-display: 'Cormorant Garamond', 'Vazirmatn', serif;
+  --bb-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Shadows */
+  --bb-shadow-cta: 0 10px 28px color-mix(in srgb, var(--bb-berry) 28%, transparent);
+  --bb-shadow-card: 0 8px 24px color-mix(in srgb, var(--bb-ink) 6%, transparent);
+}
+
+.dark {
+  --bb-ink: #f6eaf0;
+  --bb-ink-muted: #c9a8b6;
+  --bb-ink-subtle: #9a7a88;
+  --bb-line: #4a303c;
+  --bb-canvas: #1a0f14;
+  --bb-surface: #24151c;
+  --bb-surface-muted: #2e1b24;
+}
+
+/* Map to existing CSS variables used across the app */
+:root,
+.dark {
+  --color-berry: var(--bb-berry);
+  --color-berry-hover: var(--bb-berry-hover);
+  --color-berry-soft: var(--bb-berry-soft);
+  --color-ink: var(--bb-ink);
+  --color-ink-muted: var(--bb-ink-muted);
+  --color-ink-subtle: var(--bb-ink-subtle);
+  --color-line: var(--bb-line);
+  --color-canvas: var(--bb-canvas);
+  --color-surface: var(--bb-surface);
+  --color-surface-muted: var(--bb-surface-muted);
+}
+
+html {
+  font-family: var(--bb-font-sans);
+}
+
+/* قیمت تومان: اعداد tabular + جهت LTR برای خوانایی */
+.bb-price,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.bb-price {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* CTA اصلی — کنتراست بالا */
+.bb-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bb-space-2);
+  min-height: 2.75rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: var(--bb-radius-lg);
+  background: var(--bb-berry);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  border: none;
+  cursor: pointer;
+  box-shadow: var(--bb-shadow-cta);
+  transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.bb-btn-primary:hover {
+  background: var(--bb-berry-hover);
+}
+
+.bb-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.bb-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.bb-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bb-space-2);
+  min-height: 2.75rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: var(--bb-radius-lg);
+  background: transparent;
+  color: var(--bb-berry);
+  font-weight: 700;
+  font-size: 0.875rem;
+  border: 1.5px solid var(--bb-berry);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bb-btn-secondary:hover {
+  background: var(--bb-berry);
+  color: #fff;
+}
+
+/* بج اصالت / موجودی — هم‌تراز ProductCard */
+.bb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 1px solid transparent;
+}
+
+.bb-badge-auth {
+  background: color-mix(in srgb, var(--bb-success) 12%, white);
+  color: var(--bb-success);
+  border-color: color-mix(in srgb, var(--bb-success) 25%, transparent);
+}
+
+.bb-badge-stock {
+  background: color-mix(in srgb, var(--bb-berry) 10%, white);
+  color: var(--bb-berry);
+  border-color: color-mix(in srgb, var(--bb-berry) 22%, transparent);
+}
+
+.bb-badge-low {
+  background: color-mix(in srgb, var(--bb-warning) 14%, white);
+  color: var(--bb-warning);
+  border-color: color-mix(in srgb, var(--bb-warning) 28%, transparent);
+}
+
+.bb-badge-out {
+  background: color-mix(in srgb, var(--bb-danger) 12%, white);
+  color: var(--bb-danger);
+  border-color: color-mix(in srgb, var(--bb-danger) 25%, transparent);
+}
+
+/* کارت محصول — فاصله استاندارد */
+.bb-card {
+  border-radius: var(--bb-radius-2xl);
+  border: 1px solid var(--bb-line);
+  background: var(--bb-surface);
+  box-shadow: var(--bb-shadow-card);
+}

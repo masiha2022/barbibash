@@ -1,6 +1,8 @@
 const PENDING_KEY = 'pending_ref';
 const SESSION_KEY = 'barbibash_customer_session';
 
+export const POSTAL_PROFILE_SYNC_EVENT = 'barbibash:postal-profile-sync';
+
 export type CustomerSession = {
   phone: string;
   referralCode: string;
@@ -111,6 +113,15 @@ export function upsertPostalFromCheckout(data: {
     postalCode: (existing?.postalCode || '').trim() || data.postalCode?.trim() || undefined,
   };
   saveSession(next);
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(POSTAL_PROFILE_SYNC_EVENT, { detail: next })
+      );
+    }
+  } catch {
+    /* ignore */
+  }
   try {
     localStorage.setItem(
       'barbibash_postal_profile_v1',
