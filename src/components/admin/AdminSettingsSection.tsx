@@ -467,6 +467,16 @@ export function AdminSettingsSection() {
               <input dir="ltr" type="password" value={botTokenDraft} onChange={(e) => setBotTokenDraft(e.target.value)} placeholder="Telegram Bot Token (اختیاری)" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
               <input dir="ltr" value={chatIdDraft} onChange={(e) => setChatIdDraft(e.target.value)} placeholder="Telegram Admin Chat ID" className="px-3 py-2 font-mono rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-left" />
             </div>
+            <label className="flex items-center gap-2 cursor-pointer font-semibold text-[var(--color-ink)] pt-2 border-t border-[var(--color-line)]">
+              <input
+                type="checkbox"
+                checked={Boolean(setDraft.autoConfirmReturningCustomers !== false)}
+                onChange={(e) =>
+                  setSetDraft({ ...setDraft, autoConfirmReturningCustomers: e.target.checked })
+                }
+              />
+              تأیید خودکار مشتریان قدیمی (مسیر سریع فیش بدون صف تأیید اولیه)
+            </label>
             <button type="submit" disabled={settingsSaving} className="px-5 py-2.5 rounded bg-[var(--color-berry)] disabled:opacity-60 text-white font-semibold cursor-pointer">
               {settingsSaving ? 'در حال ذخیره...' : 'ذخیره تنظیمات'}
             </button>

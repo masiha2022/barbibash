@@ -307,6 +307,18 @@ interface StoreSettings {
   workingHours: string;
   gaMeasurementId?: string;
   gscVerification?: string;
+  autoConfirmReturningCustomers?: boolean;
+}
+
+interface InboxMessage {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  audience?: 'all' | 'buyers';
+  /** phone digits -> read flag; missing key = unread */
+  readBy?: Record<string, boolean>;
+  orderId?: string;
 }
 
 interface AdminAuthRecord {
@@ -329,6 +341,8 @@ interface WorkerStore {
   priceLogs: PriceLogEntry[];
   analytics: AnalyticsData;
   settings: StoreSettings;
+  /** صندوق پیام درون‌برنامه‌ای (پخش + سیستمی) */
+  inboxMessages?: InboxMessage[];
 }
 
 const STORE_KEY = 'barbibash:store:v1';
@@ -1111,14 +1125,61 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       stockReleased: false,
       createdAt: new Date().toISOString(),
     };
-    if (!order.timeline) {
-      order.timeline = [];
+
+    // مسیر سریع مشتری قدیمی: سابقه ready_to_ship|shipped|delivered + سوئیچ تنظیمات
+    const autoConfirm = store.settings.autoConfirmReturningCustomers !== false; // پیش‌فرض روشن
+    const phoneDigits = String(phone || '').replace(/\D/g, '');
+    const isReturning =
+      autoConfirm &&
+      phoneDigits.length >= 7 &&
+      (store.orders || []).some((prev) => {
+        const op = String(prev.phone || '').replace(/\D/g, '');
+        if (!op) return false;
+        const match =
+          op === phoneDigits ||
+          op.slice(-7) === phoneDigits.slice(-7) ||
+          op.endsWith(phoneDigits.slice(-10)) ||
+          phoneDigits.endsWith(op.slice(-10));
+        return (
+          match &&
+          (prev.status === 'ready_to_ship' ||
+            prev.status === 'shipped' ||
+            prev.status === 'delivered')
+        );
+      });
+
+    if (!order.timeline) order.timeline = [];
+    if (isReturning) {
+      order.status = 'confirmed';
+      order.confirmedAt = new Date().toISOString();
+      order.customerMessage =
+        'به‌عنوان مشتری قبلی، سفارش شما برای واریز باز شد. فیش را از همین صفحه یا «حساب من» بارگذاری کنید.';
+      pushOrderEvent(
+        order,
+        'system',
+        'fast_track',
+        'مسیر سریع مشتری قدیمی — مستقیم منتظر فیش (confirmed).',
+        true
+      );
+      pushOrderEvent(order, 'system', 'status:confirmed', order.customerMessage, false);
+    } else {
       pushOrderEvent(order, 'customer', 'created', 'درخواست سفارش ثبت شد و منتظر تأیید فروشگاه است.');
-      order.customerMessage = 'درخواست شما ثبت شد. پس از تأیید فروشگاه می‌توانید فیش واریزی را بارگذاری کنید.';
+      order.customerMessage =
+        'درخواست شما ثبت شد. پس از تأیید فروشگاه می‌توانید فیش واریزی را بارگذاری کنید.';
     }
+
     store.orders.unshift(order);
     await writeStore(env, store);
-    return json(order, 201);
+    return json(
+      {
+        ...order,
+        fastTrack: isReturning,
+        paymentCardNumber: isReturning ? store.settings.paymentCardNumber || '' : undefined,
+        paymentCardHolder: isReturning ? store.settings.paymentCardHolder || '' : undefined,
+        paymentBankName: isReturning ? store.settings.paymentBankName || '' : undefined,
+      },
+      201
+    );
   }
 
   // Public AI Advisor
@@ -1249,6 +1310,95 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
   // بارگذاری / تعویض فیش توسط مشتری (تا ۳ تصویر)
   
+
+  // —— صندوق پیام درون‌برنامه‌ای ——
+  if (pathname === '/api/inbox/mine' && method === 'GET') {
+    const url = new URL(request.url);
+    const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '');
+    if (phone.length < 7) return json({ success: false, error: 'شماره نامعتبر' }, 400);
+    const store = await readStore(env);
+    const all = Array.isArray(store.inboxMessages) ? store.inboxMessages : [];
+    // خریدار؟
+    const isBuyer = (store.orders || []).some((o) => {
+      const op = String(o.phone || '').replace(/\D/g, '');
+      return (
+        op &&
+        (op.endsWith(phone.slice(-7)) || phone.endsWith(op.slice(-7))) &&
+        (o.status === 'ready_to_ship' || o.status === 'shipped' || o.status === 'delivered' || o.status === 'payment_review' || o.status === 'confirmed')
+      );
+    });
+    const list = all
+      .filter((m) => m.audience === 'all' || (m.audience === 'buyers' && isBuyer) || !m.audience)
+      .map((m) => ({
+        id: m.id,
+        title: m.title,
+        body: m.body,
+        createdAt: m.createdAt,
+        audience: m.audience,
+        orderId: m.orderId,
+        read: Boolean(m.readBy && m.readBy[phone.slice(-10)]),
+      }))
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const unread = list.filter((m) => !m.read).length;
+    return json({ success: true, messages: list, unread });
+  }
+
+  if (pathname === '/api/inbox/read' && method === 'POST') {
+    const body = (await request.json().catch(() => ({}))) as { phone?: string; ids?: string[] };
+    const phone = String(body.phone || '').replace(/\D/g, '');
+    if (phone.length < 7) return json({ success: false, error: 'شماره نامعتبر' }, 400);
+    const store = await readStore(env);
+    if (!Array.isArray(store.inboxMessages)) store.inboxMessages = [];
+    const key = phone.slice(-10);
+    const ids = Array.isArray(body.ids) ? body.ids : null;
+    for (const m of store.inboxMessages) {
+      if (ids && !ids.includes(m.id)) continue;
+      if (!m.readBy) m.readBy = {};
+      m.readBy[key] = true;
+    }
+    await writeStore(env, store);
+    return json({ success: true });
+  }
+
+  if (pathname === '/api/admin/inbox/broadcast' && method === 'POST') {
+    if (!(await isAdminAuthenticated(request, env))) {
+      return json({ success: false, error: 'دسترسی ادمین لازم است' }, 401);
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      title?: string;
+      body?: string;
+      audience?: string;
+    };
+    const title = String(body.title || '').trim().slice(0, 120);
+    const msgBody = String(body.body || '').trim().slice(0, 2000);
+    if (!title || !msgBody) return json({ success: false, error: 'عنوان و متن لازم است' }, 400);
+    const audience = body.audience === 'buyers' ? 'buyers' : 'all';
+    const store = await readStore(env);
+    if (!Array.isArray(store.inboxMessages)) store.inboxMessages = [];
+    const msg = {
+      id: `inbox-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title,
+      body: msgBody,
+      createdAt: new Date().toISOString(),
+      audience: audience as 'all' | 'buyers',
+      readBy: {},
+    };
+    store.inboxMessages.unshift(msg);
+    if (store.inboxMessages.length > 200) store.inboxMessages = store.inboxMessages.slice(0, 200);
+    await writeStore(env, store);
+    return json({ success: true, message: msg });
+  }
+
+  if (pathname === '/api/admin/inbox' && method === 'GET') {
+    if (!(await isAdminAuthenticated(request, env))) {
+      return json({ success: false, error: 'دسترسی ادمین لازم است' }, 401);
+    }
+    const store = await readStore(env);
+    const list = Array.isArray(store.inboxMessages) ? store.inboxMessages : [];
+    return json({ success: true, messages: list });
+  }
+
+
   // —— پیام درون‌سفارشی (چت پینگ‌پونگ) ——
   if (pathname.startsWith('/api/orders/') && pathname.endsWith('/messages') && method === 'POST') {
     const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/messages'.length));
@@ -2249,6 +2399,9 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     const prevThreshold = s.freeShippingThreshold;
     const prevAutoText = buildAnnouncementText(prevDiscount, prevThreshold);
     if (typeof b.announcementEnabled === 'boolean') s.announcementEnabled = b.announcementEnabled;
+    if (typeof b.autoConfirmReturningCustomers === 'boolean') {
+      s.autoConfirmReturningCustomers = b.autoConfirmReturningCustomers;
+    }
     if (typeof b.heroKicker === 'string') s.heroKicker = b.heroKicker.trim();
     if (typeof b.heroTitle === 'string' && b.heroTitle.trim()) s.heroTitle = b.heroTitle.trim();
     if (typeof b.heroSubtitle === 'string') s.heroSubtitle = b.heroSubtitle.trim();

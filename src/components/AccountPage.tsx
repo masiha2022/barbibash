@@ -33,14 +33,17 @@ import { toPersianDigits } from '../utils/format';
 import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls, getOrderActionMeta, sortOrdersByActionPriority, countOrdersNeedingAction } from '../utils/orderFlow';
 import { OrderStepper } from './OrderStepper';
 import { OrderChat } from './OrderChat';
-import type { OrderMessage } from '../types';
+import type { OrderMessage, Order } from '../types';
+import { ActiveOrderCallout } from './ActiveOrderCallout';
+import { CustomerInbox } from './CustomerInbox';
+import { buildOrderWhatsAppText, whatsAppUrl } from '../utils/orderFlow';
 
 interface Props {
   onBack: () => void;
   onSessionChange?: (s: CustomerSession | null) => void;
 }
 
-type Tab = 'dashboard' | 'share' | 'team' | 'profile' | 'orders' | 'auth';
+type Tab = 'dashboard' | 'share' | 'team' | 'profile' | 'orders' | 'inbox' | 'auth';
 
 export function AccountPage({ onBack, onSessionChange }: Props) {
   const [session, setSession] = useState<CustomerSession | null>(() => getSession());
@@ -48,6 +51,65 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
   const [user, setUser] = useState<ReferralUser | null>(null);
   const [promo, setPromo] = useState('');
   const [downline, setDownline] = useState<Array<{ name: string; phone: string; status: string }>>([]);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [inboxUnread, setInboxUnread] = useState(0);
+  const [supportWa, setSupportWa] = useState('');
+  const [payCard, setPayCard] = useState({ number: '', holder: '' });
+
+  useEffect(() => {
+    if (!session?.phone) {
+      setActiveOrder(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const digits = String(session.phone).replace(/\D/g, '');
+        const [ordRes, bootRes] = await Promise.all([
+          fetch(`/api/orders/mine?phone=${encodeURIComponent(digits)}`),
+          fetch('/api/bootstrap').catch(() => null),
+        ]);
+        const ordData = await ordRes.json();
+        if (!cancelled && ordData.success && Array.isArray(ordData.orders)) {
+          const list = ordData.orders as Order[];
+          const active =
+            list.find((o) =>
+              ['pending', 'confirmed', 'payment_review', 'ready_to_ship', 'shipped'].includes(o.status)
+            ) || null;
+          setActiveOrder(active);
+          const actionN = list.filter((o) => {
+            try {
+              return getOrderActionMeta(o).actionOwner === 'customer';
+            } catch {
+              return false;
+            }
+          }).length;
+          // badge = actions + will add inbox separately
+          try {
+            localStorage.setItem('barbibash_order_badge_v1', String(actionN + inboxUnread));
+            window.dispatchEvent(
+              new CustomEvent('barbibash-order-badge', { detail: { count: actionN + inboxUnread } })
+            );
+          } catch { /* */ }
+        }
+        if (bootRes && bootRes.ok) {
+          const boot = await bootRes.json();
+          const s = boot.settings || boot;
+          if (!cancelled && s) {
+            setSupportWa(String(s.whatsappNumber || s.supportPhone || ''));
+            setPayCard({
+              number: String(s.paymentCardNumber || ''),
+              holder: String(s.paymentCardHolder || ''),
+            });
+          }
+        }
+      } catch { /* */ }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.phone, inboxUnread, tab]);
+
   const [copied, setCopied] = useState(false);
 
   const syncSession = useCallback(
@@ -170,6 +232,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                     { id: 'team' as const, label: 'زیرمجموعه', icon: Users },
                     { id: 'profile' as const, label: 'مشخصات پستی', icon: User },
                     { id: 'orders' as const, label: 'سفارش‌ها', icon: Gift },
+                    { id: 'inbox' as const, label: inboxUnread > 0 ? `صندوق پیام (${inboxUnread})` : 'صندوق پیام', icon: Gift },
                   ]
                 : [{ id: 'auth' as const, label: 'ورود / عضویت', icon: User }]
             ).map((item) => (
@@ -311,7 +374,20 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
           )}
 
 
-          {session && tab === 'orders' && <OrdersList phone={session.phone} />}
+          {session && 
+          {tab === 'inbox' && session && (
+            <CustomerInbox
+              phone={session.phone}
+              onUnreadChange={(n) => {
+                setInboxUnread(n);
+                try {
+                  const prev = Number(localStorage.getItem('barbibash_order_badge_v1') || '0') || 0;
+                  // badge refreshed by active order effect with inboxUnread dep
+                } catch { /* */ }
+              }}
+            />
+          )}
+tab === 'orders' && <OrdersList phone={session.phone} supportWhatsApp={supportWa} />}
           {session && tab === 'profile' && (
             <PostalProfile
               session={session}
@@ -557,7 +633,7 @@ function PostalProfile({
 
 
 
-function OrdersList({ phone }: { phone: string }) {
+function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp?: string }) {
   type Row = {
     id: string;
     trackingCode: string;
@@ -842,6 +918,16 @@ function OrdersList({ phone }: { phone: string }) {
                         );
                       }}
                     />
+                    {supportWhatsApp && (
+                      <a
+                        href={whatsAppUrl(supportWhatsApp, buildOrderWhatsAppText(o as never, 'customer'))}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex w-full items-center justify-center px-3 py-2 rounded-lg border border-emerald-500 text-emerald-700 text-[11px] font-bold"
+                      >
+                        پیگیری سریع در واتساپ
+                      </a>
+                    )}
                     {o.status !== 'cancelled' && (
                       <OrderStepper status={o.status} order={o as never} />
                     )}

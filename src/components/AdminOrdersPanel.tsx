@@ -1,7 +1,7 @@
 /**
  * سفارشات — تأیید/رد مستقیم روی سطر (بدون دکمه «اقدام»)
  */
-import { useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   Search, Phone, MapPin, Receipt, Truck, Check, Ban, X, Download, User, Bell, RefreshCw,
 } from 'lucide-react';
@@ -22,7 +22,8 @@ import {
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 import { openWhatsApp } from '../utils/whatsapp';
 import { OrderChat } from './OrderChat';
-import { getStoredAdminToken } from '../api';
+import { AdminBroadcastPanel } from './AdminBroadcastPanel';
+import { buildOrderWhatsAppText, whatsAppUrl } from '../utils/orderFlow';
 
 type QueueId = 'pending' | 'confirmed' | 'payment_review' | 'ready_to_ship' | 'shipped' | 'archive';
 
@@ -194,6 +195,20 @@ export function AdminOrdersPanel({
   }, [displayOrders]);
 
   const [onlyMyAction, setOnlyMyAction] = useState(false);
+  const [autoConfirmReturning, setAutoConfirmReturning] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/bootstrap');
+        const data = await res.json();
+        const s = data.settings || data;
+        if (typeof s.autoConfirmReturningCustomers === 'boolean') {
+          setAutoConfirmReturning(s.autoConfirmReturningCustomers);
+        }
+      } catch { /* */ }
+    })();
+  }, []);
 
   const adminActionCount = useMemo(
     () => countOrdersNeedingAction(displayOrders, 'admin'),
@@ -427,7 +442,17 @@ export function AdminOrdersPanel({
         <p className="text-center text-xs text-[var(--color-ink-muted)] py-10">خالی</p>
       ) : (
         <div className="rounded-xl border border-[var(--color-line)] overflow-hidden bg-[var(--color-surface)]">
-          {filtered.map((ord) => {
+          
+      <AdminBroadcastPanel
+        autoConfirmReturningCustomers={autoConfirmReturning}
+        onNotify={onNotify}
+        onToggleAutoConfirm={async (value) => {
+          await api.updateSettings({ autoConfirmReturningCustomers: value } as never);
+          setAutoConfirmReturning(value);
+          onNotify(value ? 'مسیر سریع مشتریان قدیمی روشن شد' : 'مسیر سریع خاموش شد');
+        }}
+      />
+{filtered.map((ord) => {
             const busy = busyId === ord.id;
             const expired = isExpiredConfirmed(ord);
             return (
@@ -460,6 +485,14 @@ export function AdminOrdersPanel({
                   >
                     {ord.customerName}
                   </button>
+                  <a
+                    href={whatsAppUrl(ord.phone, buildOrderWhatsAppText(ord, 'admin'))}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[10px] font-bold text-emerald-700 border border-emerald-300 rounded-lg px-2 py-1 shrink-0"
+                  >
+                    واتساپ
+                  </a>
 
                   {/* جزئیات لازم همان مرحله — فشرده در سطر */}
                   {queueId === 'pending' && (

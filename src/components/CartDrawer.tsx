@@ -43,7 +43,17 @@ export function CartDrawer({
   const [couponMsg, setCouponMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [orderResult, setOrderResult] = useState<{ trackingCode: string; id: string } | null>(null);
+  const [orderResult, setOrderResult] = useState<{
+    trackingCode: string;
+    id: string;
+    status?: string;
+    fastTrack?: boolean;
+    paymentCardNumber?: string;
+    paymentCardHolder?: string;
+    paymentBankName?: string;
+  } | null>(null);
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [receiptMsg, setReceiptMsg] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -154,7 +164,21 @@ export function CartDrawer({
         address: address.trim(),
         postalCode: postalCode.trim() || undefined,
       });
-      setOrderResult({ trackingCode: order.trackingCode, id: order.id });
+      const ext = order as Order & {
+        fastTrack?: boolean;
+        paymentCardNumber?: string;
+        paymentCardHolder?: string;
+        paymentBankName?: string;
+      };
+      setOrderResult({
+        trackingCode: order.trackingCode,
+        id: order.id,
+        status: order.status,
+        fastTrack: Boolean(ext.fastTrack) || order.status === 'confirmed',
+        paymentCardNumber: ext.paymentCardNumber || settings.paymentCardNumber,
+        paymentCardHolder: ext.paymentCardHolder || settings.paymentCardHolder,
+        paymentBankName: ext.paymentBankName || settings.paymentBankName,
+      });
       onOrderCreated?.(order);
       setStep('done');
       api.trackEvent('cart', 'order-request');
@@ -297,15 +321,89 @@ export function CartDrawer({
           )}
 
           {step === 'done' && orderResult && (
-            <div className="text-center space-y-3 py-8">
-              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center">
-                <Check className="w-7 h-7" />
+            <div className="space-y-3 py-4 px-1">
+              <div className="text-center space-y-2">
+                <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center mx-auto">
+                  <Check className="w-7 h-7" />
+                </div>
+                <h3 className="text-base font-bold">
+                  {orderResult.fastTrack ? 'سفارش برای واریز باز شد' : 'درخواست شما ثبت شد'}
+                </h3>
+                <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{orderResult.trackingCode}</p>
               </div>
-              <h3 className="text-base font-bold">درخواست شما ثبت شد</h3>
-              <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed px-4">
-                درخواست ثبت شد و در صف تأیید فروشگاه است. پس از تأیید، شماره کارت از واتساپ ارسال می‌شود و تا ۷ روز می‌توانید فیش را از «حساب من → سفارش‌ها» بارگذاری کنید.
-              </p>
-              <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{orderResult.trackingCode}</p>
+              {orderResult.fastTrack ? (
+                <div className="rounded-xl border border-[var(--color-berry)]/40 bg-[var(--color-berry)]/5 p-3 space-y-2 text-xs text-right">
+                  <p className="font-bold text-[var(--color-berry)]">مسیر سریع مشتری قبلی</p>
+                  <p className="text-[var(--color-ink-muted)] leading-relaxed">
+                    می‌توانید همین حالا واریز کنید و تصویر فیش را بارگذاری کنید (تا ۳ تصویر از حساب من هم قابل‌تکمیل است).
+                  </p>
+                  {(orderResult.paymentCardNumber || settings.paymentCardNumber) && (
+                    <div className="rounded-lg bg-white dark:bg-[var(--color-surface)] border border-[var(--color-line)] p-2.5 space-y-1" dir="ltr">
+                      <p className="font-mono font-bold text-sm text-center">
+                        {orderResult.paymentCardNumber || settings.paymentCardNumber}
+                      </p>
+                      {(orderResult.paymentCardHolder || settings.paymentCardHolder) && (
+                        <p className="text-center text-[11px] text-[var(--color-ink-muted)]">
+                          {orderResult.paymentCardHolder || settings.paymentCardHolder}
+                          {(orderResult.paymentBankName || settings.paymentBankName)
+                            ? ` · ${orderResult.paymentBankName || settings.paymentBankName}`
+                            : ''}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <label className="block">
+                    <span className="font-semibold text-[var(--color-ink)]">آپلود فیش واریزی</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={receiptUploading}
+                      className="mt-1 block w-full text-[11px]"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file || !orderResult.id) return;
+                        setReceiptUploading(true);
+                        setReceiptMsg('');
+                        try {
+                          const reader = new FileReader();
+                          const dataUrl = await new Promise<string>((resolve, reject) => {
+                            reader.onload = () => resolve(String(reader.result || ''));
+                            reader.onerror = () => reject(new Error('خواندن فایل ناموفق'));
+                            reader.readAsDataURL(file);
+                          });
+                          const res = await fetch(`/api/orders/${encodeURIComponent(orderResult.id)}/receipt`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              phone: phone.trim(),
+                              receiptDataUrl: dataUrl,
+                              slot: 0,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok || data.error) throw new Error(data.error || 'آپلود ناموفق');
+                          setReceiptMsg('فیش ثبت شد و در صف بررسی قرار گرفت.');
+                        } catch (err) {
+                          setReceiptMsg(err instanceof Error ? err.message : 'خطا در آپلود');
+                        } finally {
+                          setReceiptUploading(false);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                  {receiptMsg && (
+                    <p className={`text-[11px] ${receiptMsg.includes('ثبت') ? 'text-emerald-700' : 'text-red-600'}`}>
+                      {receiptMsg}
+                    </p>
+                  )}
+                  {receiptUploading && <p className="text-[11px] text-[var(--color-ink-muted)]">در حال ارسال…</p>}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed text-center px-2">
+                  درخواست در صف تأیید فروشگاه است. پس از تأیید، شماره کارت اعلام می‌شود و می‌توانید فیش را از «حساب من» بارگذاری کنید.
+                </p>
+              )}
             </div>
           )}
         </div>

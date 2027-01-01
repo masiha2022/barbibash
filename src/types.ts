@@ -78,6 +78,18 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
+export interface InboxMessage {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  /** all | buyers — مخاطب پخش */
+  audience?: 'all' | 'buyers';
+  read?: boolean;
+  /** اختیاری: لینک به سفارش */
+  orderId?: string;
+}
+
 export interface OrderMessage {
   id: string;
   sender: 'customer' | 'admin';
@@ -230,6 +242,11 @@ export interface StoreSettings {
   gaMeasurementId?: string;
   gscVerification?: string;
   telegramNotifyConfigured?: boolean;
+  /**
+   * مشتریان دارای سابقه فیش‌تأیید/ارسال: سفارش جدید مستقیم به وضعیت confirmed (منتظر فیش)
+   * بدون صف تأیید اولیه ادمین.
+   */
+  autoConfirmReturningCustomers?: boolean;
 }
 
 export interface BootstrapPayload {

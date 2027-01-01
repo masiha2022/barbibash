@@ -551,3 +551,76 @@ export const QUICK_REPLIES_CUSTOMER = [
   'تصویر جدید فیش ارسال شد',
   'ممنون، منتظر می‌مانم',
 ] as const;
+
+
+/* -------------------------------------------------------------------------- */
+/* مسیر سریع مشتری قدیمی + واتساپ سفارش                                       */
+/* -------------------------------------------------------------------------- */
+
+/** وضعیت‌هایی که نشان‌دهنده سابقه خرید موفق (فیش تأیید یا بعد از آن) است */
+export const RETURNING_SUCCESS_STATUSES: OrderStatus[] = [
+  'ready_to_ship',
+  'shipped',
+  'delivered',
+];
+
+/**
+ * وضعیت منطقی «منتظر فیش» در سیستم فعلی = confirmed
+ * (نام awaiting_receipt در اسناد محصول معادل confirmed است)
+ */
+export const AWAITING_RECEIPT_STATUS: OrderStatus = 'confirmed';
+
+export function isReturningSuccessStatus(status: OrderStatus | string): boolean {
+  return (RETURNING_SUCCESS_STATUSES as string[]).includes(status);
+}
+
+export function hasReturningCustomerHistory(
+  orders: Array<{ phone?: string; status?: string }>,
+  phone: string
+): boolean {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 7) return false;
+  const tail = digits.slice(-10);
+  return orders.some((o) => {
+    const op = String(o.phone || '').replace(/\D/g, '');
+    if (!op) return false;
+    const match =
+      op === digits ||
+      op.endsWith(tail) ||
+      digits.endsWith(op.slice(-10)) ||
+      op.slice(-7) === digits.slice(-7);
+    return match && isReturningSuccessStatus(String(o.status || ''));
+  });
+}
+
+/** متن ازپیش‌پر برای واتساپ پیگیری سفارش */
+export function buildOrderWhatsAppText(
+  o: Pick<Order, 'trackingCode' | 'status' | 'customerName' | 'total'>,
+  role: 'customer' | 'admin'
+): string {
+  const label = STATUS_LABEL[o.status as OrderStatus] || o.status;
+  if (role === 'admin') {
+    return [
+      `سلام ${o.customerName || ''} 🌿`,
+      `پیگیری سفارش ${o.trackingCode}`,
+      `وضعیت فعلی: ${label}`,
+      o.total != null ? `مبلغ: ${o.total.toLocaleString('fa-IR')} تومان` : '',
+      'باربی‌باش',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+  return [
+    `سلام، پیگیری سفارش ${o.trackingCode}`,
+    `وضعیت من در سیستم: ${label}`,
+    'لطفاً راهنمایی بفرمایید.',
+  ].join('\n');
+}
+
+export function whatsAppUrl(phoneDigits: string, text: string): string {
+  const n = String(phoneDigits || '').replace(/\D/g, '');
+  let p = n;
+  if (p.startsWith('0')) p = '98' + p.slice(1);
+  if (p.length === 10 && p.startsWith('9')) p = '98' + p;
+  return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
+}
