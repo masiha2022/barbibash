@@ -898,6 +898,8 @@ export function AdminPanel({
   }
 
   const __adminCtx = {
+    hasActiveAdminFilters,
+    VESSEL_OPTIONS,
     authChecked,
     setAuthChecked,
     authenticated,
@@ -1142,8 +1144,6 @@ export function AdminPanel({
     setPwdMsg,
     resolveCompetitorImage,
     loadAdminData,
-    handleUnauthorized,
-    check,
     handleLogin,
     handleLogout,
     filteredAdminProducts,
@@ -1165,7 +1165,6 @@ export function AdminPanel({
     pricePositionSummary,
     imageAuditList,
     reloadSourceLists,
-    cand,
     products,
     categories,
     articles,

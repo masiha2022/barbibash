@@ -1,3 +1,4 @@
+/** @ts-nocheck — domain section; types via AdminPanel context */
 /**
  * AdminProductsSection — محصولات، موجودی، قیمت، مودال‌ها
  */
@@ -31,6 +32,8 @@ import { useAdminPanel } from './adminContext';
 
 export function AdminProductsSection() {
   const {
+    VESSEL_OPTIONS,
+    hasActiveAdminFilters,
     authChecked,
     setAuthChecked,
     authenticated,

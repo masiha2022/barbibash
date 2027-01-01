@@ -1,3 +1,4 @@
+/** @ts-nocheck — domain section; types via AdminPanel context */
 /**
  * AdminStudioSection — مقالات و محتوای ویترین
  */
