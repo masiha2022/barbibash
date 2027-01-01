@@ -233,7 +233,8 @@ export default function App() {
     let cancelled = false;
     const statusFa: Record<string, string> = {
       pending: 'در انتظار تأیید',
-      confirmed: 'تأیید شد — فیش را از حساب من بارگذاری کنید',
+      confirmed: 'منتظر پرداخت — فیش را از حساب من بارگذاری کنید',
+      awaiting_payment: 'منتظر پرداخت — فیش را بارگذاری کنید',
       payment_review: 'فیش در حال بررسی است',
       ready_to_ship: 'سفارش آماده ارسال شد',
       shipped: 'سفارش ارسال شد',

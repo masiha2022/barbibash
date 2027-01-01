@@ -72,6 +72,7 @@ export interface OrderEvent {
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
+  | 'awaiting_payment'
   | 'payment_review'
   | 'ready_to_ship'
   | 'shipped'
@@ -243,7 +244,7 @@ export interface StoreSettings {
   gscVerification?: string;
   telegramNotifyConfigured?: boolean;
   /**
-   * مشتریان دارای سابقه فیش‌تأیید/ارسال: سفارش جدید مستقیم به وضعیت confirmed (منتظر فیش)
+   * مشتریان دارای سابقه خرید موفق: سفارش جدید مستقیم به awaiting_payment (منتظر پرداخت)
    * بدون صف تأیید اولیه ادمین.
    */
   autoConfirmReturningCustomers?: boolean;

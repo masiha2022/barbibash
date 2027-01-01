@@ -46,7 +46,15 @@ export interface Env {
 }
 
 type CategoryId = 'slim' | 'fatburn' | 'detox' | 'beauty' | 'body' | 'metabolism';
-type OrderStatus = 'pending' | 'confirmed' | 'payment_review' | 'ready_to_ship' | 'shipped' | 'delivered' | 'cancelled';
+type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'awaiting_payment'
+  | 'payment_review'
+  | 'ready_to_ship'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
 
 interface ProductVariant {
   id: string;
@@ -1150,18 +1158,18 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
     if (!order.timeline) order.timeline = [];
     if (isReturning) {
-      order.status = 'confirmed';
+      order.status = 'awaiting_payment';
       order.confirmedAt = new Date().toISOString();
       order.customerMessage =
-        'به‌عنوان مشتری قبلی، سفارش شما برای واریز باز شد. فیش را از همین صفحه یا «حساب من» بارگذاری کنید.';
+        'منتظر پرداخت: مبلغ را واریز و تصویر فیش واریزی را همین‌جا یا از «حساب من» ارسال کنید.';
       pushOrderEvent(
         order,
         'system',
         'fast_track',
-        'مسیر سریع مشتری قدیمی — مستقیم منتظر فیش (confirmed).',
+        'مسیر سریع مشتری قدیمی — مستقیم awaiting_payment (منتظر پرداخت).',
         true
       );
-      pushOrderEvent(order, 'system', 'status:confirmed', order.customerMessage, false);
+      pushOrderEvent(order, 'system', 'status:awaiting_payment', order.customerMessage, false);
     } else {
       pushOrderEvent(order, 'customer', 'created', 'درخواست سفارش ثبت شد و منتظر تأیید فروشگاه است.');
       order.customerMessage =
@@ -1498,7 +1506,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (phone.length >= 10 && !op.endsWith(phone.slice(-10)) && !phone.endsWith(op.slice(-10))) {
       return json({ error: 'شماره با سفارش مطابقت ندارد' }, 403);
     }
-    if (order.status !== 'confirmed' && order.status !== 'payment_review') {
+    if (order.status !== 'confirmed' && order.status !== 'awaiting_payment' && order.status !== 'payment_review') {
       return json({ error: 'فقط پس از تأیید سفارش می‌توانید فیش بارگذاری کنید' }, 400);
     }
     if (order.status === 'confirmed') {
@@ -1591,7 +1599,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (phone.length >= 10 && !op.endsWith(phone.slice(-10)) && !phone.endsWith(op.slice(-10))) {
       return json({ error: 'شماره با سفارش مطابقت ندارد' }, 403);
     }
-    if (order.status !== 'pending' && order.status !== 'confirmed') {
+    if (order.status !== 'pending' && order.status !== 'confirmed' && order.status !== 'awaiting_payment') {
       return json({ error: 'در این وضعیت امکان ویرایش مشخصات وجود ندارد' }, 400);
     }
     if (typeof body.customerName === 'string' && body.customerName.trim().length >= 2) {

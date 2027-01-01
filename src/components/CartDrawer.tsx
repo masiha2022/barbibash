@@ -47,6 +47,7 @@ export function CartDrawer({
     trackingCode: string;
     id: string;
     status?: string;
+    total?: number;
     fastTrack?: boolean;
     paymentCardNumber?: string;
     paymentCardHolder?: string;
@@ -174,7 +175,11 @@ export function CartDrawer({
         trackingCode: order.trackingCode,
         id: order.id,
         status: order.status,
-        fastTrack: Boolean(ext.fastTrack) || order.status === 'confirmed',
+        total: order.total,
+        fastTrack:
+          Boolean(ext.fastTrack) ||
+          order.status === 'confirmed' ||
+          order.status === 'awaiting_payment',
         paymentCardNumber: ext.paymentCardNumber || settings.paymentCardNumber,
         paymentCardHolder: ext.paymentCardHolder || settings.paymentCardHolder,
         paymentBankName: ext.paymentBankName || settings.paymentBankName,
@@ -327,21 +332,39 @@ export function CartDrawer({
                   <Check className="w-7 h-7" />
                 </div>
                 <h3 className="text-base font-bold">
-                  {orderResult.fastTrack ? 'سفارش برای واریز باز شد' : 'درخواست شما ثبت شد'}
+                  {orderResult.fastTrack ? 'سفارش ثبت شد — منتظر پرداخت' : 'درخواست شما ثبت شد'}
                 </h3>
                 <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{orderResult.trackingCode}</p>
+                {orderResult.total != null && (
+                  <p className="text-sm font-extrabold tabular-nums text-[var(--color-ink)]">
+                    مبلغ قابل پرداخت: {formatToman(orderResult.total)}
+                  </p>
+                )}
               </div>
               {orderResult.fastTrack ? (
-                <div className="rounded-xl border border-[var(--color-berry)]/40 bg-[var(--color-berry)]/5 p-3 space-y-2 text-xs text-right">
-                  <p className="font-bold text-[var(--color-berry)]">مسیر سریع مشتری قبلی</p>
-                  <p className="text-[var(--color-ink-muted)] leading-relaxed">
-                    می‌توانید همین حالا واریز کنید و تصویر فیش را بارگذاری کنید (تا ۳ تصویر از حساب من هم قابل‌تکمیل است).
+                <div className="rounded-xl border-2 border-[var(--color-berry)] bg-[var(--color-berry)]/5 p-3 space-y-3 text-xs text-right">
+                  <p className="text-sm font-extrabold text-[var(--color-berry)] text-center">
+                    تصویر فیش واریزی را ارسال کنید
+                  </p>
+                  <p className="text-[var(--color-ink-muted)] leading-relaxed text-center">
+                    وضعیت سفارش: <strong className="text-[var(--color-ink)]">منتظر پرداخت</strong>
                   </p>
                   {(orderResult.paymentCardNumber || settings.paymentCardNumber) && (
-                    <div className="rounded-lg bg-white dark:bg-[var(--color-surface)] border border-[var(--color-line)] p-2.5 space-y-1" dir="ltr">
-                      <p className="font-mono font-bold text-sm text-center">
+                    <div className="rounded-lg bg-white dark:bg-[var(--color-surface)] border border-[var(--color-line)] p-3 space-y-2">
+                      <p className="text-[10px] text-center text-[var(--color-ink-muted)]">شماره کارت</p>
+                      <p className="font-mono font-bold text-base text-center tracking-wider" dir="ltr">
                         {orderResult.paymentCardNumber || settings.paymentCardNumber}
                       </p>
+                      <button
+                        type="button"
+                        className="w-full py-2 rounded-lg border border-[var(--color-line)] text-[11px] font-bold cursor-pointer"
+                        onClick={() => {
+                          const num = orderResult.paymentCardNumber || settings.paymentCardNumber || '';
+                          void navigator.clipboard?.writeText(num.replace(/\s/g, ''));
+                        }}
+                      >
+                        کپی شماره کارت
+                      </button>
                       {(orderResult.paymentCardHolder || settings.paymentCardHolder) && (
                         <p className="text-center text-[11px] text-[var(--color-ink-muted)]">
                           {orderResult.paymentCardHolder || settings.paymentCardHolder}
@@ -352,13 +375,13 @@ export function CartDrawer({
                       )}
                     </div>
                   )}
-                  <label className="block">
-                    <span className="font-semibold text-[var(--color-ink)]">آپلود فیش واریزی</span>
+                  <label className="block space-y-1">
+                    <span className="font-bold text-[var(--color-ink)] block text-center">انتخاب و ارسال تصویر فیش</span>
                     <input
                       type="file"
                       accept="image/*"
                       disabled={receiptUploading}
-                      className="mt-1 block w-full text-[11px]"
+                      className="block w-full text-[11px]"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (!file || !orderResult.id) return;
@@ -393,15 +416,15 @@ export function CartDrawer({
                     />
                   </label>
                   {receiptMsg && (
-                    <p className={`text-[11px] ${receiptMsg.includes('ثبت') ? 'text-emerald-700' : 'text-red-600'}`}>
+                    <p className={`text-[11px] text-center ${receiptMsg.includes('ثبت') ? 'text-emerald-700' : 'text-red-600'}`}>
                       {receiptMsg}
                     </p>
                   )}
-                  {receiptUploading && <p className="text-[11px] text-[var(--color-ink-muted)]">در حال ارسال…</p>}
+                  {receiptUploading && <p className="text-[11px] text-center text-[var(--color-ink-muted)]">در حال ارسال…</p>}
                 </div>
               ) : (
                 <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed text-center px-2">
-                  درخواست در صف تأیید فروشگاه است. پس از تأیید، شماره کارت اعلام می‌شود و می‌توانید فیش را از «حساب من» بارگذاری کنید.
+                  درخواست در صف تأیید فروشگاه است. پس از تأیید، وضعیت «منتظر پرداخت» می‌شود و می‌توانید فیش را بارگذاری کنید.
                 </p>
               )}
             </div>

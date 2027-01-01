@@ -72,10 +72,21 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
         const ordData = await ordRes.json();
         if (!cancelled && ordData.success && Array.isArray(ordData.orders)) {
           const list = ordData.orders as Order[];
+          const needAction = list.find((o) => {
+            try {
+              return getOrderActionMeta(o).actionOwner === 'customer';
+            } catch {
+              return false;
+            }
+          });
           const active =
+            needAction ||
             list.find((o) =>
-              ['pending', 'confirmed', 'payment_review', 'ready_to_ship', 'shipped'].includes(o.status)
-            ) || null;
+              ['pending', 'confirmed', 'awaiting_payment', 'payment_review', 'ready_to_ship', 'shipped'].includes(
+                o.status
+              )
+            ) ||
+            null;
           setActiveOrder(active);
           const actionN = list.filter((o) => {
             try {
@@ -670,7 +681,8 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
 
   const statusFa: Record<string, string> = {
     pending: 'در انتظار',
-    confirmed: 'منتظر فیش',
+    confirmed: 'منتظر پرداخت',
+    awaiting_payment: 'منتظر پرداخت',
     payment_review: 'بررسی فیش',
     ready_to_ship: 'آماده‌ارسال',
     shipped: 'ارسال‌شده',

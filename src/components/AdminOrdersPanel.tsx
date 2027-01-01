@@ -29,7 +29,7 @@ type QueueId = 'pending' | 'confirmed' | 'payment_review' | 'ready_to_ship' | 's
 
 const QUEUES: Array<{ id: QueueId; title: string; statuses: OrderStatus[] }> = [
   { id: 'pending', title: 'تأیید سفارش', statuses: ['pending'] },
-  { id: 'confirmed', title: 'منتظر فیش', statuses: ['confirmed'] },
+  { id: 'confirmed', title: 'منتظر پرداخت', statuses: ['confirmed', 'awaiting_payment'] },
   { id: 'payment_review', title: 'تأیید فیش', statuses: ['payment_review'] },
   { id: 'ready_to_ship', title: 'بسته‌بندی', statuses: ['ready_to_ship'] },
   { id: 'shipped', title: 'ارسال', statuses: ['shipped'] },
@@ -47,7 +47,7 @@ function daysSince(iso: string) {
 
 function isExpiredConfirmed(o: Order) {
   const start = o.confirmedAt || o.createdAt;
-  return o.status === 'confirmed' && daysSince(start) >= EXPIRE_DAYS;
+  return (o.status === 'confirmed' || o.status === 'awaiting_payment') && daysSince(start) >= EXPIRE_DAYS;
 }
 
 function normPhone(p: string) {
@@ -182,7 +182,7 @@ export function AdminOrdersPanel({
         o.status === 'payment_review' &&
         !o.paymentReceiptUrl &&
         !(Array.isArray(o.paymentReceiptUrls) && o.paymentReceiptUrls.some(Boolean))
-          ? { ...o, status: 'confirmed' as OrderStatus }
+          ? { ...o, status: 'awaiting_payment' as OrderStatus }
           : o
       ),
     [orders]
@@ -195,6 +195,7 @@ export function AdminOrdersPanel({
   }, [displayOrders]);
 
   const [onlyMyAction, setOnlyMyAction] = useState(false);
+  const [chatFocusId, setChatFocusId] = useState<string | null>(null);
   const [autoConfirmReturning, setAutoConfirmReturning] = useState(true);
 
   useEffect(() => {
@@ -263,9 +264,9 @@ export function AdminOrdersPanel({
     try {
       if (queueId === 'pending') {
         const msg =
-          'سفارش تأیید شد. شماره کارت از واتساپ ارسال شد. طی ۷ روز فیش را از حساب کاربری بارگذاری کنید (تا ۳ تصویر).';
+          'سفارش تأیید شد و در وضعیت منتظر پرداخت است. مبلغ را واریز و فیش را از حساب کاربری بارگذاری کنید (تا ۳ تصویر).';
         await patch(o.id, {
-          status: 'confirmed',
+          status: 'awaiting_payment',
           confirmedAt: new Date().toISOString(),
           customerMessage: msg,
         } as never);
@@ -345,7 +346,7 @@ export function AdminOrdersPanel({
     }
     try {
       await patch(o.id, {
-        status: 'confirmed',
+        status: 'awaiting_payment',
         internalNote: `رد فیش: ${reason}`,
         customerMessage: `فیش واریزی رد شد: ${reason}. لطفاً فیش صحیح را دوباره بارگذاری کنید.`,
       } as never);
@@ -358,17 +359,35 @@ export function AdminOrdersPanel({
     }
   };
 
-  const remindAll = () => {
-    const list = displayOrders.filter((o) => o.status === 'confirmed');
+  const remindAll = async () => {
+    const list = filtered.filter((o) => o.status === 'confirmed' || o.status === 'awaiting_payment');
     if (!list.length) {
-      onNotify('خالی');
+      onNotify('سفارشی برای یادآوری نیست');
       return;
     }
-    const bulk = list.map((o) => `${o.trackingCode} | ${o.customerName} | ${o.phone}`).join('\n');
-    void navigator.clipboard.writeText(bulk);
-    openWhatsApp(list[0].phone, paymentReminderMessage(list[0]));
-    onNotify(`یادآوری — لیست ${list.length} نفر کپی شد`);
+    try {
+      await api.updateSettings({} as never); // no-op keep types warm
+      const token = getStoredAdminToken();
+      const res = await fetch('/api/admin/inbox/broadcast', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          title: 'یادآوری پرداخت سفارش',
+          body: `لطفاً فیش واریزی سفارش‌های باز خود را از بخش حساب من بارگذاری کنید. مهلت ${EXPIRE_DAYS} روز است.`,
+          audience: 'buyers',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'ارسال ناموفق');
+      onNotify(`یادآوری گروهی فقط در صندوق پیام ثبت شد (${list.length} سفارش باز در صف)`);
+    } catch (e) {
+      onNotify(e instanceof Error ? e.message : 'خطا در یادآوری گروهی');
+    }
   };
+
 
   return (
     <div className="space-y-3">
@@ -429,8 +448,8 @@ export function AdminOrdersPanel({
         </button>
 
         {queueId === 'confirmed' && (
-          <button type="button" onClick={remindAll} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
-            <Bell className="w-3.5 h-3.5" /> یادآوری گروهی
+          <button type="button" onClick={() => void remindAll()} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+            <Bell className="w-3.5 h-3.5" /> یادآوری در صندوق پیام
           </button>
         )}
         <button type="button" onClick={() => void downloadAuthedFile('/api/admin/export/orders.csv', 'orders.csv')} className="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1">
@@ -438,11 +457,6 @@ export function AdminOrdersPanel({
         </button>
       </div>
 
-      {filtered.length === 0 ? (
-        <p className="text-center text-xs text-[var(--color-ink-muted)] py-10">خالی</p>
-      ) : (
-        <div className="rounded-xl border border-[var(--color-line)] overflow-hidden bg-[var(--color-surface)]">
-          
       <AdminBroadcastPanel
         autoConfirmReturningCustomers={autoConfirmReturning}
         onNotify={onNotify}
@@ -452,6 +466,12 @@ export function AdminOrdersPanel({
           onNotify(value ? 'مسیر سریع مشتریان قدیمی روشن شد' : 'مسیر سریع خاموش شد');
         }}
       />
+
+      {filtered.length === 0 ? (
+        <p className="text-center text-xs text-[var(--color-ink-muted)] py-10">خالی</p>
+      ) : (
+        <div className="rounded-xl border border-[var(--color-line)] overflow-hidden bg-[var(--color-surface)]">
+          
 {filtered.map((ord) => {
             const busy = busyId === ord.id;
             const expired = isExpiredConfirmed(ord);
@@ -485,13 +505,20 @@ export function AdminOrdersPanel({
                   >
                     {ord.customerName}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatFocusId((id) => (id === ord.id ? null : ord.id))}
+                    className="text-[10px] font-bold text-[var(--color-berry)] border border-[var(--color-berry)]/40 rounded-lg px-2 py-1 shrink-0 cursor-pointer"
+                  >
+                    پیام درون‌برنامه‌ای
+                  </button>
                   <a
                     href={whatsAppUrl(ord.phone, buildOrderWhatsAppText(ord, 'admin'))}
                     target="_blank"
                     rel="noreferrer"
                     className="text-[10px] font-bold text-emerald-700 border border-emerald-300 rounded-lg px-2 py-1 shrink-0"
                   >
-                    واتساپ
+                    پیگیری در واتساپ
                   </a>
 
                   {/* جزئیات لازم همان مرحله — فشرده در سطر */}
@@ -544,9 +571,17 @@ export function AdminOrdersPanel({
                     )}
                     {queueId === 'confirmed' && (
                       <>
-                        <button type="button" onClick={() => { openWhatsApp(ord.phone, paymentReminderMessage(ord)); onNotify('یادآوری باز شد'); }} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
-                          <Bell className="w-3.5 h-3.5" /> یادآوری
+                        <button type="button" onClick={() => setChatFocusId(ord.id)} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer">
+                          پیام درون‌برنامه‌ای
                         </button>
+                        <a
+                          href={whatsAppUrl(ord.phone, buildOrderWhatsAppText(ord, 'admin'))}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1.5 rounded-lg border border-emerald-500 text-emerald-700 text-[11px] font-bold"
+                        >
+                          پیگیری در واتساپ
+                        </a>
                         <button type="button" onClick={() => void reject(ord)} className="px-2.5 py-1.5 rounded-lg border border-red-300 text-red-700 text-[11px] font-bold cursor-pointer">
                           رد
                         </button>
@@ -610,6 +645,7 @@ export function AdminOrdersPanel({
                     </p>
                     <p className="text-[var(--color-ink)] font-medium">{itemsSummary(ord.items)}</p>
                     {ord.notes && <p className="text-[var(--color-ink-muted)]">یادداشت مشتری: {ord.notes}</p>}
+                    {(chatFocusId === ord.id) && (
                     <div className="mt-2">
                       <OrderChat
                         orderId={ord.id}
@@ -624,6 +660,7 @@ export function AdminOrdersPanel({
                         }}
                       />
                     </div>
+                    )}
                   </div>
                 )}
 
@@ -659,12 +696,34 @@ export function AdminOrdersPanel({
               </div>
               <button type="button" onClick={() => setCustomerPhone(null)} className="p-2 border rounded-lg cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
-            <ul className="p-3 space-y-1.5 text-xs">
+            <ul className="p-3 space-y-2 text-xs">
               {customerOrders.map((o) => (
-                <li key={o.id} className="flex gap-2 border rounded-lg px-2.5 py-2">
-                  <span className="font-mono font-bold">{o.trackingCode}</span>
-                  <span className="text-[var(--color-ink-muted)]">{o.status}</span>
-                  <span className="mr-auto font-bold text-[var(--color-berry)]">{formatToman(o.total)}</span>
+                <li key={o.id} className="border rounded-lg px-2.5 py-2 space-y-2">
+                  <div className="flex gap-2 items-center flex-wrap">
+                    <span className="font-mono font-bold">{o.trackingCode}</span>
+                    <span className="text-[var(--color-ink-muted)]">{STATUS_LABEL[o.status] || o.status}</span>
+                    <span className="mr-auto font-bold text-[var(--color-berry)]">{formatToman(o.total)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChatFocusId(o.id);
+                        setCustomerPhone(null);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      پیام درون‌برنامه‌ای
+                    </button>
+                    <a
+                      href={whatsAppUrl(o.phone, buildOrderWhatsAppText(o, 'admin'))}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1.5 rounded-lg border border-emerald-500 text-emerald-700 text-[10px] font-bold"
+                    >
+                      پیگیری در واتساپ
+                    </a>
+                  </div>
                 </li>
               ))}
             </ul>

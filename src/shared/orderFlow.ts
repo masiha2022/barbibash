@@ -24,7 +24,7 @@ export interface StockLine {
 
 export const ORDER_PIPELINE: OrderStatus[] = [
   'pending',
-  'confirmed',
+  'awaiting_payment',
   'payment_review',
   'ready_to_ship',
   'shipped',
@@ -42,7 +42,8 @@ export const PENDING_HOLD_DAYS = 3;
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   pending: 'در انتظار تأیید',
-  confirmed: 'منتظر فیش',
+  confirmed: 'منتظر پرداخت',
+  awaiting_payment: 'منتظر پرداخت',
   payment_review: 'بررسی فیش',
   ready_to_ship: 'بسته‌بندی',
   shipped: 'ارسال‌شده',
@@ -55,10 +56,12 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
  * هر انتقال خارج از این جدول باید توسط Worker رد شود.
  */
 export const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending: ['confirmed', 'cancelled'],
+  pending: ['awaiting_payment', 'confirmed', 'cancelled'],
+  /** confirmed = سازگاری سفارش‌های قدیمی؛ awaiting_payment = منتظر پرداخت */
   confirmed: ['payment_review', 'cancelled'],
-  /** confirmed در payment_review = رد فیش برای تعویض توسط مشتری */
-  payment_review: ['ready_to_ship', 'confirmed', 'cancelled'],
+  awaiting_payment: ['payment_review', 'cancelled'],
+  /** رد فیش → بازگشت به منتظر پرداخت برای تعویض فیش */
+  payment_review: ['ready_to_ship', 'awaiting_payment', 'confirmed', 'cancelled'],
   ready_to_ship: ['shipped', 'cancelled'],
   shipped: ['delivered', 'cancelled'],
   delivered: [],
@@ -70,6 +73,11 @@ export function receiptUrls(o: Pick<Order, 'paymentReceiptUrl' | 'paymentReceipt
     return o.paymentReceiptUrls.filter(Boolean).slice(0, 3);
   }
   return o.paymentReceiptUrl ? [o.paymentReceiptUrl] : [];
+}
+
+/** منتظر پرداخت/فیش (شامل confirmed قدیمی) */
+export function isAwaitingPayment(status: OrderStatus | string): boolean {
+  return status === 'awaiting_payment' || status === 'confirmed';
 }
 
 export function canTransition(from: OrderStatus, to: OrderStatus): boolean {
@@ -89,13 +97,13 @@ export function receiptWindowStart(o: Pick<Order, 'confirmedAt' | 'createdAt'>):
 }
 
 export function receiptDaysLeft(o: Order): number | null {
-  if (o.status !== 'confirmed' && o.status !== 'payment_review') return null;
+  if (!isAwaitingPayment(o.status) && o.status !== 'payment_review') return null;
   return RECEIPT_WINDOW_DAYS - daysSince(receiptWindowStart(o));
 }
 
 export function isReceiptWindowOpen(o: Order): boolean {
   if (o.status === 'payment_review') return true;
-  if (o.status !== 'confirmed') return false;
+  if (!isAwaitingPayment(o.status)) return false;
   const left = receiptDaysLeft(o);
   return left === null || left > 0;
 }
@@ -104,7 +112,8 @@ export function customerNextAction(o: Order): string {
   switch (o.status) {
     case 'pending':
       return 'منتظر تأیید فروشگاه. تا قبل از تأیید می‌توانید مشخصات را ویرایش کنید.';
-    case 'confirmed': {
+    case 'confirmed':
+    case 'awaiting_payment': {
       const left = receiptDaysLeft(o);
       if (left !== null && left <= 0) {
         return 'مهلت بارگذاری فیش تمام شده. با پشتیبانی تماس بگیرید.';
@@ -133,12 +142,13 @@ export function adminNextAction(o: Order): string {
   switch (o.status) {
     case 'pending':
       return 'موجودی را بررسی کنید → تأیید (واتساپ کارت) یا رد با علت';
-    case 'confirmed': {
+    case 'confirmed':
+    case 'awaiting_payment': {
       const n = receiptUrls(o).length;
       const left = receiptDaysLeft(o);
       if (left !== null && left <= 0) return 'مهلت فیش گذشته — رد/انقضا یا تمدید دستی';
       if (n > 0) return `${n} فیش ثبت شده — به صف بررسی بفرستید یا یادآوری کنید`;
-      return `منتظر فیش مشتری${left !== null ? ` · ${left} روز مانده` : ''}`;
+      return `منتظر پرداخت مشتری${left !== null ? ` · ${left} روز مانده` : ''}`;
     }
     case 'payment_review':
       return 'فیش را بررسی کنید → تأیید (بسته‌بندی) یا رد با علت (مشتری تعویض می‌کند)';
@@ -158,12 +168,12 @@ export function adminNextAction(o: Order): string {
 }
 
 export function canCustomerEdit(o: Order): boolean {
-  return o.status === 'pending' || o.status === 'confirmed';
+  return o.status === 'pending' || isAwaitingPayment(o.status);
 }
 
 export function canCustomerUploadReceipt(o: Order): boolean {
   if (o.status === 'payment_review') return true;
-  if (o.status === 'confirmed') return isReceiptWindowOpen(o);
+  if (isAwaitingPayment(o.status)) return isReceiptWindowOpen(o);
   return false;
 }
 
@@ -190,7 +200,9 @@ export function makeEvent(
 export function statusCustomerMessage(status: OrderStatus, extra?: string): string {
   const map: Partial<Record<OrderStatus, string>> = {
     confirmed:
-      'سفارش تأیید شد. شماره کارت از واتساپ ارسال شد؛ طی ۷ روز فیش را (تا ۳ تصویر) از حساب کاربری بارگذاری کنید.',
+      'سفارش تأیید شد. مبلغ را واریز و فیش را (تا ۳ تصویر) از حساب کاربری یا سبد بارگذاری کنید.',
+    awaiting_payment:
+      'منتظر پرداخت: مبلغ را واریز و تصویر فیش واریزی را ارسال کنید.',
     payment_review: 'فیش دریافت شد و در صف بررسی قرار گرفت.',
     ready_to_ship: 'فیش تأیید شد. سفارش برای بسته‌بندی و ارسال در صف است.',
     shipped: extra ? `سفارش ارسال شد. کد رهگیری: ${extra}` : 'سفارش ارسال شد.',
@@ -242,7 +254,7 @@ export function pipelineIndex(status: OrderStatus): number {
  * (مگر سیاست انبار جداگانه).
  */
 export function shouldReleaseStockOnCancel(from: OrderStatus): boolean {
-  return from === 'pending' || from === 'confirmed' || from === 'payment_review';
+  return from === 'pending' || from === 'confirmed' || from === 'awaiting_payment' || from === 'payment_review';
 }
 
 /**
@@ -335,7 +347,7 @@ export interface OrderMessage {
 /** مراحل استپر افقی مشتری (بدون cancelled) */
 export const CUSTOMER_STEPPER_STEPS: { id: string; label: string; statuses: OrderStatus[] }[] = [
   { id: 'register', label: 'ثبت سفارش', statuses: ['pending'] },
-  { id: 'payment', label: 'پرداخت و فیش', statuses: ['confirmed', 'payment_review'] },
+  { id: 'payment', label: 'پرداخت و فیش', statuses: ['confirmed', 'awaiting_payment', 'payment_review'] },
   { id: 'pack', label: 'تأیید و بسته‌بندی', statuses: ['ready_to_ship'] },
   { id: 'ship', label: 'ارسال با کد رهگیری', statuses: ['shipped', 'delivered'] },
 ];
@@ -396,12 +408,13 @@ export function getOrderActionMeta(o: Order): OrderActionMeta {
         adminHint: 'موجودی را بررسی کنید → تأیید یا رد با علت.',
         priority: 70,
       };
-    case 'confirmed': {
+    case 'confirmed':
+    case 'awaiting_payment': {
       const left = receiptDaysLeft(o);
       if (left !== null && left <= 0) {
         return {
           actionOwner: 'admin',
-          actionLabel: 'نوبت ادمین: مهلت فیش گذشته',
+          actionLabel: 'نوبت ادمین: مهلت پرداخت گذشته',
           customerHint: 'مهلت بارگذاری فیش تمام شده. با پشتیبانی در چت سفارش پیام بگذارید.',
           adminHint: 'مهلت فیش گذشته — رد/انقضا یا تمدید.',
           priority: 85,
@@ -418,12 +431,12 @@ export function getOrderActionMeta(o: Order): OrderActionMeta {
       }
       return {
         actionOwner: 'customer',
-        actionLabel: 'نوبت شما: آپلود فیش',
+        actionLabel: 'نوبت شما: تصویر فیش واریزی را ارسال کنید',
         customerHint:
           left !== null
-            ? `فیش واریزی را بارگذاری کنید (تا ۳ تصویر · ${left} روز مانده).`
-            : 'فیش واریزی را بارگذاری کنید (تا ۳ تصویر).',
-        adminHint: `منتظر فیش مشتری${left !== null ? ` · ${left} روز مانده` : ''}`,
+            ? `مبلغ را واریز و فیش را بارگذاری کنید (تا ۳ تصویر · ${left} روز مانده).`
+            : 'مبلغ را واریز و تصویر فیش واریزی را ارسال کنید.',
+        adminHint: `منتظر پرداخت مشتری${left !== null ? ` · ${left} روز مانده` : ''}`,
         priority: 80,
       };
     }
@@ -514,6 +527,7 @@ export function stepperState(status: OrderStatus): {
       case 'pending':
         return 0;
       case 'confirmed':
+      case 'awaiting_payment':
       case 'payment_review':
         return 1;
       case 'ready_to_ship':
@@ -564,11 +578,9 @@ export const RETURNING_SUCCESS_STATUSES: OrderStatus[] = [
   'delivered',
 ];
 
-/**
- * وضعیت منطقی «منتظر فیش» در سیستم فعلی = confirmed
- * (نام awaiting_receipt در اسناد محصول معادل confirmed است)
- */
-export const AWAITING_RECEIPT_STATUS: OrderStatus = 'confirmed';
+/** وضعیت استاندارد «منتظر پرداخت» */
+export const AWAITING_RECEIPT_STATUS: OrderStatus = 'awaiting_payment';
+export const AWAITING_PAYMENT_STATUS: OrderStatus = 'awaiting_payment';
 
 export function isReturningSuccessStatus(status: OrderStatus | string): boolean {
   return (RETURNING_SUCCESS_STATUSES as string[]).includes(status);
