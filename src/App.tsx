@@ -1,4 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCart } from './hooks/useCart';
+import { useCatalog } from './hooks/useCatalog';
+import { useCustomerSession } from './hooks/useCustomerSession';
+import { StorefrontHeader } from './components/storefront/StorefrontHeader';
+import { CatalogGrid } from './components/storefront/CatalogGrid';
+import { ProductDetailView } from './components/storefront/ProductDetailView';
+import { CheckoutView } from './components/storefront/CheckoutView';
 import {
   ArrowLeft,
   Heart,
@@ -34,7 +41,7 @@ import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { AccountPage } from './components/AccountPage';
-import { captureReferralFromUrl, getSession, POSTAL_PROFILE_SYNC_EVENT, type CustomerSession } from './utils/referral';
+import { captureReferralFromUrl, getSession } from './utils/referral';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
 import { storeUtmOnce } from './utils/tracking';
@@ -77,10 +84,7 @@ import {
   redirectLegacyQueryToPath,
 } from './utils/routes';
 
-const CART_STORAGE_KEY = 'barbibash_cart_v1';
 const THEME_STORAGE_KEY = 'barbibash_theme_v1';
-const WISHLIST_STORAGE_KEY = 'barbibash_wishlist_v1';
-const RECENT_STORAGE_KEY = 'barbibash_recent_v1';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -92,6 +96,63 @@ export default function App() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
 
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === message ? null : prev));
+    }, 2800);
+  }, []);
+
+  const {
+    cart,
+    setCart,
+    cartOpen,
+    setCartOpen,
+    cartCount,
+    cartTotal,
+    cartLines,
+    handleAddToCart,
+    handleAddMultiple,
+    handleUpdateQty,
+    handleRemoveItem,
+    clearCart,
+  } = useCart(products, showToast);
+
+  const {
+    selectedCategory,
+    setSelectedCategory,
+    selectedTag,
+    setSelectedTag,
+    selectedOrigin,
+    setSelectedOrigin,
+    onlyInStock,
+    setOnlyInStock,
+    onlyWishlist,
+    setOnlyWishlist,
+    priceMax,
+    setPriceMax,
+    searchQuery,
+    setSearchQuery,
+    searchFocused,
+    setSearchFocused,
+    sortBy,
+    setSortBy,
+    visibleCount,
+    setVisibleCount,
+    wishlistIds,
+    toggleWishlist,
+    recentIds,
+    pushRecent,
+    publishedProducts,
+    availableOrigins,
+    instantMatches,
+    tagCounts,
+    filteredProducts,
+    visibleProducts,
+    resetFilters,
+  } = useCatalog(products, showToast);
+
+
   const [view, setView] = useState<'store' | 'admin'>(() => {
     if (typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/admin') {
       return 'admin';
@@ -100,19 +161,8 @@ export default function App() {
   });
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [customerSession, setCustomerSession] = useState(() =>
-    typeof window !== 'undefined' ? getSession() : null
-  );
+  const { customerSession, setCustomerSession } = useCustomerSession();
 
-  useEffect(() => {
-    const onPostal = (ev: Event) => {
-      const detail = (ev as CustomEvent<CustomerSession>).detail;
-      if (!detail?.phone) return;
-      setCustomerSession((prev) => ({ ...(prev || detail), ...detail }));
-    };
-    window.addEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostal);
-    return () => window.removeEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostal);
-  }, []);
 
   const [isAdminSession, setIsAdminSession] = useState(() =>
     typeof window !== 'undefined' ? Boolean(getStoredAdminToken()) : false
@@ -242,59 +292,7 @@ export default function App() {
     }
   }, [view]);
 
-  // Catalog filters
-  const [selectedCategory, setSelectedCategory] = useState<'all' | CategoryId>('all');
-  const [selectedTag, setSelectedTag] = useState<'all' | 'پرفروش' | 'محبوب' | 'تخفیف ویژه'>('all');
-  const [selectedOrigin, setSelectedOrigin] = useState<string>('all');
-  const [onlyInStock, setOnlyInStock] = useState(false);
-  const [onlyWishlist, setOnlyWishlist] = useState(false);
-  const [priceMax, setPriceMax] = useState<number | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'discount-desc' | 'newest'>('featured');
-  const [visibleCount, setVisibleCount] = useState(6);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-
-  // Wishlist (persisted locally)
-  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
-    } catch {
-      // ignore storage errors
-    }
-  }, [wishlistIds]);
-
-  const [recentIds, setRecentIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(RECENT_STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentIds.slice(0, 12)));
-    } catch {
-      // ignore
-    }
-  }, [recentIds]);
-
-  const pushRecent = useCallback((productId: string) => {
-    setRecentIds((prev) => [productId, ...prev.filter((id) => id !== productId)].slice(0, 12));
-  }, []);
+  // catalog: useCatalog — after showToast
 
   // Compare selection (up to 3 products)
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -371,36 +369,10 @@ export default function App() {
 
   const [infoModalOpen, setInfoModalOpen] = useState(false);
   const [infoModalTab, setInfoModalTab] = useState<'faq' | 'about' | 'policy' | 'privacy'>('faq');
-  const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const deepLinkHandledRef = useRef(false);
 
-  // Local cart state
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed)
-        ? parsed.filter(
-            (i): i is CartItem =>
-              Boolean(i) &&
-              typeof i === 'object' &&
-              typeof i.productId === 'string' &&
-              typeof i.quantity === 'number'
-          )
-        : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    } catch {
-      // ignore storage errors
-    }
-  }, [cart]);
+  // cart: useCart — after showToast
 
   // Close instant search dropdown on outside click
   useEffect(() => {
@@ -416,12 +388,8 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, []);
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === message ? null : prev));
-    }, 2800);
-  }, []);
+  /* showToast+cart+catalog moved up */
+
 
   useEffect(() => {
     const onToast = (e: Event) => {
@@ -611,102 +579,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
-  // Storefront displays only published products (drafts remain visible inside AdminPanel)
-  const publishedProducts = useMemo(
-    () => products.filter((p) => p.published !== false),
-    [products]
-  );
-
-  const availableOrigins = useMemo(() => {
-    const set = new Set<string>();
-    publishedProducts.forEach((p) => {
-      if (p.origin && p.origin.trim()) set.add(p.origin.trim());
-    });
-    return Array.from(set);
-  }, [publishedProducts]);
-
-  const instantMatches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return publishedProducts
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.shortDescription.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          (p.origin || '').toLowerCase().includes(q) ||
-          (p.keywords || []).some((k) => k.toLowerCase().includes(q))
-      )
-      .slice(0, 5);
-  }, [publishedProducts, searchQuery]);
-
-  const matchesTagFilter = (product: Product, tagFilter: typeof selectedTag) => {
-    if (tagFilter === 'all') return true;
-    const tags = getProductTags(product);
-    if (tagFilter === 'تخفیف ویژه') {
-      return tags.includes('تخفیف ویژه') || tags.includes('تخفیف');
-    }
-    return tags.includes(tagFilter);
-  };
-
-  const tagCounts = useMemo(
-    () => ({
-      'پرفروش': publishedProducts.filter((p) => getProductTags(p).includes('پرفروش')).length,
-      'محبوب': publishedProducts.filter((p) => getProductTags(p).includes('محبوب')).length,
-      'تخفیف ویژه': publishedProducts.filter((p) => {
-        const tags = getProductTags(p);
-        return tags.includes('تخفیف ویژه') || tags.includes('تخفیف');
-      }).length,
-    }),
-    [publishedProducts]
-  );
-
-  const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = publishedProducts.filter((p) => {
-      if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
-      if (!matchesTagFilter(p, selectedTag)) return false;
-      if (selectedOrigin !== 'all' && (p.origin || '').trim() !== selectedOrigin) return false;
-      if (onlyInStock && (!p.inStock || p.stock <= 0)) return false;
-      if (priceMax !== null && p.price > priceMax) return false;
-      if (onlyWishlist && !wishlistIds.includes(p.id)) return false;
-      if (q) {
-        const tags = getProductTags(p);
-        const match =
-          p.name.toLowerCase().includes(q) ||
-          p.shortDescription.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          (p.origin || '').toLowerCase().includes(q) ||
-          tags.some((t) => t.toLowerCase().includes(q)) ||
-          (p.keywords || []).some((k) => k.toLowerCase().includes(q));
-        if (!match) return false;
-      }
-      return true;
-    });
-
-    if (sortBy === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
-    if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
-    if (sortBy === 'discount-desc') {
-      return [...list].sort(
-        (a, b) =>
-          (calcDiscountPercent(b.price, b.compareAtPrice) ?? 0) -
-          (calcDiscountPercent(a.price, a.compareAtPrice) ?? 0)
-      );
-    }
-    if (sortBy === 'newest') {
-      return [...list].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-    }
-    return [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
-  }, [publishedProducts, selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, wishlistIds, searchQuery, sortBy, priceMax]);
-
-  useEffect(() => {
-    setVisibleCount(6);
-  }, [selectedCategory, selectedTag, selectedOrigin, onlyInStock, onlyWishlist, searchQuery, sortBy, priceMax]);
-
-  const visibleProducts = useMemo(
-    () => filteredProducts.slice(0, visibleCount),
-    [filteredProducts, visibleCount]
-  );
+  // published/filtered/visible via useCatalog
 
   const flagshipProducts = useMemo(() => [] as Product[], []);
 
@@ -745,45 +618,6 @@ export default function App() {
     [publishedProducts, compareIds]
   );
 
-  const toggleWishlist = useCallback(
-    (id: string) => {
-      const product = products.find((p) => p.id === id);
-      setWishlistIds((prev) => {
-        if (prev.includes(id)) {
-          if (product) showToast(`«${product.name}» از علاقه‌مندی‌ها حذف شد.`);
-          return prev.filter((item) => item !== id);
-        }
-        if (product) showToast(`«${product.name}» به علاقه‌مندی‌ها اضافه شد.`);
-        return [...prev, id];
-      });
-    },
-    [products, showToast]
-  );
-
-  const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
-
-  const cartTotal = useMemo(() => {
-    return cart.reduce((sum, item) => {
-      const product = products.find((p) => p.id === item.productId);
-      if (!product) return sum;
-      const variant = product.variants?.find((v) => v.id === item.variantId);
-      const price = variant?.price ?? product.price;
-      return sum + price * item.quantity;
-    }, 0);
-  }, [cart, products]);
-
-  const cartLines = useMemo(() => {
-    return cart.map((item) => {
-      const product = products.find((p) => p.id === item.productId);
-      return {
-        name: product?.name || 'محصول',
-        quantity: item.quantity,
-        variantLabel: item.variantLabel,
-        price: product?.price,
-      };
-    });
-  }, [cart, products]);
-
   const toggleCompareProduct = useCallback(
     (id: string) => {
       setCompareIds((prev) => {
@@ -797,71 +631,6 @@ export default function App() {
     },
     [showToast]
   );
-
-  const handleAddToCart = (productId: string, variantId: string | undefined, quantity: number) => {
-    const product = products.find((p) => p.id === productId);
-    if (!product || !product.inStock || product.stock <= 0) {
-      showToast('این محصول در حال حاضر ناموجود است.');
-      return;
-    }
-    const variant = product.variants?.find((v) => v.id === variantId);
-
-    setCart((prev) => {
-      const idx = prev.findIndex((i) => i.productId === productId && i.variantId === variantId);
-      if (idx > -1) {
-        const next = [...prev];
-        next[idx] = {
-          ...next[idx],
-          quantity: Math.min(product.stock, next[idx].quantity + quantity),
-        };
-        return next;
-      }
-      return [...prev, { productId, variantId, variantLabel: variant?.label, quantity }];
-    });
-    api.trackEvent('cart', productId);
-    showToast(`«${product.name}» به سبد خرید اضافه شد.`);
-  };
-
-  const handleAddMultiple = (itemsToAdd: Product[]) => {
-    const valid = itemsToAdd.filter((p) => p.inStock && p.stock > 0);
-    if (valid.length === 0) return;
-    setCart((prev) => {
-      let next = [...prev];
-      for (const product of valid) {
-        const variantId = product.variants?.[0]?.id;
-        const variantLabel = product.variants?.[0]?.label;
-        const idx = next.findIndex((i) => i.productId === product.id && i.variantId === variantId);
-        if (idx > -1) {
-          next[idx] = {
-            ...next[idx],
-            quantity: Math.min(product.stock, next[idx].quantity + 1),
-          };
-        } else {
-          next.push({ productId: product.id, variantId, variantLabel, quantity: 1 });
-        }
-      }
-      return next;
-    });
-    valid.forEach((p) => api.trackEvent('cart', p.id));
-    showToast(`${toPersianDigits(valid.length)} محصول برنامه پیشنهادی به سبد خرید اضافه شد.`);
-    setCartOpen(true);
-  };
-
-  const handleUpdateQty = (productId: string, variantId: string | undefined, nextQty: number) => {
-    if (nextQty <= 0) {
-      setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
-      return;
-    }
-    setCart((prev) =>
-      prev.map((i) =>
-        i.productId === productId && i.variantId === variantId ? { ...i, quantity: nextQty } : i
-      )
-    );
-  };
-
-  const handleRemoveItem = (productId: string, variantId: string | undefined) => {
-    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
-  };
 
   const handleOrderCreated = (_order: Order) => {
     void loadStore();
@@ -1029,7 +798,7 @@ export default function App() {
           settings={settings}
           onUpdateQty={handleUpdateQty}
           onRemoveItem={handleRemoveItem}
-          onClearCart={() => setCart([])}
+          onClearCart={clearCart}
           onOrderCreated={handleOrderCreated}
         />
         {settings?.whatsappNumber ? (
@@ -2067,7 +1836,7 @@ export default function App() {
         settings={settings}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
-        onClearCart={() => setCart([])}
+        onClearCart={clearCart}
         onOrderCreated={handleOrderCreated}
       />
 {settings?.whatsappNumber ? (
