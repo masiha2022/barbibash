@@ -415,10 +415,23 @@ export function CartDrawer({
                       }}
                     />
                   </label>
-                  {receiptMsg && (
-                    <p className={`text-[11px] text-center ${receiptMsg.includes('ثبت') ? 'text-emerald-700' : 'text-red-600'}`}>
-                      {receiptMsg}
-                    </p>
+                  {receiptMsg && receiptMsg.includes('ثبت') && (
+                    <div className="rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 space-y-3 text-center">
+                      <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                        تصویر فیش واریزی با موفقیت ثبت شد و در صف بررسی ادمین قرار گرفت
+                      </p>
+                      <p className="text-[11px] text-emerald-800/80">وضعیت سفارش: در حال بررسی فیش</p>
+                      <button
+                        type="button"
+                        onClick={() => onClose()}
+                        className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer"
+                      >
+                        تأیید و بستن
+                      </button>
+                    </div>
+                  )}
+                  {receiptMsg && !receiptMsg.includes('ثبت') && (
+                    <p className="text-[11px] text-center text-red-600">{receiptMsg}</p>
                   )}
                   {receiptUploading && <p className="text-[11px] text-center text-[var(--color-ink-muted)]">در حال ارسال…</p>}
                 </div>

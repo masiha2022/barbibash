@@ -28,6 +28,8 @@ export interface ActiveOrderCalloutProps {
   paymentCardHolder?: string;
   onOpenOrders: () => void;
   onReceiptUploaded?: (order?: Order) => void;
+  /** بستن باکس بعد از آپلود موفق فیش */
+  onDismiss?: () => void;
 }
 
 export function ActiveOrderCallout({
@@ -38,6 +40,7 @@ export function ActiveOrderCallout({
   paymentCardHolder,
   onOpenOrders,
   onReceiptUploaded,
+  onDismiss,
 }: ActiveOrderCalloutProps) {
   const meta = getOrderActionMeta(order);
   const canUpload = canCustomerUploadReceipt(order);
@@ -257,9 +260,27 @@ export function ActiveOrderCallout({
               )}
 
               {done && (
-                <p className="text-xs text-center text-emerald-700 font-semibold">
-                  فیش ثبت شد و برای بررسی ادمین ارسال گردید.
-                </p>
+                <div className="rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-800 p-3.5 space-y-3 text-center">
+                  <div className="flex items-center justify-center gap-2 text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden />
+                    <p className="text-xs font-bold leading-relaxed">
+                      تصویر فیش واریزی با موفقیت ثبت شد و در صف بررسی ادمین قرار گرفت
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-emerald-800/80 dark:text-emerald-200/80">
+                    وضعیت سفارش: در حال بررسی فیش
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDismiss?.();
+                      onOpenOrders();
+                    }}
+                    className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition-colors cursor-pointer"
+                  >
+                    تأیید و بستن
+                  </button>
+                </div>
               )}
             </div>
           )}

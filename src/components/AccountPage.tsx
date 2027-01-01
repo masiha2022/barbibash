@@ -30,7 +30,7 @@ import {
   type CustomerSession,
 } from '../utils/referral';
 import type { ReferralUser } from '../types-referral';
-import { toPersianDigits } from '../utils/format';
+import { toPersianDigits, formatDateFa, formatToman } from '../utils/format';
 import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls, getOrderActionMeta, sortOrdersByActionPriority, countOrdersNeedingAction } from '../utils/orderFlow';
 import { OrderStepper } from './OrderStepper';
 import { OrderChat } from './OrderChat';
@@ -743,6 +743,26 @@ function PostalProfile({
 
 
 
+
+/** خلاصه اقلام برای نمای بسته کارت سفارش */
+function summarizeOrderItems(items?: Array<{ name: string; quantity: number }>): string {
+  if (!items || items.length === 0) return '';
+  const first = items[0];
+  const q = first.quantity > 1 ? ` × ${toPersianDigits(first.quantity)}` : '';
+  const name = first.name.length > 32 ? `${first.name.slice(0, 32)}…` : first.name;
+  if (items.length === 1) return `${name}${q}`;
+  return `${name}${q} و ${toPersianDigits(items.length - 1)} کالای دیگر`;
+}
+
+function formatShippingMethodFa(method?: string): string {
+  const map: Record<string, string> = {
+    post: 'پست پیشتاز',
+    tipax: 'تیپاکس',
+    courier: 'پیک',
+  };
+  return method ? map[method] || method : '—';
+}
+
 function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp?: string }) {
   type Row = {
     id: string;
@@ -983,36 +1003,80 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                     setOpenId(isOpen ? null : o.id);
                     if (!isOpen) startEdit(o);
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-right hover:bg-[var(--color-surface-muted)]/60 cursor-pointer"
+                  className="w-full px-3 py-3 text-xs text-right hover:bg-[var(--color-surface-muted)]/60 cursor-pointer space-y-1.5"
                 >
-                  <span className="font-mono font-bold text-[var(--color-berry)] shrink-0">
-                    {o.trackingCode}
-                  </span>
-                  <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
-                    {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || o.status}
-                  </span>
-                  {(() => {
-                    const left = receiptDaysLeft(o as never);
-                    if (left === null || o.status === 'payment_review') return null;
-                    return (
-                      <span className={`shrink-0 text-[10px] font-bold ${left <= 2 ? 'text-amber-700' : 'text-[var(--color-ink-muted)]'}`}>
-                        {left > 0 ? `${left} روز` : 'مهلت تمام'}
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-[var(--color-berry)] shrink-0">
+                      {o.trackingCode}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
+                      {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || statusFa[o.status] || o.status}
+                    </span>
+                    {(() => {
+                      const left = receiptDaysLeft(o as never);
+                      if (left === null || o.status === 'payment_review') return null;
+                      return (
+                        <span className={`shrink-0 text-[10px] font-bold ${left <= 2 ? 'text-amber-700' : 'text-[var(--color-ink-muted)]'}`}>
+                          {left > 0 ? `${toPersianDigits(left)} روز` : 'مهلت تمام'}
+                        </span>
+                      );
+                    })()}
+                    <span className="font-bold tabular-nums shrink-0 mr-auto">
+                      {formatToman(o.total || 0)}
+                    </span>
+                    <span className="text-[var(--color-ink-muted)] text-[10px] shrink-0" aria-hidden>
+                      {isOpen ? '▲' : '▼'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--color-ink-muted)]">
+                    {o.createdAt ? (
+                      <span className="tabular-nums">
+                        {formatDateFa(o.createdAt)}
                       </span>
-                    );
-                  })()}
-                  <span className="truncate text-[10px] text-[var(--color-ink-muted)] min-w-0 flex-1 text-right">
-                    {actionMeta.actionLabel}
-                  </span>
-                  <span className="font-bold tabular-nums shrink-0">
-                    {(o.total || 0).toLocaleString('fa-IR')}
-                  </span>
-                  <span className="text-[var(--color-ink-muted)] text-[10px] shrink-0">
-                    {isOpen ? '▲' : '▼'}
-                  </span>
+                    ) : null}
+                    {summarizeOrderItems(o.items) ? (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="truncate min-w-0 max-w-full text-[var(--color-ink)] font-medium">
+                          {summarizeOrderItems(o.items)}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                  {o.postalTrackingNumber ? (
+                    <div
+                      className="flex items-center gap-1.5 text-[10px]"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <span className="text-[var(--color-ink-muted)]">کد رهگیری پستی:</span>
+                      <span className="font-mono font-bold text-[var(--color-ink)] tabular-nums" dir="ltr">
+                        {o.postalTrackingNumber}
+                      </span>
+                      <button
+                        type="button"
+                        className="px-1.5 py-0.5 rounded border border-[var(--color-line)] text-[9px] font-bold text-[var(--color-berry)] cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void navigator.clipboard?.writeText(String(o.postalTrackingNumber || '')).then(
+                            () => setMsg('کد رهگیری پستی کپی شد'),
+                            () => setMsg('کپی ناموفق بود')
+                          );
+                        }}
+                      >
+                        کپی
+                      </button>
+                    </div>
+                  ) : null}
+                  {actionMeta.actionLabel ? (
+                    <p className="text-[10px] text-[var(--color-berry)] font-semibold truncate">
+                      {actionMeta.actionLabel}
+                    </p>
+                  ) : null}
                 </button>
 
                 {isOpen && (
-                  <div className="px-3 pb-3 space-y-2 border-t border-[var(--color-line)]/60 bg-[var(--color-surface-muted)]/30">
+                  <div className="px-3 pb-3 space-y-3 border-t border-[var(--color-line)]/60 bg-[var(--color-surface-muted)]/30">
                     <p className="text-[11px] leading-relaxed pt-2 text-[var(--color-ink)]">
                       <span className="font-bold text-[var(--color-berry)]">اقدام شما: </span>
                       {customerNextAction(o as never)}
@@ -1047,22 +1111,77 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                         {alert}
                       </p>
                     )}
-                    {(o.timeline || []).filter((e) => !e.internal).slice(-4).length > 0 && (
-                        <ul className="text-[10px] text-[var(--color-ink-muted)] space-y-0.5 border-r-2 border-[var(--color-line)] pr-2">
+
+                    {/* اقلام */}
+                    {o.items && o.items.length > 0 && (
+                      <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-2.5 space-y-1.5">
+                        <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">جزئیات اقلام</p>
+                        <ul className="space-y-1">
+                          {o.items.map((it, idx) => (
+                            <li key={idx} className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-ink)]">
+                              <span className="min-w-0 truncate">{it.name}</span>
+                              <span className="tabular-nums shrink-0 font-semibold">
+                                × {toPersianDigits(it.quantity)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* گیرنده و ارسال */}
+                    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-2.5 space-y-1 text-[11px]">
+                      <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">گیرنده و ارسال</p>
+                      <p className="text-[var(--color-ink)]">
+                        <span className="text-[var(--color-ink-muted)]">نام: </span>
+                        {o.customerName || '—'}
+                      </p>
+                      <p className="text-[var(--color-ink)] leading-relaxed">
+                        <span className="text-[var(--color-ink-muted)]">آدرس: </span>
+                        {[o.city, o.address, o.postalCode ? `کدپستی ${o.postalCode}` : '']
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
+                      </p>
+                      <p className="text-[var(--color-ink)]">
+                        <span className="text-[var(--color-ink-muted)]">روش ارسال: </span>
+                        {formatShippingMethodFa(o.shippingMethod)}
+                      </p>
+                      {o.postalTrackingNumber ? (
+                        <p className="flex flex-wrap items-center gap-1.5 text-[var(--color-ink)]">
+                          <span className="text-[var(--color-ink-muted)]">کد رهگیری پستی:</span>
+                          <span className="font-mono font-bold" dir="ltr">{o.postalTrackingNumber}</span>
+                          <button
+                            type="button"
+                            className="px-1.5 py-0.5 rounded border border-[var(--color-line)] text-[9px] font-bold text-[var(--color-berry)] cursor-pointer"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(String(o.postalTrackingNumber || '')).then(
+                                () => setMsg('کد رهگیری پستی کپی شد'),
+                                () => setMsg('کپی ناموفق بود')
+                              );
+                            }}
+                          >
+                            کپی
+                          </button>
+                        </p>
+                      ) : null}
+                    </div>
+
+                    {/* تاریخچه وضعیت */}
+                    {(o.timeline || []).filter((e) => !e.internal).length > 0 && (
+                      <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-2.5 space-y-1.5">
+                        <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">تاریخچه وضعیت</p>
+                        <ul className="text-[10px] text-[var(--color-ink-muted)] space-y-1 border-r-2 border-[var(--color-line)] pr-2">
                           {(o.timeline || [])
                             .filter((e) => !e.internal)
-                            .slice(-4)
                             .map((e, i) => (
                               <li key={i}>
-                                {new Date(e.at).toLocaleDateString('fa-IR')} — {e.message}
+                                <span className="tabular-nums">{formatDateFa(e.at)}</span>
+                                {' — '}
+                                {e.message}
                               </li>
                             ))}
                         </ul>
-                      )}
-                    {o.items && o.items.length > 0 && (
-                      <p className="text-[11px] text-[var(--color-ink-muted)] pt-1">
-                        {o.items.map((it) => `${it.name}×${it.quantity}`).join(' · ')}
-                      </p>
+                      </div>
                     )}
                     {canEdit && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
@@ -1111,42 +1230,71 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                         </div>
                       </div>
                     )}
-                    {canReceipt && (
-                      <div className="flex gap-1.5 pt-1">
-                        {[0, 1, 2].map((slot) => {
-                          const url = recs[slot];
-                          const busy = uploading?.id === o.id && uploading.slot === slot;
-                          return (
-                            <label
-                              key={slot}
-                              className="relative w-14 h-14 rounded-lg border border-dashed border-[var(--color-line)] overflow-hidden cursor-pointer bg-white dark:bg-[var(--color-surface)]"
-                            >
-                              {url ? (
-                                <img src={url} alt="" className="w-full h-full object-cover" />
-                              ) : (
-                                <span className="absolute inset-0 flex items-center justify-center text-[9px] text-[var(--color-ink-muted)]">
-                                  +
+                    {/* فیش‌های آپلودشده + آپلود */}
+                    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-2.5 space-y-2">
+                      <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">فیش‌های واریزی</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {recs.map((url, idx) => (
+                          <a
+                            key={`r-${idx}`}
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="relative w-16 h-16 rounded-lg border border-[var(--color-line)] overflow-hidden bg-[var(--color-surface-muted)]"
+                            title="بزرگ‌نمایی فیش"
+                          >
+                            <img src={url} alt={`فیش ${toPersianDigits(idx + 1)}`} className="w-full h-full object-cover" />
+                          </a>
+                        ))}
+                        {canReceipt &&
+                          [0, 1, 2].map((slot) => {
+                            if (recs[slot]) return null;
+                            const busy = uploading?.id === o.id && uploading.slot === slot;
+                            return (
+                              <label
+                                key={`u-${slot}`}
+                                className="relative w-16 h-16 rounded-lg border border-dashed border-[var(--color-line)] overflow-hidden cursor-pointer bg-[var(--color-surface-muted)]/50"
+                              >
+                                <span className="absolute inset-0 flex items-center justify-center text-[10px] text-[var(--color-ink-muted)] font-bold">
+                                  + فیش
                                 </span>
-                              )}
-                              <input
-                                type="file"
-                                className="hidden"
-                                disabled={!!uploading}
-                                accept={RECEIPT_ACCEPT}
-                                onChange={(e) => void onFile(o.id, slot, e.target.files?.[0] || null, e.target)}
-                              />
-
-                              {busy && (
-                                <span className="absolute inset-0 bg-black/40 text-white text-[9px] flex items-center justify-center">
-                                  …
-                                </span>
-                              )}
-                            </label>
-                          );
-                        })}
-                        <span className="text-[10px] text-[var(--color-ink-muted)] self-center">فیش (تا ۳)</span>
+                                <input
+                                  type="file"
+                                  className="sr-only"
+                                  disabled={!!uploading}
+                                  accept={RECEIPT_ACCEPT}
+                                  onChange={(e) => void onFile(o.id, slot, e.target.files?.[0] || null, e.target)}
+                                />
+                                {busy && (
+                                  <span className="absolute inset-0 bg-black/40 text-white text-[9px] flex items-center justify-center">
+                                    …
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        {!canReceipt && recs.length === 0 && (
+                          <span className="text-[10px] text-[var(--color-ink-muted)]">فیشی ثبت نشده</span>
+                        )}
                       </div>
-                    )}
+                      {msg && msg.includes('فیش') && (
+                        <div className="rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 p-2.5 space-y-2">
+                          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                            تصویر فیش واریزی با موفقیت ثبت شد و در صف بررسی ادمین قرار گرفت
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMsg('');
+                              setOpenId(null);
+                            }}
+                            className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                          >
+                            تأیید و بستن
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </li>
