@@ -1160,13 +1160,6 @@ export default function App() {
             >
               مجله سلامت
             </button>
-            <button
-              type="button"
-              onClick={() => setTrackOpen(true)}
-              className="hover:text-[var(--color-ink)] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              پیگیری سفارش
-            </button>
           </nav>
 
           {/* Zone 3: 1 primary action */}
@@ -1213,16 +1206,6 @@ export default function App() {
               className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
             >
               مجله سلامت
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setTrackOpen(true);
-              }}
-              className="text-right py-2.5 border-b border-[var(--color-surface-muted)] dark:border-[var(--color-line)] cursor-pointer"
-            >
-              پیگیری سفارش
             </button>
             <button
               type="button"
@@ -2003,7 +1986,6 @@ export default function App() {
               <button type="button" onClick={() => scrollToSection('products')} className="hover:text-[var(--color-berry)] cursor-pointer">فروشگاه</button>
               <button type="button" onClick={openAdvisorPage} className="hover:text-[var(--color-berry)] cursor-pointer">مشاور هوشمند</button>
               <button type="button" onClick={openJournalPage} className="hover:text-[var(--color-berry)] cursor-pointer">مجله</button>
-              <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[var(--color-berry)] cursor-pointer">پیگیری سفارش</button>
               <button type="button" onClick={() => { openAccountPage(); }} className="font-semibold text-[var(--color-berry)] hover:underline cursor-pointer text-[var(--color-berry)] hover:underline cursor-pointer">حساب من</button>
               <button type="button" onClick={() => openInfoModal('faq')} className="hover:text-[var(--color-berry)] cursor-pointer">سوالات متداول</button>
             </nav>

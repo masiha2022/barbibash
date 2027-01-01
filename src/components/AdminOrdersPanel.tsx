@@ -3,7 +3,7 @@
  */
 import { useMemo, useState, useCallback } from 'react';
 import {
-  Search, Phone, MapPin, Receipt, Truck, Check, Ban, X, Download, User, Bell,
+  Search, Phone, MapPin, Receipt, Truck, Check, Ban, X, Download, User, Bell, RefreshCw,
 } from 'lucide-react';
 import { api } from '../api';
 import type { Order, OrderStatus } from '../types';
@@ -150,6 +150,20 @@ export function AdminOrdersPanel({
   const [customerPhone, setCustomerPhone] = useState<string | null>(null);
   const [rejectReasonId, setRejectReasonId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshOrders = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const list = await api.listOrders();
+      setOrders(Array.isArray(list) ? list : []);
+      onNotify('لیست سفارش‌ها به‌روز شد');
+    } catch (e) {
+      onNotify(e instanceof Error ? e.message : 'خطا در بازخوانی سفارش‌ها');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [setOrders, onNotify]);
 
   const queueId: QueueId = useMemo(() => {
     if (QUEUES.some((q) => q.id === orderStatusFilter)) return orderStatusFilter as QueueId;
@@ -357,6 +371,16 @@ export function AdminOrdersPanel({
             className="w-full pr-8 pl-2 py-1.5 rounded-lg border border-[var(--color-line)] text-xs"
           />
         </div>
+        <button
+          type="button"
+          onClick={() => void refreshOrders()}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--color-berry)] text-[var(--color-berry)] bg-white dark:bg-[var(--color-surface)] hover:bg-[var(--color-berry)] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+          title="بازخوانی لیست سفارش‌ها"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          {refreshing ? '…' : 'بازخوانی'}
+        </button>
         {queueId === 'confirmed' && (
           <button type="button" onClick={remindAll} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
             <Bell className="w-3.5 h-3.5" /> یادآوری گروهی
