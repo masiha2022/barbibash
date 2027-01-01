@@ -303,3 +303,251 @@ export function releaseStockLines(
 export function isPendingHoldExpired(o: Pick<Order, 'status' | 'createdAt'>): boolean {
   return o.status === 'pending' && daysSince(o.createdAt) >= PENDING_HOLD_DAYS;
 }
+
+
+/* -------------------------------------------------------------------------- */
+/* موتور نوبت‌دهی پینگ‌پونگ — actionOwner / priority / stepper               */
+/* -------------------------------------------------------------------------- */
+
+export type ActionOwner = 'customer' | 'admin' | 'none';
+
+export interface OrderActionMeta {
+  actionOwner: ActionOwner;
+  /** برچسب کوتاه برای بج و کارت */
+  actionLabel: string;
+  /** توضیح یک‌خطی برای مشتری */
+  customerHint: string;
+  /** توضیح یک‌خطی برای ادمین */
+  adminHint: string;
+  /** امتیاز اولویت — عدد بالاتر = بالاتر در لیست */
+  priority: number;
+}
+
+export interface OrderMessage {
+  id: string;
+  sender: 'customer' | 'admin';
+  text: string;
+  createdAt: string;
+  readByCustomer?: boolean;
+  readByAdmin?: boolean;
+}
+
+/** مراحل استپر افقی مشتری (بدون cancelled) */
+export const CUSTOMER_STEPPER_STEPS: { id: string; label: string; statuses: OrderStatus[] }[] = [
+  { id: 'register', label: 'ثبت سفارش', statuses: ['pending'] },
+  { id: 'payment', label: 'پرداخت و فیش', statuses: ['confirmed', 'payment_review'] },
+  { id: 'pack', label: 'تأیید و بسته‌بندی', statuses: ['ready_to_ship'] },
+  { id: 'ship', label: 'ارسال با کد رهگیری', statuses: ['shipped', 'delivered'] },
+];
+
+function hasUnreadFor(o: Order, who: 'customer' | 'admin'): boolean {
+  const msgs = (o as Order & { messages?: OrderMessage[] }).messages;
+  if (!Array.isArray(msgs) || msgs.length === 0) return false;
+  if (who === 'customer') {
+    return msgs.some((m) => m.sender === 'admin' && !m.readByCustomer);
+  }
+  return msgs.some((m) => m.sender === 'customer' && !m.readByAdmin);
+}
+
+function unreadCountFor(o: Order, who: 'customer' | 'admin'): number {
+  const msgs = (o as Order & { messages?: OrderMessage[] }).messages;
+  if (!Array.isArray(msgs)) return 0;
+  if (who === 'customer') {
+    return msgs.filter((m) => m.sender === 'admin' && !m.readByCustomer).length;
+  }
+  return msgs.filter((m) => m.sender === 'customer' && !m.readByAdmin).length;
+}
+
+/**
+ * منبع حقیقت نوبت اقدام برای هر سفارش.
+ * پیام خوانده‌نشده می‌تواند actionOwner را به طرف مقابل بکشد حتی اگر وضعیت پایدار باشد.
+ */
+export function getOrderActionMeta(o: Order): OrderActionMeta {
+  const unreadCust = hasUnreadFor(o, 'customer');
+  const unreadAdmin = hasUnreadFor(o, 'admin');
+  const nRec = receiptUrls(o).length;
+
+  // پیام خوانده‌نشده اولویت روی وضعیت دارد (چت پینگ‌پونگ)
+  if (unreadCust && o.status !== 'cancelled' && o.status !== 'delivered') {
+    return {
+      actionOwner: 'customer',
+      actionLabel: 'نوبت شما: پاسخ به پیام ادمین',
+      customerHint: 'پیام جدیدی از فروشگاه دارید — پاسخ دهید.',
+      adminHint: 'منتظر پاسخ مشتری به پیام.',
+      priority: 90 + unreadCountFor(o, 'customer'),
+    };
+  }
+  if (unreadAdmin && o.status !== 'cancelled' && o.status !== 'delivered') {
+    return {
+      actionOwner: 'admin',
+      actionLabel: 'نوبت ادمین: پاسخ به پیام مشتری',
+      customerHint: 'پیام شما ارسال شد؛ منتظر پاسخ فروشگاه باشید.',
+      adminHint: 'پیام جدید مشتری — پاسخ دهید.',
+      priority: 88 + unreadCountFor(o, 'admin'),
+    };
+  }
+
+  switch (o.status) {
+    case 'pending':
+      return {
+        actionOwner: 'admin',
+        actionLabel: 'نوبت ادمین: تأیید یا رد سفارش',
+        customerHint: 'منتظر تأیید فروشگاه. تا قبل از تأیید می‌توانید مشخصات را ویرایش کنید.',
+        adminHint: 'موجودی را بررسی کنید → تأیید یا رد با علت.',
+        priority: 70,
+      };
+    case 'confirmed': {
+      const left = receiptDaysLeft(o);
+      if (left !== null && left <= 0) {
+        return {
+          actionOwner: 'admin',
+          actionLabel: 'نوبت ادمین: مهلت فیش گذشته',
+          customerHint: 'مهلت بارگذاری فیش تمام شده. با پشتیبانی در چت سفارش پیام بگذارید.',
+          adminHint: 'مهلت فیش گذشته — رد/انقضا یا تمدید.',
+          priority: 85,
+        };
+      }
+      if (nRec > 0) {
+        return {
+          actionOwner: 'admin',
+          actionLabel: 'نوبت ادمین: ارسال به صف بررسی فیش',
+          customerHint: 'فیش ثبت شد. در صورت نیاز می‌توانید تصویر را عوض کنید.',
+          adminHint: `${nRec} فیش ثبت شده — به صف بررسی بفرستید.`,
+          priority: 75,
+        };
+      }
+      return {
+        actionOwner: 'customer',
+        actionLabel: 'نوبت شما: آپلود فیش',
+        customerHint:
+          left !== null
+            ? `فیش واریزی را بارگذاری کنید (تا ۳ تصویر · ${left} روز مانده).`
+            : 'فیش واریزی را بارگذاری کنید (تا ۳ تصویر).',
+        adminHint: `منتظر فیش مشتری${left !== null ? ` · ${left} روز مانده` : ''}`,
+        priority: 80,
+      };
+    }
+    case 'payment_review':
+      return {
+        actionOwner: 'admin',
+        actionLabel: 'نوبت ادمین: بررسی واریزی',
+        customerHint: 'فیش در صف بررسی است. تا اعلام نتیجه اقدامی لازم نیست.',
+        adminHint: 'فیش را بررسی کنید → تأیید یا رد با علت.',
+        priority: 95,
+      };
+    case 'ready_to_ship':
+      return {
+        actionOwner: 'admin',
+        actionLabel: 'نوبت ادمین: بسته‌بندی و کد رهگیری',
+        customerHint: 'فیش تأیید شد؛ سفارش در حال بسته‌بندی است.',
+        adminHint: 'بسته‌بندی + ثبت ارسال و کد رهگیری.',
+        priority: 72,
+      };
+    case 'shipped':
+      return {
+        actionOwner: o.postalTrackingNumber ? 'none' : 'admin',
+        actionLabel: o.postalTrackingNumber
+          ? 'در انتظار تحویل'
+          : 'نوبت ادمین: ثبت کد رهگیری',
+        customerHint: o.postalTrackingNumber
+          ? `ارسال شد · رهگیری: ${o.postalTrackingNumber}`
+          : 'مرسوله در حال ارسال است.',
+        adminHint: o.postalTrackingNumber
+          ? 'پس از تحویل، سفارش را تکمیل کنید'
+          : 'کد رهگیری را ثبت کنید',
+        priority: o.postalTrackingNumber ? 20 : 60,
+      };
+    case 'delivered':
+      return {
+        actionOwner: 'none',
+        actionLabel: 'تکمیل‌شده',
+        customerHint: 'تحویل شد. سپاس از خرید شما.',
+        adminHint: 'بایگانی',
+        priority: 0,
+      };
+    case 'cancelled':
+      return {
+        actionOwner: 'none',
+        actionLabel: 'لغو‌شده',
+        customerHint: o.customerMessage || o.cancelReason || 'سفارش لغو شده است.',
+        adminHint: 'لغو شده',
+        priority: 0,
+      };
+    default:
+      return {
+        actionOwner: 'none',
+        actionLabel: STATUS_LABEL[o.status] || String(o.status),
+        customerHint: customerNextAction(o),
+        adminHint: adminNextAction(o),
+        priority: 10,
+      };
+  }
+}
+
+/** اولویت مرتب‌سازی لیست — بالاتر = فوری‌تر */
+export function getOrderActionPriority(o: Order): number {
+  return getOrderActionMeta(o).priority;
+}
+
+export function sortOrdersByActionPriority<T extends Order>(list: T[]): T[] {
+  return [...list].sort((a, b) => getOrderActionPriority(b) - getOrderActionPriority(a));
+}
+
+/** تعداد سفارش‌هایی که نوبت اقدام با `owner` است */
+export function countOrdersNeedingAction(
+  orders: Order[],
+  owner: 'customer' | 'admin'
+): number {
+  return orders.filter((o) => getOrderActionMeta(o).actionOwner === owner).length;
+}
+
+export function stepperState(status: OrderStatus): {
+  activeIndex: number;
+  completed: boolean[];
+  cancelled: boolean;
+} {
+  if (status === 'cancelled') {
+    return { activeIndex: -1, completed: [false, false, false, false], cancelled: true };
+  }
+  const idx = (() => {
+    switch (status) {
+      case 'pending':
+        return 0;
+      case 'confirmed':
+      case 'payment_review':
+        return 1;
+      case 'ready_to_ship':
+        return 2;
+      case 'shipped':
+      case 'delivered':
+        return 3;
+      default:
+        return 0;
+    }
+  })();
+  const completed = CUSTOMER_STEPPER_STEPS.map((_, i) => i < idx || (i === idx && status === 'delivered'));
+  if (status === 'delivered') {
+    return { activeIndex: 3, completed: [true, true, true, true], cancelled: false };
+  }
+  return {
+    activeIndex: idx,
+    completed: CUSTOMER_STEPPER_STEPS.map((_, i) => i < idx),
+    cancelled: false,
+  };
+}
+
+export const QUICK_REPLIES_ADMIN = [
+  'فیش تأیید شد',
+  'لطفاً تصویر واضح‌تر فیش را بفرستید',
+  'کد پستی ناقص است',
+  'آدرس را کامل‌تر بنویسید',
+  'موجودی تأمین شد؛ سفارش تأیید می‌شود',
+] as const;
+
+export const QUICK_REPLIES_CUSTOMER = [
+  'فیش را بارگذاری کردم',
+  'آدرس اصلاح شد',
+  'زمان ارسال کی است؟',
+  'تصویر جدید فیش ارسال شد',
+  'ممنون، منتظر می‌مانم',
+] as const;

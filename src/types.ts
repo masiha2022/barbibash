@@ -78,6 +78,15 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
+export interface OrderMessage {
+  id: string;
+  sender: 'customer' | 'admin';
+  text: string;
+  createdAt: string;
+  readByCustomer?: boolean;
+  readByAdmin?: boolean;
+}
+
 export interface OrderItem {
   productId: string;
   name: string;
@@ -134,6 +143,8 @@ export interface Order {
   stockReserved?: boolean;
   /** آزادسازی رزرو انجام شده — جلوگیری از double-release */
   stockReleased?: boolean;
+  /** گفت‌وگوی درون‌سفارشی مشتری ↔ ادمین */
+  messages?: OrderMessage[];
 }
 
 export interface Review {

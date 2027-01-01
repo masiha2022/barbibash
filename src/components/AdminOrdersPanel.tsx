@@ -15,9 +15,14 @@ import {
   receiptUrls,
   RECEIPT_WINDOW_DAYS,
   STATUS_LABEL,
+  getOrderActionMeta,
+  sortOrdersByActionPriority,
+  countOrdersNeedingAction,
 } from '../utils/orderFlow';
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 import { openWhatsApp } from '../utils/whatsapp';
+import { OrderChat } from './OrderChat';
+import { getStoredAdminToken } from '../api';
 
 type QueueId = 'pending' | 'confirmed' | 'payment_review' | 'ready_to_ship' | 'shipped' | 'archive';
 
@@ -188,10 +193,17 @@ export function AdminOrdersPanel({
     return c;
   }, [displayOrders]);
 
+  const [onlyMyAction, setOnlyMyAction] = useState(false);
+
+  const adminActionCount = useMemo(
+    () => countOrdersNeedingAction(displayOrders, 'admin'),
+    [displayOrders]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const statuses = QUEUES.find((x) => x.id === queueId)!.statuses;
-    return displayOrders
+    let list = displayOrders
       .filter((o) => statuses.includes(o.status))
       .filter((o) => {
         if (!q) return true;
@@ -200,9 +212,12 @@ export function AdminOrdersPanel({
           o.customerName?.toLowerCase().includes(q) ||
           o.phone?.includes(q)
         );
-      })
-      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  }, [displayOrders, queueId, query]);
+      });
+    if (onlyMyAction) {
+      list = list.filter((o) => getOrderActionMeta(o).actionOwner === 'admin');
+    }
+    return sortOrdersByActionPriority(list);
+  }, [displayOrders, queueId, query, onlyMyAction]);
 
   const customerOrders = useMemo(() => {
     if (!customerPhone) return [];
@@ -381,6 +396,23 @@ export function AdminOrdersPanel({
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           {refreshing ? '…' : 'بازخوانی'}
         </button>
+        <button
+          type="button"
+          onClick={() => setOnlyMyAction((v) => !v)}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+            onlyMyAction
+              ? 'bg-amber-500 text-white border-amber-500'
+              : 'border-[var(--color-line)] text-[var(--color-ink)]'
+          }`}
+        >
+          فقط منتظر اقدام من
+          {adminActionCount > 0 && (
+            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center">
+              {toPersianDigits(adminActionCount)}
+            </span>
+          )}
+        </button>
+
         {queueId === 'confirmed' && (
           <button type="button" onClick={remindAll} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
             <Bell className="w-3.5 h-3.5" /> یادآوری گروهی
@@ -457,9 +489,9 @@ export function AdminOrdersPanel({
 
                   <span
                     className="text-[10px] text-[var(--color-ink-muted)] truncate max-w-[220px] hidden lg:inline"
-                    title={adminNextAction(ord)}
+                    title={getOrderActionMeta(ord).adminHint}
                   >
-                    {adminNextAction(ord)}
+                    {getOrderActionMeta(ord).actionLabel}
                   </span>
                   {queueId !== 'ready_to_ship' && (
                     <span className="font-extrabold text-[var(--color-berry)] tabular-nums shrink-0">{formatToman(ord.total)}</span>
@@ -545,6 +577,20 @@ export function AdminOrdersPanel({
                     </p>
                     <p className="text-[var(--color-ink)] font-medium">{itemsSummary(ord.items)}</p>
                     {ord.notes && <p className="text-[var(--color-ink-muted)]">یادداشت مشتری: {ord.notes}</p>}
+                    <div className="mt-2">
+                      <OrderChat
+                        orderId={ord.id}
+                        role="admin"
+                        adminToken={getStoredAdminToken()}
+                        messages={ord.messages || []}
+                        onMessagesChange={(msgs) => {
+                          setOrders((prev) =>
+                            prev.map((x) => (x.id === ord.id ? { ...x, messages: msgs } : x))
+                          );
+                          onNotify('پیام ثبت شد');
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
 

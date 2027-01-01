@@ -30,7 +30,10 @@ import {
 } from '../utils/referral';
 import type { ReferralUser } from '../types-referral';
 import { toPersianDigits } from '../utils/format';
-import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls } from '../utils/orderFlow';
+import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls, getOrderActionMeta, sortOrdersByActionPriority, countOrdersNeedingAction } from '../utils/orderFlow';
+import { OrderStepper } from './OrderStepper';
+import { OrderChat } from './OrderChat';
+import type { OrderMessage } from '../types';
 
 interface Props {
   onBack: () => void;
@@ -574,11 +577,12 @@ function OrdersList({ phone }: { phone: string }) {
     customerMessage?: string;
     cancelReason?: string;
     items?: Array<{ name: string; quantity: number }>;
+    messages?: OrderMessage[];
   };
   const [orders, setOrders] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
-  const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
+  const [filter, setFilter] = useState<'all' | 'active' | 'done' | 'action'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [uploading, setUploading] = useState<{ id: string; slot: number } | null>(null);
   const [msg, setMsg] = useState('');
@@ -621,11 +625,29 @@ function OrdersList({ phone }: { phone: string }) {
     void load();
   }, [phone]);
 
-  const filtered = orders.filter((o) => {
-    if (filter === 'active') return !['delivered', 'cancelled'].includes(o.status);
-    if (filter === 'done') return ['delivered', 'cancelled'].includes(o.status);
-    return true;
-  });
+  const actionNeededCount = countOrdersNeedingAction(orders as never, 'customer');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('barbibash_order_badge_v1', String(actionNeededCount));
+      window.dispatchEvent(
+        new CustomEvent('barbibash-order-badge', {
+          detail: { count: actionNeededCount },
+        })
+      );
+    } catch {
+      /* ignore */
+    }
+  }, [actionNeededCount]);
+
+  const filtered = sortOrdersByActionPriority(
+    orders.filter((o) => {
+      if (filter === 'active') return !['delivered', 'cancelled'].includes(o.status);
+      if (filter === 'done') return ['delivered', 'cancelled'].includes(o.status);
+      if (filter === 'action') return getOrderActionMeta(o as never).actionOwner === 'customer';
+      return true;
+    }) as never
+  ) as typeof orders;
 
   const receipts = (o: Row) =>
     (Array.isArray(o.paymentReceiptUrls) && o.paymentReceiptUrls.length
@@ -732,6 +754,7 @@ function OrdersList({ phone }: { phone: string }) {
           {(
             [
               ['all', 'همه'],
+              ['action', actionNeededCount > 0 ? `نوبت من (${actionNeededCount})` : 'نوبت من'],
               ['active', 'جاری'],
               ['done', 'بایگانی'],
             ] as const
@@ -764,6 +787,7 @@ function OrdersList({ phone }: { phone: string }) {
             const canReceipt = canCustomerUploadReceipt(o as never);
             const canEdit = canCustomerEdit(o as never);
             const recs = receipts(o);
+            const actionMeta = getOrderActionMeta(o as never);
             const alert = o.customerMessage || o.cancelReason;
             return (
               <li key={o.id}>
@@ -791,7 +815,7 @@ function OrdersList({ phone }: { phone: string }) {
                     );
                   })()}
                   <span className="truncate text-[10px] text-[var(--color-ink-muted)] min-w-0 flex-1 text-right">
-                    {customerNextAction(o as never)}
+                    {actionMeta.actionLabel}
                   </span>
                   <span className="font-bold tabular-nums shrink-0">
                     {(o.total || 0).toLocaleString('fa-IR')}
@@ -807,30 +831,19 @@ function OrdersList({ phone }: { phone: string }) {
                       <span className="font-bold text-[var(--color-berry)]">اقدام شما: </span>
                       {customerNextAction(o as never)}
                     </p>
+                    <OrderChat
+                      orderId={o.id}
+                      role="customer"
+                      phone={phone}
+                      messages={o.messages || []}
+                      onMessagesChange={(msgs) => {
+                        setOrders((prev) =>
+                          prev.map((x) => (x.id === o.id ? { ...x, messages: msgs } : x))
+                        );
+                      }}
+                    />
                     {o.status !== 'cancelled' && (
-                      <div className="flex items-center gap-1 pt-1 overflow-x-auto">
-                        {ORDER_PIPELINE.map((st: (typeof ORDER_PIPELINE)[number], i: number) => {
-                          const cur = pipelineIndex(o.status as never);
-                          const done = cur >= i;
-                          const active = cur === i;
-                          return (
-                            <div key={st} className="flex items-center gap-1 shrink-0">
-                              {i > 0 && <span className={`w-3 h-px ${done ? 'bg-[var(--color-berry)]' : 'bg-[var(--color-line)]'}`} />}
-                              <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded-full border ${
-                                  active
-                                    ? 'border-[var(--color-berry)] text-[var(--color-berry)] font-bold bg-[var(--color-berry)]/10'
-                                    : done
-                                      ? 'border-emerald-300 text-emerald-700'
-                                      : 'border-[var(--color-line)] text-[var(--color-ink-muted)]'
-                                }`}
-                              >
-                                {STATUS_LABEL[st]}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <OrderStepper status={o.status} order={o as never} />
                     )}
                     {alert && o.status === 'cancelled' && (
                       <p className="text-[11px] leading-relaxed text-red-800 dark:text-red-200">

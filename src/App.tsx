@@ -210,16 +210,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const readBadge = () => {
+    const readBadge = (ev?: Event) => {
       try {
+        const detail = (ev as CustomEvent<{ count?: number }> | undefined)?.detail;
+        if (detail && typeof detail.count === 'number') {
+          setOrderBadge(detail.count);
+          localStorage.setItem('barbibash_order_badge_v1', String(detail.count));
+          return;
+        }
         setOrderBadge(Number(localStorage.getItem('barbibash_order_badge_v1') || '0') || 0);
       } catch {
         setOrderBadge(0);
       }
     };
     readBadge();
-    window.addEventListener('barbibash-order-badge', readBadge);
-    return () => window.removeEventListener('barbibash-order-badge', readBadge);
+    window.addEventListener('barbibash-order-badge', readBadge as EventListener);
+    return () => window.removeEventListener('barbibash-order-badge', readBadge as EventListener);
   }, []);
 
   useEffect(() => {

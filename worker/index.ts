@@ -142,6 +142,14 @@ interface Order {
   shippingNote?: string;
   stockReserved?: boolean;
   stockReleased?: boolean;
+  messages?: Array<{
+    id: string;
+    sender: 'customer' | 'admin';
+    text: string;
+    createdAt: string;
+    readByCustomer?: boolean;
+    readByAdmin?: boolean;
+  }>;
 }
 
 
@@ -1097,6 +1105,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       subtotal,
       shippingFee,
       total: afterDiscount + shippingFee,
+      messages: [],
       status: 'pending',
       stockReserved: true,
       stockReleased: false,
@@ -1239,6 +1248,88 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   }
 
   // بارگذاری / تعویض فیش توسط مشتری (تا ۳ تصویر)
+  
+  // —— پیام درون‌سفارشی (چت پینگ‌پونگ) ——
+  if (pathname.startsWith('/api/orders/') && pathname.endsWith('/messages') && method === 'POST') {
+    const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/messages'.length));
+    const body = (await request.json().catch(() => ({}))) as {
+      text?: string;
+      role?: string;
+      phone?: string;
+    };
+    const text = String(body.text || '').trim().slice(0, 1000);
+    if (!text) return json({ success: false, error: 'متن پیام خالی است' }, 400);
+    const role = body.role === 'admin' ? 'admin' : 'customer';
+    const store = await readStore(env);
+    const order = (store.orders || []).find((o) => o.id === id);
+    if (!order) return json({ success: false, error: 'سفارش یافت نشد' }, 404);
+
+    if (role === 'admin') {
+      if (!(await isAdminAuthenticated(request, env))) {
+        return json({ success: false, error: 'دسترسی ادمین لازم است' }, 401);
+      }
+    } else {
+      const digits = String(body.phone || '').replace(/\D/g, '');
+      const op = String(order.phone || '').replace(/\D/g, '');
+      if (!digits || !op.endsWith(digits.slice(-7))) {
+        return json({ success: false, error: 'احراز هویت ناموفق' }, 403);
+      }
+    }
+
+    if (!Array.isArray(order.messages)) order.messages = [];
+    const msg = {
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      sender: role as 'customer' | 'admin',
+      text,
+      createdAt: new Date().toISOString(),
+      readByCustomer: role === 'customer',
+      readByAdmin: role === 'admin',
+    };
+    order.messages.push(msg);
+    if (order.messages.length > 80) order.messages = order.messages.slice(-80);
+    order.updatedAt = new Date().toISOString();
+    pushOrderEvent(
+      order,
+      role === 'admin' ? 'admin' : 'customer',
+      'chat',
+      role === 'admin' ? `پیام ادمین: ${text.slice(0, 80)}` : `پیام مشتری: ${text.slice(0, 80)}`,
+      false
+    );
+    await writeStore(env, store);
+    return json({ success: true, message: msg, messages: order.messages });
+  }
+
+  if (pathname.startsWith('/api/orders/') && pathname.endsWith('/messages/read') && method === 'POST') {
+    const id = decodeURIComponent(
+      pathname.slice('/api/orders/'.length, -'/messages/read'.length)
+    );
+    const body = (await request.json().catch(() => ({}))) as { role?: string; phone?: string };
+    const role = body.role === 'admin' ? 'admin' : 'customer';
+    const store = await readStore(env);
+    const order = (store.orders || []).find((o) => o.id === id);
+    if (!order) return json({ success: false, error: 'سفارش یافت نشد' }, 404);
+    if (role === 'admin') {
+      if (!(await isAdminAuthenticated(request, env))) {
+        return json({ success: false, error: 'دسترسی ادمین لازم است' }, 401);
+      }
+    } else {
+      const digits = String(body.phone || '').replace(/\D/g, '');
+      const op = String(order.phone || '').replace(/\D/g, '');
+      if (!digits || !op.endsWith(digits.slice(-7))) {
+        return json({ success: false, error: 'احراز هویت ناموفق' }, 403);
+      }
+    }
+    if (!Array.isArray(order.messages)) order.messages = [];
+    for (const m of order.messages) {
+      if (role === 'customer' && m.sender === 'admin') m.readByCustomer = true;
+      if (role === 'admin' && m.sender === 'customer') m.readByAdmin = true;
+    }
+    order.updatedAt = new Date().toISOString();
+    await writeStore(env, store);
+    return json({ success: true, messages: order.messages });
+  }
+
+
   if (pathname.startsWith('/api/orders/') && pathname.endsWith('/receipt') && method === 'POST') {
     const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/receipt'.length));
     const body = await readJsonBody<{
