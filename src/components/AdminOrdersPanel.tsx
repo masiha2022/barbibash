@@ -32,7 +32,8 @@ function daysSince(iso: string) {
 }
 
 function isExpiredConfirmed(o: Order) {
-  return o.status === 'confirmed' && daysSince(o.createdAt) >= EXPIRE_DAYS;
+  const start = o.confirmedAt || o.createdAt;
+  return o.status === 'confirmed' && daysSince(start) >= EXPIRE_DAYS;
 }
 
 function normPhone(p: string) {
@@ -56,6 +57,53 @@ function paymentReminderMessage(o: Order) {
   return `سلام ${o.customerName} 🌿\nیادآوری واریز سفارش ${o.trackingCode}\nمبلغ: ${formatToman(o.total)}\nلطفاً فیش را آپلود کنید.\nدر صورت عدم واریز تا ${EXPIRE_DAYS} روز، سفارش منقضی می‌شود.\nباربی‌باش`;
 }
 
+
+function orderApprovedMessage(
+  o: Order,
+  card: { number?: string; holder?: string; bank?: string }
+) {
+  const lines = [
+    `سلام ${o.customerName} 🌿`,
+    `سفارش ${o.trackingCode} تأیید شد.`,
+    `مبلغ قابل واریز: ${formatToman(o.total)}`,
+  ];
+  if (card.number) {
+    lines.push(`شماره کارت: ${card.number}`);
+    if (card.holder) lines.push(`به نام: ${card.holder}`);
+    if (card.bank) lines.push(`بانک: ${card.bank}`);
+  } else {
+    lines.push('شماره کارت از پشتیبانی اعلام می‌شود.');
+  }
+  lines.push(
+    `مهلت بارگذاری فیش از حساب کاربری: ${EXPIRE_DAYS} روز (تا ۳ تصویر).`,
+    'پس از واریز، فیش را در «حساب من → سفارش‌ها» آپلود کنید.',
+    'باربی‌باش'
+  );
+  return lines.join('\n');
+}
+
+function packMessage(o: Order) {
+  const items = (o.items || [])
+    .map((i) => `• ${i.name}${i.variantLabel ? ` (${i.variantLabel})` : ''} × ${i.quantity}`)
+    .join('\n');
+  return [
+    `📦 بسته‌بندی ${o.trackingCode}`,
+    `گیرنده: ${o.customerName}`,
+    `موبایل: ${o.phone}`,
+    `شهر: ${o.city}`,
+    `آدرس: ${o.address}`,
+    o.postalCode ? `کدپستی: ${o.postalCode}` : '',
+    o.shippingMethod ? `روش ارسال: ${o.shippingMethod}` : '',
+    '',
+    'اقلام:',
+    items,
+    '',
+    `جمع: ${formatToman(o.total)}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 function receiptRejectMessage(o: Order, reason: string) {
   return `سلام ${o.customerName} 🌿\nفیش سفارش ${o.trackingCode} تأیید نشد.\nعلت: ${reason}\nمبلغ صحیح: ${formatToman(o.total)}\nباربی‌باش`;
 }
@@ -67,10 +115,17 @@ interface Props {
   downloadAuthedFile: (path: string, filename: string) => void | Promise<void>;
   orderStatusFilter: string;
   setOrderStatusFilter: (id: string) => void;
+  /** اطلاعات کارت برای پیام واتساپ پس از تأیید */
+  paymentCardNumber?: string;
+  paymentCardHolder?: string;
+  paymentBankName?: string;
 }
 
 export function AdminOrdersPanel({
   orders, setOrders, onNotify, downloadAuthedFile, orderStatusFilter, setOrderStatusFilter,
+  paymentCardNumber = '',
+  paymentCardHolder = '',
+  paymentBankName = '',
 }: Props) {
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -155,17 +210,29 @@ export function AdminOrdersPanel({
   const approve = async (o: Order) => {
     try {
       if (queueId === 'pending') {
+        const msg =
+          'سفارش تأیید شد. شماره کارت از واتساپ ارسال شد. طی ۷ روز فیش را از حساب کاربری بارگذاری کنید (تا ۳ تصویر).';
         await patch(o.id, {
           status: 'confirmed',
-          customerMessage: 'سفارش تأیید شد. لطفاً فیش واریزی را از حساب کاربری بارگذاری کنید.',
+          confirmedAt: new Date().toISOString(),
+          customerMessage: msg,
         } as never);
-        onNotify(`${o.trackingCode}: تأیید شد — مشتری می‌تواند فیش بفرستد`);
+        openWhatsApp(
+          o.phone,
+          orderApprovedMessage(o, {
+            number: paymentCardNumber,
+            holder: paymentCardHolder,
+            bank: paymentBankName,
+          })
+        );
+        onNotify(`${o.trackingCode}: تأیید شد — واتساپ کارت باز شد`);
       } else if (queueId === 'payment_review') {
         await patch(o.id, {
           status: 'ready_to_ship',
-          customerMessage: 'فیش تأیید شد. سفارش در حال آماده‌سازی برای ارسال است.',
+          customerMessage:
+            'فیش تأیید شد. سفارش با مشخصات کامل برای بسته‌بندی و ارسال در صف قرار گرفت.',
         } as never);
-        onNotify(`${o.trackingCode}: فیش تأیید — مرحله بسته‌بندی`);
+        onNotify(`${o.trackingCode}: فیش تأیید — بسته‌بندی`);
       } else if (queueId === 'ready_to_ship') {
         await patch(o.id, { status: 'shipped' });
         onNotify(`${o.trackingCode}: به ارسال رفت`);

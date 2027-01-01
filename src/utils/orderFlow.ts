@@ -45,21 +45,21 @@ export function receiptUrls(o: Pick<Order, 'paymentReceiptUrl' | 'paymentReceipt
 export function customerNextAction(o: Order): string {
   switch (o.status) {
     case 'pending':
-      return 'منتظر تأیید فروشگاه بمانید. تا قبل از تأیید می‌توانید مشخصات را ویرایش کنید.';
+      return 'منتظر تأیید فروشگاه. تا قبل از تأیید می‌توانید مشخصات را ویرایش کنید.';
     case 'confirmed':
-      return 'فیش واریزی را از بخش سفارش‌ها بارگذاری کنید (تا ۳ تصویر).';
+      return 'طی ۷ روز فیش واریزی را بارگذاری کنید (تا ۳ تصویر). در صورت رد، امکان تعویض تا تأیید نهایی هست.';
     case 'payment_review':
-      return 'فیش در حال بررسی است. نیازی به اقدام مجدد نیست مگر پیام جدیدی دریافت کنید.';
+      return 'فیش در صف بررسی است. تا اعلام نتیجه اقدامی لازم نیست.';
     case 'ready_to_ship':
-      return 'سفارش در حال بسته‌بندی است.';
+      return 'فیش تأیید شد؛ سفارش برای بسته‌بندی و ارسال در صف است.';
     case 'shipped':
       return o.postalTrackingNumber
-        ? `مرسوله ارسال شد. کد رهگیری: ${o.postalTrackingNumber}`
+        ? `ارسال شد · رهگیری: ${o.postalTrackingNumber}`
         : 'مرسوله ارسال شد.';
     case 'delivered':
-      return 'سفارش تحویل شده است.';
+      return 'تحویل شد. سپاس از خرید شما.';
     case 'cancelled':
-      return o.customerMessage || o.cancelReason || 'این سفارش لغو شده است.';
+      return o.customerMessage || o.cancelReason || 'سفارش لغو شده است.';
     default:
       return '';
   }
@@ -69,25 +69,25 @@ export function customerNextAction(o: Order): string {
 export function adminNextAction(o: Order): string {
   switch (o.status) {
     case 'pending':
-      return 'موجودی را بررسی و تأیید یا رد کنید.';
+      return 'موجودی؟ تأیید → واتساپ کارت | رد → علت در حساب مشتری';
     case 'confirmed': {
       const n = receiptUrls(o).length;
       return n > 0
-        ? `${n} فیش ثبت شده — در صورت نیاز یادآوری یا رد.`
-        : 'منتظر بارگذاری فیش توسط مشتری.';
+        ? `${n} فیش — یادآوری یا انتقال به بررسی`
+        : 'منتظر فیش مشتری (مهلت ۷ روز از تأیید)';
     }
     case 'payment_review':
-      return 'فیش را بررسی و تأیید یا با ذکر علت رد کنید.';
+      return 'تأیید فیش → بسته‌بندی | رد با علت → مشتری تعویض می‌کند';
     case 'ready_to_ship':
-      return 'بسته‌بندی کنید و پس از تحویل به پست، ارسال را ثبت کنید.';
+      return 'بسته‌بندی با مشخصات کامل گیرنده و ثبت ارسال + رهگیری';
     case 'shipped':
       return o.postalTrackingNumber
-        ? 'منتظر تحویل نهایی؛ در صورت نیاز کد رهگیری را اصلاح کنید.'
-        : 'کد رهگیری پستی را ثبت کنید و پس از تحویل، تکمیل کنید.';
+        ? 'رهگیری ثبت شده — پس از تحویل تکمیل کنید'
+        : 'کد رهگیری را ثبت و پس از تحویل تکمیل کنید';
     case 'delivered':
-      return 'بایگانی — اقدامی لازم نیست.';
+      return 'بایگانی';
     case 'cancelled':
-      return 'لغو شده — بایگانی.';
+      return 'لغو شده';
     default:
       return '';
   }
@@ -127,7 +127,7 @@ export function makeEvent(
 /** پیام استاندارد مشتری هنگام تغییر وضعیت توسط ادمین */
 export function statusCustomerMessage(status: OrderStatus, extra?: string): string {
   const map: Partial<Record<OrderStatus, string>> = {
-    confirmed: 'سفارش تأیید شد. لطفاً فیش واریزی را بارگذاری کنید.',
+    confirmed: 'سفارش تأیید شد. شماره کارت از واتساپ ارسال شد؛ طی ۷ روز فیش را (تا ۳ تصویر) بارگذاری کنید.',
     payment_review: 'فیش دریافت شد و در صف بررسی قرار گرفت.',
     ready_to_ship: 'فیش تأیید شد. سفارش در حال آماده‌سازی برای ارسال است.',
     shipped: extra

@@ -127,6 +127,7 @@ interface Order {
   paymentReceiptUrls?: string[];
   paymentReceiptAt?: string;
   paymentConfirmedAt?: string;
+  confirmedAt?: string;
   shippingMethod?: 'post' | 'tipax' | 'courier';
 }
 
@@ -152,7 +153,7 @@ function pushOrderEvent(
 
 function statusCustomerMessage(status: OrderStatus, extra?: string): string {
   const map: Partial<Record<OrderStatus, string>> = {
-    confirmed: 'سفارش تأیید شد. لطفاً فیش واریزی را از حساب کاربری بارگذاری کنید.',
+    confirmed: 'سفارش تأیید شد. شماره کارت از واتساپ ارسال شد؛ طی ۷ روز فیش را (تا ۳ تصویر) از حساب کاربری بارگذاری کنید.',
     payment_review: 'فیش دریافت شد و در صف بررسی قرار گرفت.',
     ready_to_ship: 'فیش تأیید شد. سفارش در حال آماده‌سازی برای ارسال است.',
     shipped: extra ? `سفارش ارسال شد. کد رهگیری: ${extra}` : 'سفارش ارسال شد.',
@@ -236,6 +237,9 @@ interface StoreSettings {
   freeShippingThreshold: number;
   shippingFee: number;
   supportPhone: string;
+  paymentCardNumber?: string;
+  paymentCardHolder?: string;
+  paymentBankName?: string;
   whatsappNumber?: string;
   instagramHandle: string;
   telegramHandle: string;
@@ -1723,7 +1727,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   const ordMatch = /^\/api\/orders\/([^/]+)$/.exec(pathname);
   if (ordMatch && method === 'PATCH') {
     const id = decodeURIComponent(ordMatch[1]);
-    const b = await readJsonBody<{ status?: OrderStatus; postalTrackingNumber?: string; internalNote?: string; shippingMethod?: 'post' | 'tipax' | 'courier'; shippingNote?: string; city?: string; address?: string; customerName?: string; phone?: string }>(
+    const b = await readJsonBody<{ status?: OrderStatus; postalTrackingNumber?: string; internalNote?: string; confirmedAt?: string; shippingMethod?: 'post' | 'tipax' | 'courier'; shippingNote?: string; city?: string; address?: string; customerName?: string; phone?: string }>(
       request
     );
     const store = await readStore(env);
@@ -1732,6 +1736,9 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     const prevStatus = order.status;
     if (b.status && ['pending', 'confirmed', 'payment_review', 'ready_to_ship', 'shipped', 'delivered', 'cancelled'].includes(b.status)) {
       order.status = b.status;
+    }
+    if (order.status === 'confirmed' && !order.confirmedAt) {
+      order.confirmedAt = new Date().toISOString();
     }
     if (typeof b.postalTrackingNumber === 'string') order.postalTrackingNumber = b.postalTrackingNumber.trim();
     if (typeof b.internalNote === 'string') order.internalNote = b.internalNote.trim();
@@ -2071,6 +2078,12 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       s.announcementText = b.announcementText.trim();
     }
     if (typeof b.supportPhone === 'string') s.supportPhone = b.supportPhone.trim();
+    if (typeof (b as { paymentCardNumber?: string }).paymentCardNumber === 'string')
+      (s as { paymentCardNumber?: string }).paymentCardNumber = String((b as { paymentCardNumber?: string }).paymentCardNumber).trim();
+    if (typeof (b as { paymentCardHolder?: string }).paymentCardHolder === 'string')
+      (s as { paymentCardHolder?: string }).paymentCardHolder = String((b as { paymentCardHolder?: string }).paymentCardHolder).trim();
+    if (typeof (b as { paymentBankName?: string }).paymentBankName === 'string')
+      (s as { paymentBankName?: string }).paymentBankName = String((b as { paymentBankName?: string }).paymentBankName).trim();
     if (typeof b.whatsappNumber === 'string') s.whatsappNumber = b.whatsappNumber.trim();
     if (typeof b.instagramHandle === 'string') s.instagramHandle = b.instagramHandle.trim();
     if (typeof b.telegramHandle === 'string') s.telegramHandle = b.telegramHandle.trim();

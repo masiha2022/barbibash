@@ -125,6 +125,8 @@ export interface Order {
   paymentReceiptUrls?: string[];
   paymentReceiptAt?: string;
   paymentConfirmedAt?: string;
+  /** زمان تأیید سفارش توسط ادمین (شروع مهلت ۷روزه فیش) */
+  confirmedAt?: string;
 }
 
 export interface Review {
@@ -200,6 +202,10 @@ export interface StoreSettings {
   shippingFee: number;
   supportPhone: string;
   whatsappNumber: string;
+  /** شماره کارت برای اعلام به مشتری پس از تأیید سفارش */
+  paymentCardNumber?: string;
+  paymentCardHolder?: string;
+  paymentBankName?: string;
   instagramHandle: string;
   telegramHandle: string;
   workingHours: string;
