@@ -127,6 +127,13 @@ export interface Order {
   paymentConfirmedAt?: string;
   /** زمان تأیید سفارش توسط ادمین (شروع مهلت ۷روزه فیش) */
   confirmedAt?: string;
+  /**
+   * موجودی اقلام در لحظه ثبت سفارش رزرو شده (کاهش از stock قابل‌فروش).
+   * تا قبل از ready_to_ship در صورت لغو/انقضا قابل‌بازگشت است.
+   */
+  stockReserved?: boolean;
+  /** آزادسازی رزرو انجام شده — جلوگیری از double-release */
+  stockReleased?: boolean;
 }
 
 export interface Review {

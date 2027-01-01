@@ -1,4 +1,14 @@
 import seedData from './seed.json';
+import {
+  ALLOWED_TRANSITIONS,
+  canTransition,
+  statusCustomerMessage,
+  reserveStockLines,
+  releaseStockLines,
+  shouldReleaseStockOnCancel,
+  isPendingHoldExpired,
+  PENDING_HOLD_DAYS,
+} from '../src/shared/orderFlow';
 import { handleReferralRequest } from './referral';
 
 interface KVNamespace {
@@ -130,32 +140,61 @@ interface Order {
   confirmedAt?: string;
   shippingMethod?: 'post' | 'tipax' | 'courier';
   shippingNote?: string;
+  stockReserved?: boolean;
+  stockReleased?: boolean;
 }
 
 
-const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['payment_review', 'cancelled'],
-  payment_review: ['ready_to_ship', 'confirmed', 'cancelled'],
-  ready_to_ship: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
-  delivered: [],
-  cancelled: [],
-};
 
-function canTransition(from: OrderStatus, to: OrderStatus): boolean {
-  if (from === to) return true;
-  return (ALLOWED_TRANSITIONS[from] || []).includes(to);
+/** آزادسازی امن رزرو — یک‌بار برای هر سفارش */
+function restoreStockForOrder(store: { products: Product[] }, order: Order): boolean {
+  if (order.stockReleased) return false;
+  if (order.stockReserved === false) return false;
+  const lines = (order.items || []).map((i) => ({ productId: i.productId, quantity: i.quantity }));
+  releaseStockLines(
+    lines,
+    (id) => {
+      const p = store.products.find((x) => x.id === id);
+      return p ? (p.stock || 0) : null;
+    },
+    (id, next) => {
+      const p = store.products.find((x) => x.id === id);
+      if (!p) return;
+      p.stock = next;
+      p.inStock = next > 0;
+    }
+  );
+  order.stockReleased = true;
+  order.stockReserved = false;
+  return true;
 }
 
-function restoreStockForOrder(store: { products: Product[] }, order: Order) {
-  for (const item of order.items || []) {
-    const prod = store.products.find((p) => p.id === item.productId);
-    if (!prod) continue;
-    prod.stock = Math.max(0, (prod.stock || 0) + (item.quantity || 0));
-    prod.inStock = prod.stock > 0;
+/**
+ * انقضای سفارش‌های pending رهاشده: آزادسازی موجودی و لغو سیستمی.
+ * روی create و لیست ادمین صدا زده می‌شود تا drift کاهش یابد.
+ */
+function expireStalePendingOrders(store: { products: Product[]; orders: Order[] }): number {
+  let n = 0;
+  for (const order of store.orders) {
+    if (!isPendingHoldExpired(order)) continue;
+    if (order.status !== 'pending') continue;
+    const prev = order.status;
+    order.status = 'cancelled';
+    order.cancelReason = `عدم تأیید طی ${PENDING_HOLD_DAYS} روز — لغو خودکار`;
+    order.customerMessage = statusCustomerMessage(
+      'cancelled',
+      `سفارش به‌دلیل عدم تأیید طی ${PENDING_HOLD_DAYS} روز لغو و موجودی آزاد شد.`
+    );
+    order.updatedAt = new Date().toISOString();
+    if (shouldReleaseStockOnCancel(prev) && restoreStockForOrder(store, order)) {
+      pushOrderEvent(order, 'system', 'stock_restored', 'موجودی پس از انقضای رزرو pending آزاد شد.', true);
+    }
+    pushOrderEvent(order, 'system', 'expired', order.customerMessage || 'انقضای سفارش pending');
+    n += 1;
   }
+  return n;
 }
+
 
 function pushOrderEvent(
   order: Order,
@@ -175,18 +214,6 @@ function pushOrderEvent(
   if (!Array.isArray(order.timeline)) order.timeline = [];
   order.timeline.push(ev);
   if (order.timeline.length > 40) order.timeline = order.timeline.slice(-40);
-}
-
-function statusCustomerMessage(status: OrderStatus, extra?: string): string {
-  const map: Partial<Record<OrderStatus, string>> = {
-    confirmed: 'سفارش تأیید شد. شماره کارت از واتساپ ارسال شد؛ طی ۷ روز فیش را (تا ۳ تصویر) از حساب کاربری بارگذاری کنید.',
-    payment_review: 'فیش دریافت شد و در صف بررسی قرار گرفت.',
-    ready_to_ship: 'فیش تأیید شد. سفارش در حال آماده‌سازی برای ارسال است.',
-    shipped: extra ? `سفارش ارسال شد. کد رهگیری: ${extra}` : 'سفارش ارسال شد.',
-    delivered: 'سفارش با موفقیت تحویل شد. از خرید شما سپاسگزاریم.',
-    cancelled: extra || 'سفارش لغو شد.',
-  };
-  return map[status] || status;
 }
 
 
@@ -994,6 +1021,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (reqItems.length === 0) return json({ error: 'سبد خرید خالی است.' }, 400);
     const store = await readStore(env);
+    // آزادسازی رزرو سفارش‌های pending منقضی قبل از رزرو جدید
+    expireStalePendingOrders(store);
     const orderItems: OrderItem[] = [];
     let subtotal = 0;
     for (const ri of reqItems) {
@@ -1010,8 +1039,23 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         unitPrice,
       });
       subtotal += unitPrice * qty;
-      prod.stock = Math.max(0, prod.stock - qty);
-      prod.inStock = prod.stock > 0;
+    }
+    // رزرو نرم اتمیک در حافظهٔ همین درخواست (validate-all سپس apply)
+    const reserveResult = reserveStockLines(
+      orderItems.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      (id) => {
+        const p = store.products.find((x) => x.id === id);
+        return p ? (p.stock || 0) : null;
+      },
+      (id, next) => {
+        const p = store.products.find((x) => x.id === id);
+        if (!p) return;
+        p.stock = next;
+        p.inStock = next > 0;
+      }
+    );
+    if (!reserveResult.ok) {
+      return json({ error: reserveResult.error || 'موجودی کافی نیست.' }, 409);
     }
     let discountAmount = 0;
     let appliedCoupon: string | undefined;
@@ -1054,6 +1098,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       shippingFee,
       total: afterDiscount + shippingFee,
       status: 'pending',
+      stockReserved: true,
+      stockReleased: false,
       createdAt: new Date().toISOString(),
     };
     if (!order.timeline) {
@@ -1348,6 +1394,9 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (order.status !== 'pending' && order.status !== 'cancelled') {
       return json({ error: 'فقط سفارش در انتظار تأیید قابل حذف است' }, 400);
+    }
+    if (order.status === 'pending' && shouldReleaseStockOnCancel('pending')) {
+      restoreStockForOrder(store, order);
     }
     store.orders.splice(idx, 1);
     await writeStore(env, store);
@@ -1761,6 +1810,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
   if (pathname === '/api/orders' && method === 'GET') {
     const store = await readStore(env);
+    const expired = expireStalePendingOrders(store);
+    if (expired > 0) await writeStore(env, store);
     return json(store.orders);
   }
   const ordMatch = /^\/api\/orders\/([^/]+)$/.exec(pathname);
@@ -1815,10 +1866,11 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       );
       if (
         order.status === 'cancelled' &&
-        (prevStatus === 'pending' || prevStatus === 'confirmed' || prevStatus === 'payment_review')
+        shouldReleaseStockOnCancel(prevStatus)
       ) {
-        restoreStockForOrder(store, order);
-        pushOrderEvent(order, 'system', 'stock_restored', 'موجودی اقلام به انبار برگشت.', true);
+        if (restoreStockForOrder(store, order)) {
+          pushOrderEvent(order, 'system', 'stock_restored', 'موجودی اقلام به انبار برگشت.', true);
+        }
       }
       if (order.status === 'ready_to_ship' || order.status === 'payment_review') {
         order.paymentConfirmedAt = order.paymentConfirmedAt || new Date().toISOString();
