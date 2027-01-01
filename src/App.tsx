@@ -12,7 +12,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { api } from './api';
+import { api, getStoredAdminToken, setStoredAdminToken } from './api';
 import { AboutFaqModal } from './components/AboutFaqModal';
 const AdminPanel = lazy(() =>
   import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel }))
@@ -103,6 +103,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customerSession, setCustomerSession] = useState(() =>
     typeof window !== 'undefined' ? getSession() : null
+  );
+  const [isAdminSession, setIsAdminSession] = useState(() =>
+    typeof window !== 'undefined' ? Boolean(getStoredAdminToken()) : false
   );
 
   // Dark mode state
@@ -346,6 +349,7 @@ export default function App() {
         const route = parsePathname(window.location.pathname);
         if (route.name === 'admin') {
           setView('admin');
+          setIsAdminSession(Boolean(getStoredAdminToken()) || true);
         } else if (route.name === 'product') {
           const found = data.products.find((p) => p.id === route.id);
           if (found) {
@@ -432,6 +436,7 @@ export default function App() {
       const route = parsePathname(path);
       if (route.name === 'admin') {
         setView('admin');
+          setIsAdminSession(Boolean(getStoredAdminToken()) || true);
         setActiveProduct(null);
         setActiveArticle(null);
         return;
@@ -979,14 +984,32 @@ export default function App() {
             {settings.brandName}
           </button>
 
-          {/* حساب من — سمت راست کنار برند */}
-          <button
-            type="button"
-            onClick={() => openAccountPage()}
-            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white transition-colors cursor-pointer shrink-0"
-          >
-            {customerSession ? 'حساب من' : 'ورود'}
-          </button>
+          {/* حساب من / خروج ادمین */}
+          {view === 'admin' || isAdminSession ? (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  void api.adminLogout?.();
+                } catch { /* ignore */ }
+                setStoredAdminToken(null);
+                setIsAdminSession(false);
+                setView('store');
+                window.history.replaceState(null, '', '/');
+              }}
+              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-red-300 text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+            >
+              خروج
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAccountPage()}
+              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              {customerSession ? 'حساب من' : 'ورود'}
+            </button>
+          )}
 
           {/* Zone 2: nav links (بدون پنل مدیریت) */}
           <nav aria-label="منوی اصلی" className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--color-ink-muted)]">
@@ -1100,18 +1123,21 @@ export default function App() {
       {/* Main Content */}
 
       {/* یک سطر: آیکون+عدد سفارش · آیکون+عدد بازدید · تایمر تخفیف */}
-      <MobileStatsBar
-        ordersToday={0}
-        viewersOnline={0}
-        endsAt={discountEndsAt}
-        discountLabel={
-          settings?.globalDiscount
-            ? `تخفیف ${settings.globalDiscount}٪ تا`
-            : 'تخفیف ویژه تا'
-        }
-      />
-
-      <ClaimTrustStrip realStatsLine={trustStatsLine || undefined} />
+      {view !== 'admin' && (
+        <>
+          <MobileStatsBar
+            ordersToday={0}
+            viewersOnline={0}
+            endsAt={discountEndsAt}
+            discountLabel={
+              settings?.globalDiscount
+                ? `تخفیف ${settings.globalDiscount}٪ تا`
+                : 'تخفیف ویژه تا'
+            }
+          />
+          <ClaimTrustStrip realStatsLine={trustStatsLine || undefined} />
+        </>
+      )}
       <main className="flex-1">
         {view === 'admin' ? (
           <Suspense

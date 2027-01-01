@@ -1482,6 +1482,25 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   }
 
   // Admin Orders
+  // سفارش‌های مشتری با موبایل
+  if (pathname === '/api/orders/mine' && method === 'GET') {
+    const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '');
+    if (phone.length < 10) return json({ error: 'شماره موبایل معتبر نیست' }, 400);
+    const store = await readStore(env);
+    const norm = (p: string) => {
+      let d = String(p || '').replace(/\D/g, '');
+      if (d.startsWith('98') && d.length >= 12) d = '0' + d.slice(2);
+      if (d.length === 10 && d.startsWith('9')) d = '0' + d;
+      return d;
+    };
+    const key = norm(phone);
+    const mine = (store.orders || []).filter((o) => {
+      const op = norm(o.phone);
+      return op === key || op.endsWith(key.slice(-10)) || key.endsWith(op.slice(-10));
+    });
+    return json({ success: true, orders: mine });
+  }
+
   if (pathname === '/api/orders' && method === 'GET') {
     const store = await readStore(env);
     return json(store.orders);

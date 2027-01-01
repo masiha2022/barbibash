@@ -33,7 +33,7 @@ interface Props {
   onSessionChange?: (s: CustomerSession | null) => void;
 }
 
-type Tab = 'dashboard' | 'share' | 'team' | 'profile' | 'auth';
+type Tab = 'dashboard' | 'share' | 'team' | 'profile' | 'orders' | 'auth';
 
 export function AccountPage({ onBack, onSessionChange }: Props) {
   const [session, setSession] = useState<CustomerSession | null>(() => getSession());
@@ -147,6 +147,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                     { id: 'share' as const, label: 'کد و پیام', icon: Gift },
                     { id: 'team' as const, label: 'زیرمجموعه', icon: Users },
                     { id: 'profile' as const, label: 'مشخصات پستی', icon: User },
+                    { id: 'orders' as const, label: 'سفارش‌ها', icon: Gift },
                   ]
                 : [{ id: 'auth' as const, label: 'ورود / عضویت', icon: User }]
             ).map((item) => (
@@ -279,6 +280,8 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
             </div>
           )}
 
+
+          {session && tab === 'orders' && <OrdersList phone={session.phone} />}
           {session && tab === 'profile' && (
             <PostalProfile
               session={session}
@@ -325,12 +328,30 @@ function AuthCard({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
   const [info, setInfo] = useState('');
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem('barbibash_auth_form_v1');
+      if (raw) {
+        const f = JSON.parse(raw) as { name?: string; phone?: string; refCode?: string };
+        if (f.name) setName(f.name);
+        if (f.phone) setPhone(f.phone);
+        if (f.refCode) setRefCode(f.refCode);
+      }
+    } catch { /* ignore */ }
     const p = getRefFromUrl() || getPendingReferral();
     if (p) {
       setRefCode(p);
       savePendingReferral(p);
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'barbibash_auth_form_v1',
+        JSON.stringify({ name, phone, refCode })
+      );
+    } catch { /* ignore */ }
+  }, [name, phone, refCode]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -452,6 +473,7 @@ function PostalProfile({
   const [city, setCity] = useState(session.city || '');
   const [address, setAddress] = useState(session.address || '');
   const [postalCode, setPostalCode] = useState(session.postalCode || '');
+  const [email, setEmail] = useState(session.email || '');
   const [saved, setSaved] = useState(false);
 
   return (
@@ -465,6 +487,7 @@ function PostalProfile({
       <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="شهر" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
       <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="آدرس کامل پستی" rows={3} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
       <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="کد پستی (اختیاری)" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ایمیل (اختیاری)" type="email" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
       <button
         type="button"
         className="w-full h-11 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold"
@@ -476,6 +499,7 @@ function PostalProfile({
             city: city.trim(),
             address: address.trim(),
             postalCode: postalCode.trim(),
+            email: email.trim(),
           });
           setSaved(true);
           setTimeout(() => setSaved(false), 2000);
@@ -486,6 +510,80 @@ function PostalProfile({
     </div>
   );
 }
+
+
+function OrdersList({ phone }: { phone: string }) {
+  const [orders, setOrders] = useState<
+    Array<{
+      id: string;
+      trackingCode: string;
+      status: string;
+      total: number;
+      createdAt: string;
+      items?: Array<{ name: string; quantity: number }>;
+    }>
+  >([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      setErr('');
+      try {
+        const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(phone)}`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
+        else setErr(data.error || 'سفارشی یافت نشد');
+      } catch {
+        setErr('خطا در دریافت سفارش‌ها');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [phone]);
+
+  const statusFa: Record<string, string> = {
+    pending: 'در انتظار',
+    confirmed: 'تأیید شده',
+    shipped: 'ارسال شده',
+    delivered: 'تحویل شده',
+    cancelled: 'لغو شده',
+  };
+
+  return (
+    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
+      <h2 className="text-sm font-bold mb-3">سفارش‌های من</h2>
+      {loading && <p className="text-xs text-[var(--color-ink-muted)]">در حال بارگذاری…</p>}
+      {err && !loading && orders.length === 0 && (
+        <p className="text-xs text-[var(--color-ink-muted)]">{err}</p>
+      )}
+      {!loading && orders.length === 0 && !err && (
+        <p className="text-xs text-[var(--color-ink-muted)]">هنوز سفارشی با این موبایل ثبت نشده است.</p>
+      )}
+      <ul className="space-y-3">
+        {orders.map((o) => (
+          <li key={o.id} className="border border-[var(--color-line)] rounded-xl p-3 text-xs space-y-1">
+            <div className="flex justify-between gap-2">
+              <span className="font-mono font-semibold text-[var(--color-berry)]">{o.trackingCode}</span>
+              <span>{statusFa[o.status] || o.status}</span>
+            </div>
+            <p className="text-[var(--color-ink-muted)]">
+              {o.createdAt ? new Date(o.createdAt).toLocaleDateString('fa-IR') : '—'}
+            </p>
+            {o.items && o.items.length > 0 && (
+              <p className="text-[var(--color-ink-muted)]">
+                {o.items.map((i) => `${i.name} × ${i.quantity}`).join(' · ')}
+              </p>
+            )}
+            <p className="font-semibold tabular-nums">{(o.total || 0).toLocaleString('fa-IR')} تومان</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 
 export default AccountPage;
 

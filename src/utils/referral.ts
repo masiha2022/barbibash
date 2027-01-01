@@ -12,6 +12,7 @@ export type CustomerSession = {
   city?: string;
   address?: string;
   postalCode?: string;
+  email?: string;
 };
 
 export function buildReferralLink(baseUrl: string, code: string): string {
