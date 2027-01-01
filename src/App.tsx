@@ -108,6 +108,18 @@ export default function App() {
     typeof window !== 'undefined' ? Boolean(getStoredAdminToken()) : false
   );
   const [orderBadge, setOrderBadge] = useState(0);
+  const [clubOfferOpen, setClubOfferOpen] = useState(false);
+
+  useEffect(() => {
+    if (view !== 'store') return;
+    try {
+      if (localStorage.getItem('barbibash_club_offer_dismissed_v1') === '1') return;
+    } catch {
+      /* ignore */
+    }
+    const tmr = window.setTimeout(() => setClubOfferOpen(true), 2200);
+    return () => window.clearTimeout(tmr);
+  }, [view]);
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -1252,6 +1264,109 @@ export default function App() {
             : 'وضعیت سفارش شما تغییر کرد — حساب من را باز کنید'}
         </div>
       )}
+
+      {/* پاپ‌آپ پیشنهاد ویژه باشگاه مشتریان */}
+      {clubOfferOpen && view === 'store' && (
+        <div
+          className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="club-offer-title"
+          onClick={() => setClubOfferOpen(false)}
+        >
+          <div
+            className="relative w-full sm:max-w-md bg-white dark:bg-[var(--color-surface)] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[var(--color-line)] overflow-hidden animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-l from-[var(--color-berry)] to-[var(--color-berry)] px-5 pt-5 pb-4 text-white">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold text-white/80 mb-1">پیشنهاد ویژه</p>
+                  <h2 id="club-offer-title" className="text-lg font-extrabold leading-snug">
+                    باشگاه مشتریان باربی‌باش
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="p-2 rounded-full hover:bg-white/15 cursor-pointer"
+                  aria-label="بستن"
+                  onClick={() => setClubOfferOpen(false)}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-sm text-white/90 mt-2 leading-relaxed">
+                عضو شوید، دوستان را معرفی کنید و تخفیف مادام‌العمر بگیرید.
+              </p>
+            </div>
+
+            <div className="px-5 py-4 space-y-3 text-sm text-[var(--color-ink)]">
+              <p className="text-xs font-bold text-[var(--color-berry)]">نحوه امتیازگیری و تخفیف</p>
+              <ul className="space-y-2.5 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+                <li className="flex gap-2">
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-[var(--color-berry)]/15 text-[var(--color-berry)] text-[10px] font-bold flex items-center justify-center">۱</span>
+                  <span>با ثبت‌نام در باشگاه، حساب شما برای پیگیری سفارش و بارگذاری فیش فعال می‌شود.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-[var(--color-berry)]/15 text-[var(--color-berry)] text-[10px] font-bold flex items-center justify-center">۲</span>
+                  <span>
+                    با هر معرفی موفق یک <strong className="text-[var(--color-ink)]">امتیاز</strong> می‌گیرید
+                    (امتیاز برابر تعداد کسانی است که با کد شما عضو شده‌اند).
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-[var(--color-berry)]/15 text-[var(--color-berry)] text-[10px] font-bold flex items-center justify-center">۳</span>
+                  <span>
+                    برای هر معرفی تأییدشده حدود <strong className="text-[var(--color-ink)]">۱٪ تخفیف</strong> برای شما
+                    و <strong className="text-[var(--color-ink)]">۱٪</strong> برای عضو جدید اضافه می‌شود
+                    (سقف تقریبی ۳۰٪).
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-[var(--color-berry)]/15 text-[var(--color-berry)] text-[10px] font-bold flex items-center justify-center">۴</span>
+                  <span>لینک و کد معرف را از «حساب من» کپی کنید و برای دوستان بفرستید.</span>
+                </li>
+              </ul>
+              <p className="text-[11px] text-[var(--color-ink-muted)] border-t border-[var(--color-line)] pt-3 leading-relaxed">
+                پس از ثبت‌نام، در صورت نیاز تأیید ادمین انجام می‌شود؛ سپس تخفیف روی سفارش‌ها اعمال می‌گردد.
+              </p>
+            </div>
+
+            <div className="px-5 pb-5 flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                className="flex-1 h-11 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold cursor-pointer"
+                onClick={() => {
+                  setClubOfferOpen(false);
+                  try {
+                    localStorage.setItem('barbibash_club_offer_dismissed_v1', '1');
+                  } catch {
+                    /* ignore */
+                  }
+                  openAccountPage();
+                }}
+              >
+                عضویت / ورود به باشگاه
+              </button>
+              <button
+                type="button"
+                className="h-11 px-4 rounded-xl border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink-muted)] cursor-pointer"
+                onClick={() => {
+                  setClubOfferOpen(false);
+                  try {
+                    localStorage.setItem('barbibash_club_offer_dismissed_v1', '1');
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+              >
+                فعلاً نه
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <main className="flex-1">
         {view === 'admin' ? (
           <Suspense
@@ -1304,33 +1419,8 @@ export default function App() {
                     >
                       شروع مشاوره هوشمند
                     </button>
-                    <button
-                      type="button"
-                      onClick={openAccountPage}
-                      className="text-sm font-semibold text-white/90 border border-white/40 rounded-xl px-4 py-2 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      عضویت باشگاه مشتریان
-                    </button>
                   </div>
                 </div>
-              </div>
-
-              {/* بنر طرح باشگاه مشتریان */}
-              <div className="mt-5 sm:mt-6 rounded-2xl border border-[var(--color-berry)]/25 bg-gradient-to-l from-[var(--color-berry)]/10 via-white to-[var(--color-berry)]/5 dark:from-[var(--color-berry)]/20 dark:via-[var(--color-surface)] dark:to-[var(--color-berry)]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-                <div className="flex-1 min-w-0 space-y-1">
-                  <p className="text-[11px] font-bold text-[var(--color-berry)] tracking-wide">باشگاه مشتریان باربی‌باش</p>
-                  <p className="text-sm font-bold text-[var(--color-ink)]">تخفیف اختصاصی · معرفی دوستان · پیگیری سفارش</p>
-                  <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-                    با ورود به حساب، وضعیت سفارش‌ها را ببینید، فیش واریزی بارگذاری کنید و از مزایای عضویت بهره‌مند شوید.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={openAccountPage}
-                  className="shrink-0 px-5 py-2.5 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer shadow-md shadow-[var(--color-berry)]/25"
-                >
-                  {customerSession ? 'ورود به حساب من' : 'عضویت / ورود'}
-                </button>
               </div>
 
               {/* trust strip hidden */}
