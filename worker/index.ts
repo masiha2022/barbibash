@@ -1345,6 +1345,12 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         audience: m.audience,
         orderId: m.orderId,
         read: Boolean(m.readBy && m.readBy[phone.slice(-10)]),
+        replies: Array.isArray(m.replies)
+          ? m.replies.filter((r: { fromPhone?: string }) => {
+              const fp = String(r.fromPhone || '').replace(/\D/g, '');
+              return fp && (fp.endsWith(phone.slice(-7)) || phone.endsWith(fp.slice(-7)));
+            })
+          : [],
       }))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const unread = list.filter((m) => !m.read).length;
@@ -1366,6 +1372,55 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     await writeStore(env, store);
     return json({ success: true });
+  }
+
+
+  if (pathname === '/api/inbox/reply' && method === 'POST') {
+    const body = (await request.json().catch(() => ({}))) as {
+      phone?: string;
+      messageId?: string;
+      text?: string;
+    };
+    const phone = String(body.phone || '').replace(/\D/g, '');
+    const messageId = String(body.messageId || '').trim();
+    const text = String(body.text || '').trim().slice(0, 1000);
+    if (phone.length < 7) return json({ success: false, error: 'شماره نامعتبر' }, 400);
+    if (!messageId) return json({ success: false, error: 'شناسه پیام لازم است' }, 400);
+    if (text.length < 2) return json({ success: false, error: 'متن پاسخ خیلی کوتاه است' }, 400);
+
+    const store = await readStore(env);
+    if (!Array.isArray(store.inboxMessages)) store.inboxMessages = [];
+    const msg = store.inboxMessages.find((m: { id: string }) => m.id === messageId);
+    if (!msg) return json({ success: false, error: 'پیام یافت نشد' }, 404);
+
+    if (!Array.isArray(msg.replies)) msg.replies = [];
+    const reply = {
+      id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      text,
+      createdAt: new Date().toISOString(),
+      fromPhone: phone,
+      fromName: '',
+    };
+    // نام مشتری از سفارش یا رفرال
+    try {
+      const refUser = (store.referralUsers || []).find((u: { phone?: string }) => {
+        const up = String(u.phone || '').replace(/\D/g, '');
+        return up && (up.endsWith(phone.slice(-7)) || phone.endsWith(up.slice(-7)));
+      });
+      if (refUser?.name) reply.fromName = String(refUser.name);
+    } catch { /* */ }
+
+    msg.replies.push(reply);
+    // پرچم برای ادمین: پیام پاسخ‌داده شده
+    msg.hasCustomerReply = true;
+    msg.lastReplyAt = reply.createdAt;
+
+    // علامت خوانده‌شده برای همین مشتری
+    if (!msg.readBy) msg.readBy = {};
+    msg.readBy[phone.slice(-10)] = true;
+
+    await writeStore(env, store);
+    return json({ success: true, reply });
   }
 
   if (pathname === '/api/admin/inbox/broadcast' && method === 'POST') {

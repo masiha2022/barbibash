@@ -14,6 +14,7 @@ import {
   Percent,
   LayoutDashboard,
   RefreshCw,
+  MessageCircle,
 } from 'lucide-react';
 import {
   buildReferralLink,
@@ -55,6 +56,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
   const [inboxUnread, setInboxUnread] = useState(0);
   const [supportWa, setSupportWa] = useState('');
   const [payCard, setPayCard] = useState({ number: '', holder: '' });
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!session?.phone) {
@@ -221,8 +223,8 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
           {session && (
             <button
               type="button"
-              onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink-muted)] hover:text-red-600 hover:border-red-200"
+              onClick={() => setLogoutConfirmOpen(true)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-red-200/80 text-xs font-semibold text-red-600/90 hover:bg-red-50 hover:border-red-300 dark:hover:bg-red-950/30 transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
               خروج از حساب
@@ -239,11 +241,11 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
               session
                 ? [
                     { id: 'dashboard' as const, label: 'داشبورد', icon: LayoutDashboard },
+                    { id: 'orders' as const, label: 'سفارش‌ها', icon: Gift },
+                    { id: 'inbox' as const, label: inboxUnread > 0 ? `صندوق پیام (${toPersianDigits(inboxUnread)})` : 'صندوق پیام', icon: MessageCircle },
+                    { id: 'profile' as const, label: 'مشخصات پستی', icon: User },
                     { id: 'share' as const, label: 'کد و پیام', icon: Gift },
                     { id: 'team' as const, label: 'زیرمجموعه', icon: Users },
-                    { id: 'profile' as const, label: 'مشخصات پستی', icon: User },
-                    { id: 'orders' as const, label: 'سفارش‌ها', icon: Gift },
-                    { id: 'inbox' as const, label: inboxUnread > 0 ? `صندوق پیام (${inboxUnread})` : 'صندوق پیام', icon: Gift },
                   ]
                 : [{ id: 'auth' as const, label: 'ورود / عضویت', icon: User }]
             ).map((item) => (
@@ -251,7 +253,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`flex items-center gap-2 min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                   tab === item.id
                     ? 'bg-[var(--color-berry)] text-white shadow-sm'
                     : 'text-[var(--color-ink-muted)] hover:bg-white dark:hover:bg-[var(--color-surface)]'
@@ -264,8 +266,8 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
             {session && (
               <button
                 type="button"
-                onClick={logout}
-                className="hidden lg:flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold text-[var(--color-ink-muted)] hover:text-red-600 hover:bg-white mt-2 border border-transparent hover:border-red-100"
+                onClick={() => setLogoutConfirmOpen(true)}
+                className="hidden lg:flex items-center gap-2 min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-semibold text-red-600/90 hover:bg-red-50 dark:hover:bg-red-950/20 mt-2 border border-transparent hover:border-red-200 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 خروج از حساب
@@ -297,6 +299,56 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
 
           {session && tab === 'dashboard' && (
             <>
+              {/* اولویت اول: سفارش جاری / نیازمند اقدام */}
+              {activeOrder && (
+                <ActiveOrderCallout
+                  order={activeOrder}
+                  phone={session.phone}
+                  supportWhatsApp={supportWa}
+                  paymentCardNumber={payCard.number}
+                  paymentCardHolder={payCard.holder}
+                  onOpenOrders={() => setTab('orders')}
+                  onReceiptUploaded={() => {
+                    // رفرش سفارش فعال
+                    void (async () => {
+                      try {
+                        const digits = String(session.phone).replace(/\D/g, '');
+                        const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits)}`);
+                        const data = await res.json();
+                        if (data.success && Array.isArray(data.orders)) {
+                          const list = data.orders as Order[];
+                          const needAction = list.find((o) => {
+                            try { return getOrderActionMeta(o).actionOwner === 'customer'; } catch { return false; }
+                          });
+                          const active =
+                            needAction ||
+                            list.find((o) =>
+                              ['pending', 'confirmed', 'awaiting_payment', 'payment_review', 'ready_to_ship', 'shipped'].includes(o.status)
+                            ) ||
+                            null;
+                          setActiveOrder(active);
+                        }
+                      } catch { /* */ }
+                    })();
+                  }}
+                />
+              )}
+
+              {!activeOrder && (
+                <div className="rounded-2xl border border-dashed border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 text-center space-y-2">
+                  <p className="text-sm font-bold text-[var(--color-ink)]">سفارش فعالی ندارید</p>
+                  <p className="text-xs text-[var(--color-ink-muted)]">از فروشگاه محصول اضافه کنید و سفارش را از طریق واتساپ ثبت کنید.</p>
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="mt-1 min-h-[44px] px-4 rounded-xl bg-[var(--color-berry)] text-white text-xs font-bold"
+                  >
+                    بازگشت به فروشگاه
+                  </button>
+                </div>
+              )}
+
+              {/* خلاصه باشگاه — جمع‌وجور */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <StatCard label="زیرمجموعه" value={toPersianDigits(user?.points ?? session.points ?? 0)} icon={Users} />
                 <StatCard
@@ -388,6 +440,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
           {tab === 'inbox' && session && (
             <CustomerInbox
               phone={session.phone}
+              autoMarkOnOpen={true}
               onUnreadChange={(n) => {
                 setInboxUnread(n);
               }}
@@ -407,6 +460,54 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
           )}
         </main>
       </div>
+
+      {/* تأییدیه امن خروج از حساب */}
+      {logoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLogoutConfirmOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[var(--color-surface)] border border-[var(--color-line)] shadow-xl p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center shrink-0">
+                <LogOut className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h3 id="logout-title" className="text-sm font-bold text-[var(--color-ink)]">
+                  خروج از حساب کاربری
+                </h3>
+                <p className="mt-1 text-xs text-[var(--color-ink-muted)] leading-relaxed">
+                  آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="flex-1 min-h-[48px] rounded-xl border border-[var(--color-line)] text-sm font-bold text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)] transition-colors"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoutConfirmOpen(false);
+                  logout();
+                }}
+                className="flex-1 min-h-[48px] rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors shadow-sm"
+              >
+                بله، خروج از حساب
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

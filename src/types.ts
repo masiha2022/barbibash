@@ -79,6 +79,14 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
+export interface InboxReply {
+  id: string;
+  text: string;
+  createdAt: string;
+  fromPhone: string;
+  fromName?: string;
+}
+
 export interface InboxMessage {
   id: string;
   title: string;
@@ -89,6 +97,10 @@ export interface InboxMessage {
   read?: boolean;
   /** اختیاری: لینک به سفارش */
   orderId?: string;
+  /** پاسخ‌های مشتری به این پیام */
+  replies?: InboxReply[];
+  hasCustomerReply?: boolean;
+  lastReplyAt?: string;
 }
 
 export interface OrderMessage {
