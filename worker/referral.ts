@@ -428,5 +428,113 @@ export async function handleReferralRequest(
     return jsonResponse({ success: true, users: Object.values(users) });
   }
 
+
+  // ایجاد / ویرایش عضو توسط ادمین
+  if (pathname === '/api/referral/admin/user' && method === 'POST') {
+    try {
+      const body = (await request.json()) as Partial<{
+        id: string;
+        name: string;
+        phone: string;
+        referralCode: string;
+        referredBy: string;
+        points: number;
+        discountPercent: number;
+        pendingDiscountPercent: number;
+        status: 'pending' | 'active' | 'blocked';
+      }>;
+      const users = await getUsers(kv);
+      const codes = await getCodes(kv);
+      const settings = await getSettings(kv);
+      const now = new Date().toISOString();
+
+      const phone = String(body.phone || '').replace(/\D/g, '');
+      const name = String(body.name || '').trim();
+      if (!name || phone.length < 10) {
+        return jsonResponse({ success: false, error: 'نام و موبایل معتبر الزامی است' }, 400);
+      }
+
+      let userId = body.id || ('u_' + phone);
+      let existing = users[userId];
+      if (!existing) {
+        existing = Object.values(users).find((u) => u.phone === phone);
+        if (existing) userId = existing.id;
+      }
+
+      let newCode = String(body.referralCode || (existing && existing.referralCode) || '').trim().toUpperCase();
+      if (!newCode) {
+        newCode = generateCode('BB');
+        while (codes[newCode]) newCode = generateCode('BB');
+      } else if (codes[newCode] && codes[newCode] !== userId) {
+        return jsonResponse({ success: false, error: 'این کد معرف قبلاً استفاده شده' }, 400);
+      }
+
+      if (existing && existing.referralCode && existing.referralCode !== newCode) {
+        delete codes[existing.referralCode];
+      }
+
+      const referredBy = body.referredBy
+        ? String(body.referredBy).trim().toUpperCase()
+        : existing && existing.referredBy;
+      let referredByUserId = existing && existing.referredByUserId;
+      if (referredBy && codes[referredBy]) {
+        referredByUserId = codes[referredBy];
+      }
+
+      const status = (body.status || (existing && existing.status) || 'active') as 'pending' | 'active' | 'blocked';
+      const discountPercent = capDiscount(
+        settings,
+        body.discountPercent != null ? Number(body.discountPercent) : (existing && existing.discountPercent) || 0
+      );
+
+      const user: ReferralUser = {
+        id: userId,
+        name,
+        phone,
+        referralCode: newCode,
+        referredBy: referredBy || undefined,
+        referredByUserId: referredByUserId || undefined,
+        points: body.points != null ? Number(body.points) : (existing && existing.points) || 0,
+        discountPercent,
+        pendingDiscountPercent:
+          body.pendingDiscountPercent != null
+            ? Number(body.pendingDiscountPercent)
+            : (existing && existing.pendingDiscountPercent) || 0,
+        pendingPoints: (existing && existing.pendingPoints) || 0,
+        createdAt: (existing && existing.createdAt) || now,
+        lastActivityAt: now,
+        status,
+        approvedAt: status === 'active' ? (existing && existing.approvedAt) || now : existing && existing.approvedAt,
+      };
+
+      users[userId] = user;
+      codes[newCode] = userId;
+      await saveUsers(kv, users);
+      await saveCodes(kv, codes);
+      return jsonResponse({ success: true, user });
+    } catch {
+      return jsonResponse({ success: false, error: 'خطا در ذخیره عضو' }, 500);
+    }
+  }
+
+  if (pathname === '/api/referral/admin/user' && method === 'DELETE') {
+    try {
+      const body = (await request.json()) as { userId?: string };
+      if (!body.userId) return jsonResponse({ success: false, error: 'userId لازم است' }, 400);
+      const users = await getUsers(kv);
+      const codes = await getCodes(kv);
+      const user = users[body.userId];
+      if (!user) return jsonResponse({ success: false, error: 'یافت نشد' }, 404);
+      delete codes[user.referralCode];
+      delete users[body.userId];
+      await saveUsers(kv, users);
+      await saveCodes(kv, codes);
+      return jsonResponse({ success: true });
+    } catch {
+      return jsonResponse({ success: false, error: 'خطا' }, 500);
+    }
+  }
+
+
   return jsonResponse({ success: false, error: 'Not found' }, 404);
 }

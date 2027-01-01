@@ -1,8 +1,19 @@
 /**
- * صفحه مستقل حساب من / باشگاه مشتریان — مسیر /account
+ * صفحه حساب من — لی‌اوت شبیه پنل ادمین + خروج
+ * مسیر: /account
  */
-import { FormEvent, useEffect, useState } from 'react';
-import { ArrowRight, Copy, LogOut, Share2 } from 'lucide-react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Copy,
+  LogOut,
+  Share2,
+  User,
+  Gift,
+  Users,
+  Percent,
+  LayoutDashboard,
+} from 'lucide-react';
 import {
   buildReferralLink,
   clearPendingReferral,
@@ -22,53 +33,279 @@ interface Props {
   onSessionChange?: (s: CustomerSession | null) => void;
 }
 
+type Tab = 'dashboard' | 'share' | 'team' | 'auth';
+
 export function AccountPage({ onBack, onSessionChange }: Props) {
   const [session, setSession] = useState<CustomerSession | null>(() => getSession());
-  const [mode, setMode] = useState<'auth' | 'dashboard'>(() => (getSession() ? 'dashboard' : 'auth'));
+  const [tab, setTab] = useState<Tab>(() => (getSession() ? 'dashboard' : 'auth'));
+  const [user, setUser] = useState<ReferralUser | null>(null);
+  const [promo, setPromo] = useState('');
+  const [downline, setDownline] = useState<Array<{ name: string; phone: string; status: string }>>([]);
+  const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    onSessionChange?.(session);
-  }, [session, onSessionChange]);
+  const syncSession = useCallback(
+    (s: CustomerSession | null) => {
+      setSession(s);
+      onSessionChange?.(s);
+    },
+    [onSessionChange]
+  );
 
   const logout = () => {
     clearSession();
-    setSession(null);
-    setMode('auth');
-    onSessionChange?.(null);
+    syncSession(null);
+    setUser(null);
+    setPromo('');
+    setDownline([]);
+    setTab('auth');
   };
 
+  const loadMe = useCallback(async (phone: string) => {
+    try {
+      const res = await fetch(`/api/referral/me?phone=${encodeURIComponent(phone)}`);
+      const data = await res.json();
+      if (data.success && data.user) {
+        setUser(data.user);
+        setPromo(data.promoPost || '');
+        setDownline(data.downline || []);
+        const s: CustomerSession = {
+          phone: data.user.phone,
+          referralCode: data.user.referralCode,
+          name: data.user.name,
+          points: data.user.points,
+          discountPercent: data.user.discountPercent,
+          status: data.user.status,
+        };
+        saveSession(s);
+        syncSession(s);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [syncSession]);
+
+  useEffect(() => {
+    if (session?.phone) void loadMe(session.phone);
+  }, [session?.phone, loadMe]);
+
+  const code = user?.referralCode || session?.referralCode || '';
+  const link = typeof window !== 'undefined' && code ? buildReferralLink(window.location.origin, code) : '';
+  const maxPct = 30;
+  const disc = user?.discountPercent ?? session?.discountPercent ?? 0;
+  const progress = Math.min(100, (disc / maxPct) * 100);
+  const statusLabel =
+    user?.status === 'pending' || session?.status === 'pending'
+      ? 'در انتظار تأیید'
+      : user?.status === 'blocked'
+        ? 'مسدود'
+        : session
+          ? 'فعال'
+          : '—';
+
   return (
-    <div className="max-w-lg mx-auto px-4 sm:px-6 py-6 sm:py-10" dir="rtl">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-berry)] mb-4"
-      >
-        <ArrowRight className="w-4 h-4" />
-        بازگشت به فروشگاه
-      </button>
+    <div className="min-h-[70vh] bg-[var(--color-surface-muted)] dark:bg-[var(--color-canvas)]" dir="rtl">
+      {/* نوار بالا شبیه ادمین */}
+      <header className="border-b border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] sticky top-0 z-20">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 rounded-lg border border-[var(--color-line)] hover:bg-[var(--color-surface-muted)]"
+              aria-label="بازگشت"
+            >
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[var(--color-ink)] truncate">حساب من</p>
+              <p className="text-[11px] text-[var(--color-ink-muted)] truncate">
+                {session ? `${session.name} · ${statusLabel}` : 'ورود به باشگاه مشتریان'}
+              </p>
+            </div>
+          </div>
+          {session && (
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink-muted)] hover:text-red-600 hover:border-red-200"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              خروج از حساب
+            </button>
+          )}
+        </div>
+      </header>
 
-      <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-ink)] mb-1">حساب من</h1>
-      <p className="text-xs text-[var(--color-ink-muted)] mb-6 leading-relaxed">
-        باشگاه مشتریان باربی‌باش — کد معرف، تخفیف مادام‌العمر و پیام تبلیغاتی شما
-      </p>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row gap-5">
+        {/* سایدبار شبیه ادمین */}
+        <aside className="lg:w-48 shrink-0">
+          <nav className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1">
+            {(
+              session
+                ? [
+                    { id: 'dashboard' as const, label: 'داشبورد', icon: LayoutDashboard },
+                    { id: 'share' as const, label: 'کد و پیام', icon: Gift },
+                    { id: 'team' as const, label: 'زیرمجموعه', icon: Users },
+                  ]
+                : [{ id: 'auth' as const, label: 'ورود / عضویت', icon: User }]
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  tab === item.id
+                    ? 'bg-[var(--color-berry)] text-white shadow-sm'
+                    : 'text-[var(--color-ink-muted)] hover:bg-white dark:hover:bg-[var(--color-surface)]'
+                }`}
+              >
+                <item.icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            ))}
+            {session && (
+              <button
+                type="button"
+                onClick={logout}
+                className="hidden lg:flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold text-[var(--color-ink-muted)] hover:text-red-600 hover:bg-white mt-2 border border-transparent hover:border-red-100"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                خروج از حساب
+              </button>
+            )}
+          </nav>
+        </aside>
 
-      {mode === 'auth' && (
-        <AuthBlock
-          onSuccess={(s) => {
-            setSession(s);
-            setMode('dashboard');
-          }}
-        />
-      )}
-      {mode === 'dashboard' && session && (
-        <DashboardBlock session={session} onLogout={logout} onRefresh={setSession} />
-      )}
+        {/* محتوا */}
+        <main className="flex-1 min-w-0 space-y-4">
+          {tab === 'auth' && (
+            <AuthCard
+              onSuccess={(s) => {
+                saveSession(s);
+                syncSession(s);
+                setTab('dashboard');
+                void loadMe(s.phone);
+              }}
+            />
+          )}
+
+          {session && tab === 'dashboard' && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <StatCard label="زیرمجموعه" value={toPersianDigits(user?.points ?? session.points ?? 0)} icon={Users} />
+                <StatCard
+                  label="تخفیف مادام‌العمر"
+                  value={`${toPersianDigits(disc)}٪`}
+                  icon={Percent}
+                />
+                <StatCard label="وضعیت" value={statusLabel} icon={User} className="col-span-2 sm:col-span-1" />
+              </div>
+
+              <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
+                <div className="flex justify-between text-[11px] text-[var(--color-ink-muted)] mb-1.5">
+                  <span>پیشرفت تا سقف {toPersianDigits(maxPct)}٪</span>
+                  <span>{toPersianDigits(Math.round(progress))}٪</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-[var(--color-line)] overflow-hidden">
+                  <div className="h-full bg-[var(--color-berry)] rounded-full" style={{ width: `${progress}%` }} />
+                </div>
+                {(user?.pendingDiscountPercent || 0) > 0 && (
+                  <p className="mt-3 text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+                    {toPersianDigits(user!.pendingDiscountPercent!)}٪ در انتظار تأیید فروشگاه
+                  </p>
+                )}
+                <p className="mt-3 text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                  پس از فعال شدن حساب، درصد تخفیف باشگاه روی متن سفارش واتساپ به‌صورت خودکار درج می‌شود.
+                </p>
+              </div>
+            </>
+          )}
+
+          {session && tab === 'share' && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 space-y-3">
+              <h2 className="text-sm font-bold">کد معرف و پیام تبلیغاتی</h2>
+              <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{code}</p>
+              <p className="text-[11px] break-all font-mono bg-[var(--color-canvas)] p-2 rounded-lg">{link}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="flex-1 h-10 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center justify-center gap-1"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(promo || link);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {copied ? 'کپی شد' : 'کپی پیام'}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(promo || link)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 h-10 rounded-xl bg-[#25D366] text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  واتساپ
+                </a>
+              </div>
+              <textarea
+                readOnly
+                value={promo}
+                rows={7}
+                className="w-full text-sm border border-[var(--color-line)] rounded-xl p-3 font-mono bg-[var(--color-canvas)]"
+              />
+            </div>
+          )}
+
+          {session && tab === 'team' && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
+              <h2 className="text-sm font-bold mb-3">اعضای معرفی‌شده</h2>
+              {downline.length === 0 ? (
+                <p className="text-xs text-[var(--color-ink-muted)]">هنوز کسی با کد شما عضو نشده است.</p>
+              ) : (
+                <ul className="divide-y divide-[var(--color-line)]">
+                  {downline.map((d, i) => (
+                    <li key={i} className="py-2.5 text-xs flex justify-between gap-2">
+                      <span className="font-medium">{d.name}</span>
+                      <span className="text-[var(--color-ink-muted)]">
+                        {d.status === 'pending' ? 'در انتظار' : d.status === 'active' ? 'فعال' : d.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
 
-function AuthBlock({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  className = '',
+}: {
+  label: string;
+  value: string;
+  icon: typeof User;
+  className?: string;
+}) {
+  return (
+    <div className={`rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 ${className}`}>
+      <div className="flex items-center gap-1.5 text-[var(--color-ink-muted)] mb-1">
+        <Icon className="w-3.5 h-3.5" />
+        <span className="text-[10px] font-medium">{label}</span>
+      </div>
+      <p className="text-lg font-bold text-[var(--color-ink)] tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function AuthCard({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [refCode, setRefCode] = useState('');
@@ -108,7 +345,6 @@ function AuthBlock({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
           discountPercent: u.discountPercent,
           status: u.status,
         };
-        saveSession(s);
         clearPendingReferral();
         onSuccess(s);
         return;
@@ -133,18 +369,16 @@ function AuthBlock({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
         return;
       }
       const u = regData.user as ReferralUser;
-      const s: CustomerSession = {
+      clearPendingReferral();
+      setInfo(regData.message || 'ثبت شد');
+      onSuccess({
         phone: u.phone,
         referralCode: u.referralCode,
         name: u.name,
         points: u.points,
         discountPercent: u.discountPercent,
         status: u.status,
-      };
-      saveSession(s);
-      clearPendingReferral();
-      setInfo(regData.message || 'ثبت شد');
-      onSuccess(s);
+      });
     } catch {
       setError('خطا در ارتباط با سرور');
     } finally {
@@ -153,10 +387,10 @@ function AuthBlock({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 space-y-4">
+    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 max-w-md space-y-3">
+      <h2 className="text-sm font-bold">ورود / عضویت</h2>
       <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-        با موبایل وارد شوید. عضو جدید: نام + در صورت تمایل کد معرف. وارد کردن کد معتبر =
-        <strong> ۱٪ تخفیف مادام‌العمر</strong> برای شما (پس از تأیید فروشگاه) و ۱٪ برای معرف.
+        با موبایل وارد شوید. عضو جدید: نام + کد معرف اختیاری (۱٪ تخفیف مادام‌العمر پس از تأیید).
       </p>
       <form onSubmit={submit} className="space-y-3">
         <input
@@ -189,162 +423,6 @@ function AuthBlock({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
           {loading ? '…' : 'ورود / عضویت'}
         </button>
       </form>
-    </div>
-  );
-}
-
-function DashboardBlock({
-  session,
-  onLogout,
-  onRefresh,
-}: {
-  session: CustomerSession;
-  onLogout: () => void;
-  onRefresh: (s: CustomerSession) => void;
-}) {
-  const [user, setUser] = useState<ReferralUser | null>(null);
-  const [promo, setPromo] = useState('');
-  const [downline, setDownline] = useState<Array<{ name: string; phone: string; status: string }>>([]);
-  const [copied, setCopied] = useState(false);
-  const maxPct = 30;
-  const progress = Math.min(100, ((user?.discountPercent || session.discountPercent || 0) / maxPct) * 100);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch(`/api/referral/me?phone=${encodeURIComponent(session.phone)}`);
-        const data = await res.json();
-        if (data.success && data.user) {
-          setUser(data.user);
-          setPromo(data.promoPost || '');
-          setDownline(data.downline || []);
-          const s: CustomerSession = {
-            phone: data.user.phone,
-            referralCode: data.user.referralCode,
-            name: data.user.name,
-            points: data.user.points,
-            discountPercent: data.user.discountPercent,
-            status: data.user.status,
-          };
-          saveSession(s);
-          onRefresh(s);
-        }
-      } catch {
-        /* ignore */
-      }
-    })();
-  }, [session.phone, onRefresh]);
-
-  const code = user?.referralCode || session.referralCode;
-  const link = typeof window !== 'undefined' ? buildReferralLink(window.location.origin, code) : '';
-  const statusLabel =
-    user?.status === 'pending' || session.status === 'pending'
-      ? 'در انتظار تأیید فروشگاه'
-      : user?.status === 'blocked'
-        ? 'مسدود'
-        : 'فعال';
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="font-bold text-[var(--color-ink)]">سلام {session.name}</p>
-            <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">وضعیت: {statusLabel}</p>
-          </div>
-          <button type="button" onClick={onLogout} className="text-xs inline-flex items-center gap-1 text-[var(--color-ink-muted)]">
-            <LogOut className="w-3.5 h-3.5" />
-            خروج
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 mt-4">
-          <div className="rounded-xl bg-[var(--color-canvas)] p-3 text-center">
-            <p className="text-[10px] text-[var(--color-ink-muted)]">زیرمجموعه</p>
-            <p className="text-xl font-bold text-[var(--color-berry)]">
-              {toPersianDigits(user?.points ?? session.points ?? 0)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-[var(--color-canvas)] p-3 text-center">
-            <p className="text-[10px] text-[var(--color-ink-muted)]">تخفیف مادام‌العمر</p>
-            <p className="text-xl font-bold text-[var(--color-berry)]">
-              {toPersianDigits(user?.discountPercent ?? session.discountPercent ?? 0)}٪
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <div className="flex justify-between text-[10px] text-[var(--color-ink-muted)] mb-1">
-            <span>پیشرفت تا سقف {toPersianDigits(maxPct)}٪</span>
-            <span>{toPersianDigits(Math.round(progress))}٪</span>
-          </div>
-          <div className="h-2 rounded-full bg-[var(--color-line)] overflow-hidden">
-            <div className="h-full bg-[var(--color-berry)] rounded-full transition-all" style={{ width: `${progress}%` }} />
-          </div>
-        </div>
-
-        {(user?.pendingDiscountPercent || 0) > 0 && (
-          <p className="mt-3 text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
-            {toPersianDigits(user!.pendingDiscountPercent!)}٪ در انتظار تأیید فروشگاه
-          </p>
-        )}
-      </div>
-
-      <div className="rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 space-y-2">
-        <p className="text-xs text-[var(--color-ink-muted)]">کد معرف شما</p>
-        <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{code}</p>
-        <p className="text-[11px] break-all font-mono bg-[var(--color-canvas)] p-2 rounded-lg">{link}</p>
-        <div className="flex gap-2 pt-1">
-          <button
-            type="button"
-            className="flex-1 h-10 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center justify-center gap-1"
-            onClick={async () => {
-              await navigator.clipboard.writeText(promo || link);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            }}
-          >
-            <Copy className="w-3.5 h-3.5" />
-            {copied ? 'کپی شد' : 'کپی پیام'}
-          </button>
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(promo || link)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex-1 h-10 rounded-xl bg-[#25D366] text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            واتساپ
-          </a>
-        </div>
-        <textarea
-          readOnly
-          value={promo}
-          rows={6}
-          className="w-full mt-2 text-sm border border-[var(--color-line)] rounded-xl p-3 font-mono bg-[var(--color-canvas)]"
-        />
-      </div>
-
-      <div className="rounded-2xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5">
-        <p className="text-sm font-bold mb-2">اعضای معرفی‌شده</p>
-        {downline.length === 0 ? (
-          <p className="text-xs text-[var(--color-ink-muted)]">هنوز کسی با کد شما عضو نشده.</p>
-        ) : (
-          <ul className="space-y-2">
-            {downline.map((d, i) => (
-              <li key={i} className="text-xs flex justify-between border-b border-[var(--color-line)] py-1.5">
-                <span>{d.name}</span>
-                <span className="text-[var(--color-ink-muted)]">
-                  {d.status === 'pending' ? 'در انتظار' : d.status === 'active' ? 'فعال' : d.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="text-[11px] text-[var(--color-ink-muted)] mt-3 leading-relaxed">
-          تخفیف باشگاه روی سفارش واتساپ به‌صورت خودکار در متن سفارش درج می‌شود (پس از فعال شدن حساب).
-        </p>
-      </div>
     </div>
   );
 }
