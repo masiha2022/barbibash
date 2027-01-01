@@ -1,61 +1,65 @@
 # سند اجرایی زنده ارتقای باربی باش
-**آخرین به‌روزرسانی:** ۱۴۰۵/۱۰/۱۱ – ادامه (فاز ۱ تا ۵)  
-**وضعیت فعلی:** فایل‌های اصلاحی فاز ۱ تا ۵ آماده  
+**آخرین به‌روزرسانی:** ۱۴۰۵/۱۰/۱۱ – نسخه 1.4 (کامپوننت‌های قابل مشاهده)  
+**وضعیت:** فاز ۱ تا ۵ فایل آماده + ۳ کامپوننت UI جدید | فاز ۶ و ۷ فقط نقشه  
 **مخزن:** https://github.com/masiha2022/barbibash  
 **دمو:** https://barbibash.bashbarbi10.workers.dev/
 
-> این فایل باید بعد از هر قدم به‌روز شود تا نفر بعدی بتواند ادامه دهد.
+> تا وقتی این فایل‌ها در مخزن اعمال و دیپلوی نشوند، روی سایت زنده تغییری دیده نمی‌شود.
 
 ---
 
-## وضعیت کلی پروژه
+## وضعیت کلی
 
-| مورد | مقدار فعلی |
-|------|------------|
-| نسخه بسته اصلاحی | 1.3 |
-| فازهای دارای فایل | ۱ Performance · ۲ Analytics · ۳ SEO · ۴ A11y · ۵ Conversion |
-| اعمال در مخزن اصلی | هنوز انجام نشده |
-| برنچ‌های پیشنهادی | upgrade/phase-1-… تا phase-5-… |
-| نمره Lighthouse (قبل) | ثبت نشده |
+| مورد | مقدار |
+|------|--------|
+| نسخه بسته | **1.4** |
+| فازهای دارای کد | ۱ تا ۵ + کامپوننت‌های UI |
+| فازهای باقی‌مانده | ۶ (مقیاس) · ۷ (پیشرفته) — بیشتر معماری/feature |
+| اعمال روی production | هنوز انجام نشده |
 
 ---
 
-## لاگ تغییرات (جدیدترین بالا)
+## لاگ
 
-### [۱۴۰۵/۱۰/۱۱ – ادامه ۳] – فاز ۴ و ۵
-- `src/utils/a11y.ts` (focus trap, Escape, announce, reduced-motion)
-- `src/utils/cartRecovery.ts` (ذخیره/بازیابی سبد + پیام واتساپ)
-- راهنماهای phase-4 و phase-5
-- نسخه بسته 1.3
+### [۱۴۰۵/۱۰/۱۱ – قدرت کامل] نسخه 1.4
+- **StickyAddToCartBar.tsx** → نوار چسبان افزودن روی موبایل (تغییر بصری قوی)
+- **FreeShippingProgress.enhanced.tsx** → نوار ارسال رایگان واضح‌تر
+- **MobileFilterSheet.tsx** → فیلتر موبایل به صورت شیت
+- VISIBLE-CHANGES.md برای شفافیت
+- phase-6 و phase-7 نقشه
 
-### [۱۴۰۵/۱۰/۱۱ – ادامه ۲] – فاز ۳ SEO
-- `src/utils/seo.enhanced.ts`
-
-### [۱۴۰۵/۱۰/۱۱ – ادامه ۱] – فاز ۲ Analytics
-- `src/utils/analytics.ts`
-
-### [۱۴۰۵/۱۰/۱۱] – فاز ۱ Performance
-- OptimizedImage.tsx · sw.js · performance.ts · ۲۰۰ نقطه
+### نسخه‌های قبلی
+- 1.3: a11y + cartRecovery
+- 1.2: seo.enhanced
+- 1.1: analytics
+- 1.0: OptimizedImage + sw + performance + ۲۰۰ نقطه
 
 ---
 
 ## نقشه فازها
 
-| فاز | نام | وضعیت فایل | مسیرهای کلیدی |
-|-----|-----|------------|----------------|
-| ۱ | Performance | 🔄 آماده | src/components/OptimizedImage.tsx · public/sw.js · src/utils/performance.ts |
-| ۲ | Analytics | 🔄 آماده | src/utils/analytics.ts |
-| ۳ | SEO & Schema | 🔄 آماده | src/utils/seo.enhanced.ts |
-| ۴ | Accessibility | 🔄 آماده | src/utils/a11y.ts |
-| ۵ | Conversion | 🔄 آماده | src/utils/cartRecovery.ts |
-| ۶ | مقیاس‌پذیری | ☐ | — |
+| فاز | وضعیت فایل | تغییر قابل مشاهده روی UI؟ |
+|-----|------------|---------------------------|
+| ۱ Performance | ✅ آماده | سرعت / Lighthouse |
+| ۲ Analytics | ✅ آماده | خیر (داده) |
+| ۳ SEO | ✅ آماده | Rich Results گوگل |
+| ۴ A11y | ✅ آماده | فوکوس / کیبورد |
+| ۵ Conversion | ✅ آماده | **بله – Sticky ATC، فیلتر موبایل، نوار ارسال** |
+| ۶ Scale | 📋 نقشه | خیر |
+| ۷ Advanced | 📋 نقشه | بعداً |
 
 ---
 
-## قدم بعدی برای مجری
+## چرا هنوز روی دمو تغییری نیست؟
+چون این بسته فقط **فایل اصلاحی** است. باید:
+1. در مخزن گیت‌هاب کپی/جایگزین شود
+2. `npm run build && npm run cf:deploy` اجرا شود
+3. بعد روی https://barbibash.bashbarbi10.workers.dev دیده می‌شود
 
-1. فاز ۱ را اعمال و Lighthouse ثبت کنید.  
-2. فاز ۲ تا ۵ را به ترتیب با راهنماهای `upgrades/phase-*/README.md` اعمال کنید.  
-3. بعد از هر فاز این سند را با تاریخ و وضعیت ✅ به‌روز کنید.
+---
 
-**نگهدارنده سند:** مجری فعلی
+## قدم فوری برای دیدن تغییر
+1. فایل‌های `src/components/StickyAddToCartBar.tsx` و `MobileFilterSheet.tsx` را اضافه کنید
+2. در صفحه محصول Sticky را رندر کنید
+3. در لیست موبایل FilterSheet را جایگزین فیلتر افقی کنید
+4. دیپلوی کنید
