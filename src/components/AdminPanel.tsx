@@ -152,6 +152,8 @@ export function AdminPanel({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [competitorStep, setCompetitorStep] = useState<1 | 2 | 3>(1);
 
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>('all');
+  const [receiptPreview, setReceiptPreview] = useState<{ url: string; code: string; id: string } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -1869,122 +1871,230 @@ export function AdminPanel({
       )}
 
       {/* TAB 2: ORDERS */}
+
       {tab === 'orders' && (
         <div className="space-y-3">
-          <div className="flex justify-end gap-2 no-print">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>چاپ فاکتورها</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void downloadAuthedFile('/api/admin/export/orders.csv', 'barbibash-orders.csv')
-              }
-              className="px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>خروجی CSV</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'همه' },
+                  { id: 'pending', label: 'در انتظار' },
+                  { id: 'confirmed', label: 'منتظر فیش' },
+                  { id: 'payment_review', label: 'بررسی فیش' },
+                  { id: 'ready_to_ship', label: 'آماده ارسال' },
+                  { id: 'shipped', label: 'ارسال شده' },
+                  { id: 'delivered', label: 'تحویل' },
+                  { id: 'cancelled', label: 'لغو' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setOrderStatusFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                    orderStatusFilter === f.id
+                      ? 'bg-[var(--color-berry)] text-white border-[var(--color-berry)]'
+                      : 'border-[var(--color-line)]'
+                  }`}
+                >
+                  {f.label}
+                  {f.id !== 'all' && (
+                    <span className="mr-1 opacity-80">
+                      {toPersianDigits(orders.filter((o) => o.status === f.id).length)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3 py-2 rounded-lg border border-[var(--color-line)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                چاپ
+              </button>
+              <button
+                type="button"
+                onClick={() => void downloadAuthedFile('/api/admin/export/orders.csv', 'barbibash-orders.csv')}
+                className="px-3 py-2 rounded-lg border border-[var(--color-line)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                CSV
+              </button>
+            </div>
           </div>
+
           <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-line)] overflow-x-auto">
-            <table className="w-full text-right border-collapse min-w-[900px] text-xs">
+            <table className="w-full text-right border-collapse min-w-[720px] text-xs">
               <thead>
-                <tr className="border-b border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]">
-                  <th className="py-3 px-4">کد / تاریخ</th>
-                  <th className="py-3 px-4">مشتری و منبع</th>
-                  <th className="py-3 px-4">اقلام و مبلغ</th>
-                  <th className="py-3 px-4">کد پستی مرسوله / یادداشت</th>
-                  <th className="py-3 px-4">وضعیت</th>
+                <tr className="border-b border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]">
+                  <th className="py-2.5 px-3">کد</th>
+                  <th className="py-2.5 px-3">مشتری</th>
+                  <th className="py-2.5 px-3">مبلغ</th>
+                  <th className="py-2.5 px-3">فیش</th>
+                  <th className="py-2.5 px-3">وضعیت</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-line)]">
-                {orders.map((ord) => (
-                  <tr key={ord.id} className="align-top">
-                    <td className="py-3.5 px-4 font-mono">
-                      <p className="font-bold">{ord.trackingCode}</p>
-                      <p className="font-sans text-[var(--color-ink-subtle)] mt-1">{formatDateFa(ord.createdAt)}</p>
-                    </td>
-                    <td className="py-3.5 px-4 space-y-1 max-w-[230px]">
-                      <p className="font-bold text-sm">{ord.customerName}</p>
-                      <p dir="ltr" className="font-mono text-right">{ord.phone}</p>
-                      <p className="text-[var(--color-ink-muted)]">{ord.city}، {ord.address}</p>
-                      {ord.referralSource && <p className="text-[11px] text-[var(--color-berry)]">منبع: {ord.referralSource}</p>}
-                      <a
-                        href={`https://wa.me/${ord.phone.replace(/^0/, '98')}?text=${encodeURIComponent(
-                          `سلام ${ord.customerName} عزیز، امیدواریم از سفارش ${ord.trackingCode} باربی باش راضی بوده باشید.`
-                        )}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="no-print inline-block text-[11px] text-[var(--color-berry)] hover:underline"
-                      >
-                        پیام پیگیری واتساپ
-                      </a>
-                    </td>
-                    <td className="py-3.5 px-4 space-y-1">
-                      {ord.items.map((it, i) => (
-                        <p key={i}>{it.name} × {toPersianDigits(it.quantity)}</p>
-                      ))}
-                      <p className="font-bold pt-1 tabular-nums">{formatToman(ord.total)}</p>
-                      {ord.couponCode && <p className="text-[11px] text-[var(--color-berry)]">کد: {ord.couponCode}</p>}
-                    </td>
-                    <td className="py-3.5 px-4 space-y-2 w-56">
-                      <input
-                        dir="ltr"
-                        defaultValue={ord.postalTrackingNumber || ''}
-                        placeholder="کد رهگیری پستی"
-                        onBlur={async (e) => {
-                          try {
-                            const updated = await api.updateOrder(ord.id, { postalTrackingNumber: e.target.value });
-                            setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
-                            onNotify('کد رهگیری پستی ذخیره شد.');
-                          } catch (err) {
-                            onNotify(err instanceof Error ? err.message : 'ذخیره کد رهگیری ناموفق بود.');
-                          }
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] font-mono text-left"
-                      />
-                      <input
-                        defaultValue={ord.internalNote || ''}
-                        placeholder="یادداشت داخلی مشاور..."
-                        onBlur={async (e) => {
-                          try {
-                            await api.updateOrder(ord.id, { internalNote: e.target.value });
-                          } catch (err) {
-                            onNotify(err instanceof Error ? err.message : 'ذخیره یادداشت داخلی ناموفق بود.');
-                          }
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
-                      />
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <select
-                        value={ord.status}
-                        onChange={async (e) => {
-                          try {
-                            const updated = await api.updateOrder(ord.id, { status: e.target.value as OrderStatus });
-                            setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
-                            onNotify('وضعیت سفارش ذخیره شد.');
-                          } catch (err) {
-                            onNotify(err instanceof Error ? err.message : 'تغییر وضعیت سفارش ناموفق بود.');
-                          }
-                        }}
-                        className="px-2.5 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
-                      >
-                        {ORDER_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                {orders
+                  .filter((o) => orderStatusFilter === 'all' || o.status === orderStatusFilter)
+                  .map((ord) => (
+                    <tr key={ord.id} className="align-middle">
+                      <td className="py-3 px-3">
+                        <p className="font-mono font-bold">{ord.trackingCode}</p>
+                        <p className="text-[10px] text-[var(--color-ink-subtle)] mt-0.5">{formatDateFa(ord.createdAt)}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-semibold">{ord.customerName}</p>
+                        <p dir="ltr" className="font-mono text-[11px] text-right text-[var(--color-ink-muted)]">{ord.phone}</p>
+                        <p className="text-[10px] text-[var(--color-ink-subtle)] line-clamp-1">{ord.city}</p>
+                      </td>
+                      <td className="py-3 px-3 tabular-nums font-semibold whitespace-nowrap">
+                        {formatToman(ord.total)}
+                      </td>
+                      <td className="py-3 px-3">
+                        {(ord as { paymentReceiptUrl?: string }).paymentReceiptUrl ? (
+                          <div className="flex flex-col gap-1 items-start">
+                            <button
+                              type="button"
+                              className="text-[var(--color-berry)] font-semibold cursor-pointer"
+                              onClick={() =>
+                                setReceiptPreview({
+                                  url: (ord as { paymentReceiptUrl?: string }).paymentReceiptUrl!,
+                                  code: ord.trackingCode,
+                                  id: ord.id,
+                                })
+                              }
+                            >
+                              مشاهده فیش
+                            </button>
+                            {ord.status === 'payment_review' && (
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  className="text-emerald-700 font-semibold cursor-pointer"
+                                  onClick={async () => {
+                                    try {
+                                      const updated = await api.updateOrder(ord.id, { status: 'ready_to_ship' as OrderStatus });
+                                      setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
+                                      onNotify(`فیش ${ord.trackingCode} تأیید شد — آماده ارسال`);
+                                      try {
+                                        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                                          new Notification('باربی باش', { body: `فیش ${ord.trackingCode} تأیید شد` });
+                                        }
+                                      } catch { /* ignore */ }
+                                    } catch (err) {
+                                      onNotify(err instanceof Error ? err.message : 'خطا');
+                                    }
+                                  }}
+                                >
+                                  تأیید فیش
+                                </button>
+                                <button
+                                  type="button"
+                                  className="text-amber-700 font-semibold cursor-pointer"
+                                  onClick={async () => {
+                                    try {
+                                      const updated = await api.updateOrder(ord.id, { status: 'confirmed' as OrderStatus });
+                                      setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
+                                      onNotify(`فیش ${ord.trackingCode} رد شد — منتظر فیش جدید`);
+                                    } catch (err) {
+                                      onNotify(err instanceof Error ? err.message : 'خطا');
+                                    }
+                                  }}
+                                >
+                                  رد فیش
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[var(--color-ink-subtle)]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <select
+                          value={ord.status}
+                          onChange={async (e) => {
+                            try {
+                              const next = e.target.value as OrderStatus;
+                              const updated = await api.updateOrder(ord.id, { status: next });
+                              setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
+                              const label = ORDER_STATUS_OPTIONS.find((x) => x.id === next)?.label || next;
+                              onNotify(`${ord.trackingCode}: ${label}`);
+                              try {
+                                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                                  new Notification('باربی باش — سفارش', { body: `${ord.trackingCode}: ${label}` });
+                                }
+                              } catch { /* ignore */ }
+                            } catch (err) {
+                              onNotify(err instanceof Error ? err.message : 'تغییر وضعیت ناموفق');
+                            }
+                          }}
+                          className="px-2 py-1.5 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] max-w-[140px]"
+                        >
+                          {ORDER_STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
+
+          {receiptPreview && (
+            <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50" onClick={() => setReceiptPreview(null)}>
+              <div
+                className="bg-[var(--color-surface)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-auto p-4 space-y-3 shadow-xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">فیش {receiptPreview.code}</h3>
+                  <button type="button" onClick={() => setReceiptPreview(null)} className="text-xs text-[var(--color-ink-muted)]">بستن</button>
+                </div>
+                <img src={receiptPreview.url} alt="فیش واریزی" className="w-full rounded-lg border border-[var(--color-line)]" />
+                <div className="flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    className="px-3 py-2 rounded-lg text-xs font-bold text-amber-800 border border-amber-200 cursor-pointer"
+                    onClick={async () => {
+                      try {
+                        const updated = await api.updateOrder(receiptPreview.id, { status: 'confirmed' as OrderStatus });
+                        setOrders((prev) => prev.map((o) => (o.id === receiptPreview.id ? updated : o)));
+                        onNotify(`فیش ${receiptPreview.code} رد شد`);
+                        setReceiptPreview(null);
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'خطا');
+                      }
+                    }}
+                  >
+                    رد فیش
+                  </button>
+                  <button
+                    type="button"
+                    className="px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white cursor-pointer"
+                    onClick={async () => {
+                      try {
+                        const updated = await api.updateOrder(receiptPreview.id, { status: 'ready_to_ship' as OrderStatus });
+                        setOrders((prev) => prev.map((o) => (o.id === receiptPreview.id ? updated : o)));
+                        onNotify(`فیش ${receiptPreview.code} تأیید شد — آماده ارسال`);
+                        setReceiptPreview(null);
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'خطا');
+                      }
+                    }}
+                  >
+                    تأیید فیش
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

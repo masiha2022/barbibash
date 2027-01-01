@@ -1125,6 +1125,36 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     return json({ success: true, order });
   }
 
+
+  // لغو/حذف سفارش توسط مشتری (فقط pending)
+  if (pathname === '/api/orders/cancel' && method === 'POST') {
+    const body = await readJsonBody<{ phone?: string; orderId?: string }>(request);
+    const phone = String(body.phone || '').replace(/\D/g, '');
+    const orderId = String(body.orderId || '').trim();
+    if (phone.length < 10 || !orderId) return json({ error: 'اطلاعات ناقص است' }, 400);
+    const store = await readStore(env);
+    const norm = (p: string) => {
+      let d = String(p || '').replace(/\D/g, '');
+      if (d.startsWith('98') && d.length >= 12) d = '0' + d.slice(2);
+      if (d.length === 10 && d.startsWith('9')) d = '0' + d;
+      return d;
+    };
+    const key = norm(phone);
+    const idx = store.orders.findIndex((o) => o.id === orderId);
+    if (idx < 0) return json({ error: 'سفارش یافت نشد' }, 404);
+    const order = store.orders[idx];
+    const op = norm(order.phone);
+    if (op !== key && !op.endsWith(key.slice(-10)) && !key.endsWith(op.slice(-10))) {
+      return json({ error: 'دسترسی مجاز نیست' }, 403);
+    }
+    if (order.status !== 'pending' && order.status !== 'cancelled') {
+      return json({ error: 'فقط سفارش در انتظار تأیید قابل حذف است' }, 400);
+    }
+    store.orders.splice(idx, 1);
+    await writeStore(env, store);
+    return json({ success: true });
+  }
+
 // --- All routes below require Admin Authentication ---
   if (!(await isAdminAuthenticated(request, env))) {
     return json({ error: 'برای انجام این عملیات ابتدا وارد پنل مدیریت شوید.' }, 401);
