@@ -108,6 +108,7 @@ export interface OrderMessage {
   sender: 'customer' | 'admin';
   text: string;
   createdAt: string;
+  editedAt?: string;
   readByCustomer?: boolean;
   readByAdmin?: boolean;
 }

@@ -38,6 +38,7 @@ import type { OrderMessage, Order } from '../types';
 import { ActiveOrderCallout } from './ActiveOrderCallout';
 import { CustomerInbox } from './CustomerInbox';
 import { buildOrderWhatsAppText, whatsAppUrl } from '../utils/orderFlow';
+import { compressReceiptToDataUrl, isAllowedReceiptFile, RECEIPT_ACCEPT, uploadOrderReceipt } from '../utils/receiptImage';
 
 interface Props {
   onBack: () => void;
@@ -843,39 +844,38 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
         : []
     ).filter(Boolean).slice(0, 3);
 
-  const onFile = async (orderId: string, slot: number, file: File | null) => {
+  const onFile = async (orderId: string, slot: number, file: File | null, inputEl?: HTMLInputElement | null) => {
     if (!file) return;
+    if (uploading) return; // lock against double-click
+    const check = isAllowedReceiptFile(file);
+    if (!check.ok) {
+      setMsg(check.error);
+      if (inputEl) inputEl.value = '';
+      return;
+    }
     setUploading({ id: orderId, slot });
     setMsg('');
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('خواندن فایل ناموفق'));
-        reader.readAsDataURL(file);
+      const dataUrl = await compressReceiptToDataUrl(file);
+      const result = await uploadOrderReceipt({
+        orderId,
+        phone: String(phone || '').replace(/\D/g, ''),
+        dataUrl,
+        slot,
       });
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: String(phone || '').replace(/\D/g, ''),
-          receiptDataUrl: dataUrl,
-          slot,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'بارگذاری فیش ناموفق');
-      setMsg('فیش ذخیره شد');
+      if (!result.success) throw new Error(result.error);
+      setMsg('فیش ذخیره شد و برای بررسی ادمین ارسال گردید.');
       await load();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'خطا');
     } finally {
       setUploading(null);
+      if (inputEl) inputEl.value = '';
     }
   };
 
   const removeOrder = async (orderId: string) => {
-    if (!confirm('حذف این درخواست؟')) return;
+    if (!confirm('آیا از حذف این سفارش مطمئن هستید؟ موجودی کالا آزاد می‌شود.')) return;
     try {
       const res = await fetch('/api/orders/cancel', {
         method: 'POST',
@@ -1133,7 +1133,8 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                                 accept="image/*"
                                 className="hidden"
                                 disabled={!!uploading}
-                                onChange={(e) => void onFile(o.id, slot, e.target.files?.[0] || null)}
+                                accept={RECEIPT_ACCEPT}
+                                onChange={(e) => void onFile(o.id, slot, e.target.files?.[0] || null, e.target)}
                               />
                               {busy && (
                                 <span className="absolute inset-0 bg-black/40 text-white text-[9px] flex items-center justify-center">

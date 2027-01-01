@@ -155,6 +155,7 @@ export function AdminOrdersPanel({
   };
   const [customerPhone, setCustomerPhone] = useState<string | null>(null);
   const [rejectReasonId, setRejectReasonId] = useState<string | null>(null);
+  const [actionDraft, setActionDraft] = useState<{ orderId: string; kind: 'approve' | 'reject_receipt'; text: string } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -260,11 +261,15 @@ export function AdminOrdersPanel({
     [setOrders]
   );
 
-  const approve = async (o: Order) => {
+
+  const submitActionDraft = async () => {
+    if (!actionDraft) return;
+    const o = orders.find((x) => x.id === actionDraft.orderId);
+    if (!o) { setActionDraft(null); return; }
+    const msg = actionDraft.text.trim();
+    if (!msg) { onNotify('متن پیام خالی است'); return; }
     try {
-      if (queueId === 'pending') {
-        const msg =
-          'سفارش تأیید شد و در وضعیت منتظر پرداخت است. مبلغ را واریز و فیش را از حساب کاربری بارگذاری کنید (تا ۳ تصویر).';
+      if (queueId === 'pending' && actionDraft.kind === 'approve') {
         await patch(o.id, {
           status: 'awaiting_payment',
           confirmedAt: new Date().toISOString(),
@@ -279,13 +284,42 @@ export function AdminOrdersPanel({
           })
         );
         onNotify(`${o.trackingCode}: تأیید شد — واتساپ کارت باز شد`);
-      } else if (queueId === 'payment_review') {
+      } else if (queueId === 'payment_review' && actionDraft.kind === 'approve') {
         await patch(o.id, {
           status: 'ready_to_ship',
-          customerMessage:
-            'فیش تأیید شد. سفارش با مشخصات کامل برای بسته‌بندی و ارسال در صف قرار گرفت.',
+          customerMessage: msg,
         } as never);
         onNotify(`${o.trackingCode}: فیش تأیید — بسته‌بندی`);
+      } else if (queueId === 'payment_review' && actionDraft.kind === 'reject_receipt') {
+        await patch(o.id, {
+          status: 'awaiting_payment',
+          internalNote: `رد فیش: ${msg}`,
+          customerMessage: msg,
+        } as never);
+        onNotify(`${o.trackingCode}: فیش رد شد`);
+      }
+      setActionDraft(null);
+    } catch (e) {
+      onNotify(e instanceof Error ? e.message : 'خطا');
+    }
+  };
+
+  const approve = async (o: Order) => {
+    try {
+      if (queueId === 'pending') {
+        setActionDraft({
+          orderId: o.id,
+          kind: 'approve',
+          text: `سلام ${o.customerName || 'مشتری'} عزیز، سفارش ${o.trackingCode} تأیید شد و در وضعیت منتظر پرداخت است. لطفاً مبلغ را واریز و تصویر فیش را از حساب کاربری بارگذاری کنید.`,
+        });
+        return;
+      } else if (queueId === 'payment_review') {
+        setActionDraft({
+          orderId: o.id,
+          kind: 'approve',
+          text: `سلام ${o.customerName || 'مشتری'} عزیز، فیش واریزی سفارش ${o.trackingCode} تأیید شد. سفارش شما برای بسته‌بندی و ارسال در صف قرار گرفت.`,
+        });
+        return;
       } else if (queueId === 'ready_to_ship') {
         await patch(o.id, { status: 'shipped' });
         onNotify(`${o.trackingCode}: به ارسال رفت`);
@@ -651,6 +685,7 @@ export function AdminOrdersPanel({
                         orderId={ord.id}
                         role="admin"
                         adminToken={getStoredAdminToken()}
+                        context={{ customerName: ord.customerName, trackingCode: ord.trackingCode }}
                         messages={ord.messages || []}
                         onMessagesChange={(msgs) => {
                           setOrders((prev) =>
@@ -661,6 +696,37 @@ export function AdminOrdersPanel({
                       />
                     </div>
                     )}
+                  </div>
+                )}
+
+                
+                {actionDraft && actionDraft.orderId === ord.id && (
+                  <div className="px-3 pb-3 space-y-2 border-t border-[var(--color-line)] bg-[var(--color-surface-muted)]/40">
+                    <p className="text-[11px] font-bold text-[var(--color-ink)] pt-2">
+                      ویرایش پیام قبل از ثبت
+                    </p>
+                    <textarea
+                      value={actionDraft.text}
+                      onChange={(e) => setActionDraft({ ...actionDraft, text: e.target.value })}
+                      rows={4}
+                      className="w-full text-xs px-3 py-2 rounded-lg border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)]"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void submitActionDraft()}
+                        className="flex-1 min-h-[40px] rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold"
+                      >
+                        ارسال و ثبت
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActionDraft(null)}
+                        className="min-h-[40px] px-3 rounded-lg border text-[11px]"
+                      >
+                        انصراف
+                      </button>
+                    </div>
                   </div>
                 )}
 

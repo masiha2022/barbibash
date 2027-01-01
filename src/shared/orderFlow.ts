@@ -167,8 +167,27 @@ export function adminNextAction(o: Order): string {
   }
 }
 
-export function canCustomerEdit(o: Order): boolean {
+/** آیا هنوز هیچ فیشی روی سفارش ثبت نشده؟ */
+export function hasNoReceipt(o: Pick<Order, 'paymentReceiptUrl' | 'paymentReceiptUrls'>): boolean {
+  return receiptUrls(o).length === 0;
+}
+
+/**
+ * ویرایش/حذف تا قبل از ثبت اولین فیش مجاز است.
+ * منبع واحد برای UI و Worker.
+ */
+export function canEditOrDeleteOrder(o: Order): boolean {
+  if (o.status === 'cancelled' || o.status === 'delivered' || o.status === 'shipped' || o.status === 'ready_to_ship') {
+    return false;
+  }
+  // پس از هر فیش، قفل
+  if (!hasNoReceipt(o)) return false;
+  // pending یا منتظر پرداخت (confirmed/awaiting_payment) بدون فیش
   return o.status === 'pending' || isAwaitingPayment(o.status);
+}
+
+export function canCustomerEdit(o: Order): boolean {
+  return canEditOrDeleteOrder(o);
 }
 
 export function canCustomerUploadReceipt(o: Order): boolean {
@@ -178,7 +197,7 @@ export function canCustomerUploadReceipt(o: Order): boolean {
 }
 
 export function canCustomerDelete(o: Order): boolean {
-  return o.status === 'pending';
+  return canEditOrDeleteOrder(o);
 }
 
 export function makeEvent(

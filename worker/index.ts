@@ -1524,6 +1524,63 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     return json({ success: true, message: msg, messages: order.messages });
   }
 
+
+  if (pathname.startsWith('/api/orders/') && pathname.endsWith('/messages/edit') && method === 'POST') {
+    const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/messages/edit'.length));
+    const body = (await request.json().catch(() => ({}))) as {
+      messageId?: string;
+      text?: string;
+      role?: string;
+      phone?: string;
+    };
+    const messageId = String(body.messageId || '').trim();
+    const text = String(body.text || '').trim().slice(0, 1000);
+    const role = body.role === 'admin' ? 'admin' : 'customer';
+    if (!messageId || text.length < 1) return json({ success: false, error: 'پیام نامعتبر' }, 400);
+
+    const store = await readStore(env);
+    const order = (store.orders || []).find((o) => o.id === id);
+    if (!order) return json({ success: false, error: 'سفارش یافت نشد' }, 404);
+
+    if (role === 'admin') {
+      if (!(await isAdminAuthenticated(request, env))) {
+        return json({ success: false, error: 'دسترسی ادمین لازم است' }, 401);
+      }
+    } else {
+      const digits = String(body.phone || '').replace(/\D/g, '');
+      const op = String(order.phone || '').replace(/\D/g, '');
+      if (!digits || (!op.endsWith(digits.slice(-7)) && !digits.endsWith(op.slice(-7)))) {
+        return json({ success: false, error: 'احراز هویت ناموفق' }, 403);
+      }
+    }
+
+    if (!Array.isArray(order.messages)) order.messages = [];
+    const idx = order.messages.findIndex((m) => m.id === messageId);
+    if (idx < 0) return json({ success: false, error: 'پیام یافت نشد' }, 404);
+    const target = order.messages[idx];
+    if (target.sender !== role) return json({ success: false, error: 'فقط پیام خودتان را می‌توانید ویرایش کنید' }, 403);
+
+    // فقط آخرین پیام خود کاربر و فقط اگر طرف مقابل هنوز پاسخ نداده
+    const ownIndices = order.messages
+      .map((m, i) => (m.sender === role ? i : -1))
+      .filter((i) => i >= 0);
+    const lastOwn = ownIndices.length ? ownIndices[ownIndices.length - 1] : -1;
+    if (idx !== lastOwn) {
+      return json({ success: false, error: 'فقط آخرین پیام خودتان قابل ویرایش است' }, 400);
+    }
+    const after = order.messages.slice(idx + 1);
+    const otherReplied = after.some((m) => m.sender !== role);
+    if (otherReplied) {
+      return json({ success: false, error: 'پس از پاسخ طرف مقابل امکان ویرایش نیست' }, 400);
+    }
+
+    target.text = text;
+    (target as { editedAt?: string }).editedAt = new Date().toISOString();
+    order.updatedAt = new Date().toISOString();
+    await writeStore(env, store);
+    return json({ success: true, messages: order.messages });
+  }
+
   if (pathname.startsWith('/api/orders/') && pathname.endsWith('/messages/read') && method === 'POST') {
     const id = decodeURIComponent(
       pathname.slice('/api/orders/'.length, -'/messages/read'.length)
@@ -1666,8 +1723,16 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (phone.length >= 10 && !op.endsWith(phone.slice(-10)) && !phone.endsWith(op.slice(-10))) {
       return json({ error: 'شماره با سفارش مطابقت ندارد' }, 403);
     }
-    if (order.status !== 'pending' && order.status !== 'confirmed' && order.status !== 'awaiting_payment') {
-      return json({ error: 'در این وضعیت امکان ویرایش مشخصات وجود ندارد' }, 400);
+    const recUrlsEdit = Array.isArray(order.paymentReceiptUrls) && order.paymentReceiptUrls.length
+      ? order.paymentReceiptUrls.filter(Boolean)
+      : order.paymentReceiptUrl
+        ? [order.paymentReceiptUrl]
+        : [];
+    if (
+      (order.status !== 'pending' && order.status !== 'confirmed' && order.status !== 'awaiting_payment') ||
+      recUrlsEdit.length > 0
+    ) {
+      return json({ error: 'پس از بارگذاری فیش امکان ویرایش سفارش وجود ندارد' }, 400);
     }
     if (typeof body.customerName === 'string' && body.customerName.trim().length >= 2) {
       order.customerName = body.customerName.trim();
@@ -1682,6 +1747,50 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (typeof body.shippingNote === 'string') order.shippingNote = body.shippingNote.trim() || undefined;
     if (typeof body.notes === 'string') order.notes = body.notes.trim() || undefined;
+
+    // ویرایش اقلام + همگام‌سازی موجودی رزرو
+    if (Array.isArray((body as { items?: unknown }).items)) {
+      const rawItems = (body as { items: Array<{ productId?: string; name?: string; quantity?: number; unitPrice?: number; variantLabel?: string }> }).items;
+      const nextItems = rawItems
+        .map((it) => ({
+          productId: String(it.productId || ''),
+          name: String(it.name || ''),
+          quantity: Math.max(0, Math.floor(Number(it.quantity) || 0)),
+          unitPrice: Math.max(0, Number(it.unitPrice) || 0),
+          variantLabel: it.variantLabel ? String(it.variantLabel) : undefined,
+        }))
+        .filter((it) => it.productId && it.quantity > 0);
+      if (nextItems.length === 0) {
+        return json({ error: 'حداقل یک قلم کالا لازم است' }, 400);
+      }
+      // محاسبه اختلاف موجودی: آزادسازی قدیم + رزرو جدید
+      const oldLines = (order.items || []).map((it) => ({ productId: it.productId, quantity: it.quantity }));
+      const newLines = nextItems.map((it) => ({ productId: it.productId, quantity: it.quantity }));
+      // delta map
+      const delta = new Map<string, number>();
+      for (const l of oldLines) delta.set(l.productId, (delta.get(l.productId) || 0) + l.quantity); // release = +
+      for (const l of newLines) delta.set(l.productId, (delta.get(l.productId) || 0) - l.quantity); // reserve = -
+      // validate negative deltas (need stock)
+      for (const [pid, d] of delta) {
+        if (d >= 0) continue; // only releasing or same
+        const need = -d;
+        const p = store.products.find((x) => x.id === pid);
+        if (!p) return json({ error: 'محصول یافت نشد' }, 400);
+        if ((p.stock || 0) < need) {
+          return json({ error: `موجودی کافی برای «${p.name}» نیست (نیاز ${need}، موجود ${p.stock || 0})` }, 409);
+        }
+      }
+      for (const [pid, d] of delta) {
+        if (d === 0) continue;
+        const p = store.products.find((x) => x.id === pid);
+        if (!p) continue;
+        p.stock = Math.max(0, (p.stock || 0) + d);
+        p.inStock = p.stock > 0;
+      }
+      order.items = nextItems;
+      order.total = nextItems.reduce((s, it) => s + it.unitPrice * it.quantity, 0);
+      pushOrderEvent(order, 'customer', 'items_updated', 'اقلام سفارش توسط مشتری ویرایش شد.', false);
+    }
     order.updatedAt = new Date().toISOString();
     await writeStore(env, store);
     return json({ success: true, order });
@@ -1708,12 +1817,28 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (op !== key && !op.endsWith(key.slice(-10)) && !key.endsWith(op.slice(-10))) {
       return json({ error: 'دسترسی مجاز نیست' }, 403);
     }
-    if (order.status !== 'pending' && order.status !== 'cancelled') {
-      return json({ error: 'فقط سفارش در انتظار تأیید قابل حذف است' }, 400);
+    // حذف فقط تا قبل از ثبت فیش (pending / confirmed / awaiting_payment بدون فیش)
+    const recUrls = Array.isArray(order.paymentReceiptUrls) && order.paymentReceiptUrls.length
+      ? order.paymentReceiptUrls.filter(Boolean)
+      : order.paymentReceiptUrl
+        ? [order.paymentReceiptUrl]
+        : [];
+    const deletableStatus =
+      order.status === 'pending' ||
+      order.status === 'confirmed' ||
+      order.status === 'awaiting_payment';
+    if (order.status === 'cancelled') {
+      store.orders.splice(idx, 1);
+      await writeStore(env, store);
+      return json({ success: true });
     }
-    if (order.status === 'pending' && shouldReleaseStockOnCancel('pending')) {
+    if (!deletableStatus || recUrls.length > 0) {
+      return json({ error: 'فقط تا قبل از بارگذاری فیش می‌توانید سفارش را حذف کنید' }, 400);
+    }
+    if (shouldReleaseStockOnCancel(order.status as OrderStatus)) {
       restoreStockForOrder(store, order);
     }
+    pushOrderEvent(order, 'customer', 'cancelled', 'سفارش توسط مشتری حذف شد.', false);
     store.orders.splice(idx, 1);
     await writeStore(env, store);
     return json({ success: true });
