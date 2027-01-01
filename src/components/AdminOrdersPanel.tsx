@@ -541,7 +541,7 @@ export function AdminOrdersPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setChatFocusId((id) => (id === ord.id ? null : ord.id))}
+                    onClick={(e) => { e.stopPropagation(); setChatFocusId(ord.id); }}
                     className="text-[10px] font-bold text-[var(--color-berry)] border border-[var(--color-berry)]/40 rounded-lg px-2 py-1 shrink-0 cursor-pointer"
                   >
                     پیام درون‌برنامه‌ای
@@ -605,7 +605,7 @@ export function AdminOrdersPanel({
                     )}
                     {queueId === 'confirmed' && (
                       <>
-                        <button type="button" onClick={() => setChatFocusId(ord.id)} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setChatFocusId(ord.id); }} className="px-2.5 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer">
                           پیام درون‌برنامه‌ای
                         </button>
                         <a
@@ -657,6 +657,36 @@ export function AdminOrdersPanel({
                   </div>
                 </div>
 
+
+                {(chatFocusId === ord.id) && (
+                  <div className="px-3 pb-3 border-t border-[var(--color-line)] bg-[var(--color-surface-muted)]/50">
+                    <div className="flex items-center justify-between pt-2 mb-1">
+                      <p className="text-[11px] font-bold text-[var(--color-ink)]">پیام درون‌برنامه‌ای · {ord.trackingCode}</p>
+                      <button
+                        type="button"
+                        className="text-[10px] font-bold text-[var(--color-ink-muted)] cursor-pointer"
+                        onClick={() => setChatFocusId(null)}
+                      >
+                        بستن
+                      </button>
+                    </div>
+                    <OrderChat
+                      orderId={ord.id}
+                      role="admin"
+                      adminToken={getStoredAdminToken()}
+                      autoFocus
+                      context={{ customerName: ord.customerName, trackingCode: ord.trackingCode }}
+                      messages={ord.messages || []}
+                      onMessagesChange={(msgs) => {
+                        setOrders((prev) =>
+                          prev.map((x) => (x.id === ord.id ? { ...x, messages: msgs } : x))
+                        );
+                        onNotify('پیام ثبت شد');
+                      }}
+                    />
+                  </div>
+                )}
+
                 {/* بسته‌بندی: فقط مشخصات گیرنده، اقلام، نحوه ارسال */}
                 {queueId === 'ready_to_ship' && (
                   <div className="px-3 pb-3 text-[11px] space-y-1.5 bg-[var(--color-surface-muted)]/40 border-t border-[var(--color-line)]">
@@ -679,23 +709,6 @@ export function AdminOrdersPanel({
                     </p>
                     <p className="text-[var(--color-ink)] font-medium">{itemsSummary(ord.items)}</p>
                     {ord.notes && <p className="text-[var(--color-ink-muted)]">یادداشت مشتری: {ord.notes}</p>}
-                    {(chatFocusId === ord.id) && (
-                    <div className="mt-2">
-                      <OrderChat
-                        orderId={ord.id}
-                        role="admin"
-                        adminToken={getStoredAdminToken()}
-                        context={{ customerName: ord.customerName, trackingCode: ord.trackingCode }}
-                        messages={ord.messages || []}
-                        onMessagesChange={(msgs) => {
-                          setOrders((prev) =>
-                            prev.map((x) => (x.id === ord.id ? { ...x, messages: msgs } : x))
-                          );
-                          onNotify('پیام ثبت شد');
-                        }}
-                      />
-                    </div>
-                    )}
                   </div>
                 )}
 

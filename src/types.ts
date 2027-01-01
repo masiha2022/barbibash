@@ -261,6 +261,14 @@ export interface StoreSettings {
    * بدون صف تأیید اولیه ادمین.
    */
   autoConfirmReturningCustomers?: boolean;
+  /** ارسال با تیپاکس — پیش‌فرض خاموش */
+  tipaxEnabled?: boolean;
+  /**
+   * شهرهای مجاز برای پیک.
+   * آرایه خالی = پیک برای همه شهرها فعال است.
+   * پیش‌فرض: ["تهران"]
+   */
+  courierAllowedCities?: string[];
 }
 
 export interface BootstrapPayload {

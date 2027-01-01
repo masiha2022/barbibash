@@ -316,6 +316,8 @@ interface StoreSettings {
   gaMeasurementId?: string;
   gscVerification?: string;
   autoConfirmReturningCustomers?: boolean;
+  tipaxEnabled?: boolean;
+  courierAllowedCities?: string[];
 }
 
 interface InboxReply {
@@ -418,6 +420,13 @@ function normalizeCityName(city: string): string {
     .replace(/\s+/g, ' ')
     .toLowerCase();
 }
+function isCityAllowedForCourier(city: string, allowed: string[]): boolean {
+  const list = (allowed || []).map((c) => normalizeCityName(c)).filter(Boolean);
+  if (list.length === 0) return true;
+  const n = normalizeCityName(city);
+  if (!n) return false;
+  return list.some((a) => n === a || n.startsWith(a + ' ') || n.startsWith(a + '،') || n.startsWith(a + ','));
+}
 function isTehranCity(city: string): boolean {
   const n = normalizeCityName(city);
   if (!n) return false;
@@ -426,11 +435,24 @@ function isTehranCity(city: string): boolean {
   if (n.startsWith('tehran ') || n.startsWith('tehran,')) return true;
   return false;
 }
-function assertShippingMethod(method: string | undefined, city: string): string | null {
+function assertShippingMethod(
+  method: string | undefined,
+  city: string,
+  settings?: { tipaxEnabled?: boolean; courierAllowedCities?: string[] }
+): string | null {
+  const tipaxOn = Boolean(settings?.tipaxEnabled);
+  const allowedRaw = settings?.courierAllowedCities;
+  const allowed = Array.isArray(allowedRaw) ? allowedRaw : ['تهران'];
   const m = String(method || 'post').trim();
-  if (m === 'tipax') return 'ارسال با تیپاکس فعلاً غیرفعال است';
-  if (m === 'courier' && !isTehranCity(city)) return 'ارسال با پیک فقط برای شهر تهران فعال است';
-  if (m && m !== 'post' && m !== 'courier') return 'روش ارسال نامعتبر است';
+  if (m === 'tipax') {
+    if (!tipaxOn) return 'ارسال با تیپاکس فعلاً غیرفعال است';
+    return null;
+  }
+  if (m === 'courier') {
+    if (!isCityAllowedForCourier(city, allowed)) return 'ارسال با پیک برای این شهر فعال نیست';
+    return null;
+  }
+  if (m && m !== 'post' && m !== 'courier' && m !== 'tipax') return 'روش ارسال نامعتبر است';
   return null;
 }
 
@@ -1147,7 +1169,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         : store.settings.shippingFee;
     const orderNum = store.nextOrderNum++;
     
-    const shipErr = assertShippingMethod(body.shippingMethod as string | undefined, city);
+    const shipErr = assertShippingMethod(body.shippingMethod as string | undefined, city, store.settings);
     if (shipErr) {
       return json({ success: false, error: shipErr }, 400);
     }
@@ -1778,7 +1800,7 @@ const order: Order = {
     if (typeof body.postalCode === 'string') order.postalCode = body.postalCode.trim() || undefined;
     if (body.shippingMethod === 'post' || body.shippingMethod === 'tipax' || body.shippingMethod === 'courier') {
       const cityForShip = typeof body.city === 'string' && body.city.trim() ? body.city : order.city;
-      const shipErrEdit = assertShippingMethod(body.shippingMethod, cityForShip);
+      const shipErrEdit = assertShippingMethod(body.shippingMethod, cityForShip, store.settings);
       if (shipErrEdit) return json({ success: false, error: shipErrEdit }, 400);
       if (body.shippingMethod === 'tipax') return json({ success: false, error: 'ارسال با تیپاکس فعلاً غیرفعال است' }, 400);
       order.shippingMethod = body.shippingMethod as 'post' | 'courier';
@@ -2369,7 +2391,7 @@ const order: Order = {
     order.updatedAt = new Date().toISOString();
     if (b.shippingMethod === 'post' || b.shippingMethod === 'tipax' || b.shippingMethod === 'courier') {
       const cityForShip = typeof b.city === 'string' && b.city.trim() ? b.city : order.city;
-      const shipErrAdm = assertShippingMethod(b.shippingMethod, cityForShip);
+      const shipErrAdm = assertShippingMethod(b.shippingMethod, cityForShip, store.settings);
       if (shipErrAdm) return json({ success: false, error: shipErrAdm }, 400);
       order.shippingMethod = (b.shippingMethod === 'tipax' ? order.shippingMethod : b.shippingMethod) as typeof order.shippingMethod;
     }
@@ -2642,6 +2664,14 @@ const order: Order = {
     if (typeof b.announcementEnabled === 'boolean') s.announcementEnabled = b.announcementEnabled;
     if (typeof b.autoConfirmReturningCustomers === 'boolean') {
       s.autoConfirmReturningCustomers = b.autoConfirmReturningCustomers;
+    }
+    if (typeof b.tipaxEnabled === 'boolean') {
+      s.tipaxEnabled = b.tipaxEnabled;
+    }
+    if (Array.isArray(b.courierAllowedCities)) {
+      s.courierAllowedCities = b.courierAllowedCities
+        .map((c: unknown) => String(c || '').trim())
+        .filter(Boolean);
     }
     if (typeof b.heroKicker === 'string') s.heroKicker = b.heroKicker.trim();
     if (typeof b.heroTitle === 'string' && b.heroTitle.trim()) s.heroTitle = b.heroTitle.trim();

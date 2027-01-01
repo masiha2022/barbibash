@@ -10,7 +10,10 @@ import {
   buildOrderWhatsAppText,
   whatsAppUrl,
   canCustomerUploadReceipt,
+  canCustomerEdit,
+  canCustomerDelete,
 } from '../shared/orderFlow';
+import { OrderChat } from './OrderChat';
 import type { Order, OrderStatus } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 import {
@@ -30,6 +33,7 @@ export interface ActiveOrderCalloutProps {
   onReceiptUploaded?: (order?: Order) => void;
   /** بستن باکس بعد از آپلود موفق فیش */
   onDismiss?: () => void;
+  onOrderUpdated?: () => void;
 }
 
 export function ActiveOrderCallout({
@@ -41,6 +45,7 @@ export function ActiveOrderCallout({
   onOpenOrders,
   onReceiptUploaded,
   onDismiss,
+  onOrderUpdated,
 }: ActiveOrderCalloutProps) {
   const meta = getOrderActionMeta(order);
   const canUpload = canCustomerUploadReceipt(order);
@@ -53,6 +58,57 @@ export function ActiveOrderCallout({
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [showChat, setShowChat] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    customerName: order.customerName || '',
+    city: order.city || '',
+    address: order.address || '',
+    postalCode: order.postalCode || '',
+  });
+  const [editSaving, setEditSaving] = useState(false);
+  const [localMsg, setLocalMsg] = useState('');
+  const canEdit = canCustomerEdit(order);
+  const canDelete = canCustomerDelete(order);
+
+  const saveEdit = async () => {
+    setEditSaving(true);
+    setLocalMsg('');
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/customer-edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: String(phone || '').replace(/\D/g, ''), ...editForm }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'ذخیره ناموفق');
+      setLocalMsg('مشخصات به‌روز شد');
+      setEditOpen(false);
+      onOrderUpdated?.();
+      onReceiptUploaded?.(data.order as Order);
+    } catch (e) {
+      setLocalMsg(e instanceof Error ? e.message : 'خطا');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const removeOrder = async () => {
+    if (!confirm('آیا از حذف این سفارش مطمئن هستید؟')) return;
+    try {
+      const res = await fetch('/api/orders/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: String(phone || '').replace(/\D/g, ''), orderId: order.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'حذف ناموفق');
+      onOrderUpdated?.();
+      onDismiss?.();
+    } catch (e) {
+      setLocalMsg(e instanceof Error ? e.message : 'خطا');
+    }
+  };
 
 
   const existingReceipts = (() => {
@@ -316,6 +372,87 @@ export function ActiveOrderCallout({
                 </div>
               )}
             </div>
+          )}
+
+
+          {/* خلاصه اقلام */}
+          <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-3 space-y-1">
+            <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">اقلام سفارش</p>
+            <ul className="space-y-1">
+              {(order.items || []).map((it, idx) => (
+                <li key={idx} className="flex justify-between gap-2 text-[11px] text-[var(--color-ink)]">
+                  <span className="truncate min-w-0">{it.name}</span>
+                  <span className="tabular-nums shrink-0">× {toPersianDigits(it.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm font-extrabold tabular-nums text-[var(--color-berry)] pt-1 border-t border-[var(--color-line)]">
+              قابل پرداخت: {formatToman(order.total)}
+            </p>
+          </div>
+
+          {paymentCardNumber && canUpload && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-3 text-center space-y-2">
+              <p className="text-[10px] text-[var(--color-ink-muted)]">شماره کارت</p>
+              <p className="font-mono font-bold text-base tracking-wider" dir="ltr">{paymentCardNumber}</p>
+              {paymentCardHolder && <p className="text-[11px] text-[var(--color-ink-muted)]">{paymentCardHolder}</p>}
+              <button
+                type="button"
+                className="w-full min-h-[40px] rounded-lg border border-[var(--color-line)] text-xs font-bold cursor-pointer"
+                onClick={() => void navigator.clipboard?.writeText(paymentCardNumber.replace(/\s/g, ''))}
+              >
+                کپی شماره کارت
+              </button>
+            </div>
+          )}
+
+          {(canEdit || canDelete) && (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setEditOpen((v) => !v)}
+                    className="flex-1 min-h-[40px] rounded-xl border border-[var(--color-line)] text-xs font-bold cursor-pointer"
+                  >
+                    {editOpen ? 'بستن ویرایش' : 'ویرایش مشخصات ارسال'}
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => void removeOrder()}
+                    className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-600 text-xs font-bold cursor-pointer"
+                  >
+                    حذف سفارش
+                  </button>
+                )}
+              </div>
+              {editOpen && (
+                <div className="grid grid-cols-1 gap-1.5">
+                  <input className="h-10 px-3 rounded-lg border border-[var(--color-line)] text-xs" value={editForm.customerName} onChange={(e) => setEditForm((f) => ({ ...f, customerName: e.target.value }))} placeholder="نام" />
+                  <input className="h-10 px-3 rounded-lg border border-[var(--color-line)] text-xs" value={editForm.city} onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))} placeholder="شهر" />
+                  <input className="h-10 px-3 rounded-lg border border-[var(--color-line)] text-xs" value={editForm.address} onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))} placeholder="آدرس" />
+                  <input className="h-10 px-3 rounded-lg border border-[var(--color-line)] text-xs" value={editForm.postalCode} onChange={(e) => setEditForm((f) => ({ ...f, postalCode: e.target.value }))} placeholder="کد پستی" />
+                  <button type="button" disabled={editSaving} onClick={() => void saveEdit()} className="min-h-[40px] rounded-xl bg-[var(--color-berry)] text-white text-xs font-bold cursor-pointer">
+                    {editSaving ? 'در حال ذخیره…' : 'ذخیره مشخصات'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {localMsg && <p className="text-[11px] text-center text-[var(--color-berry)]">{localMsg}</p>}
+
+          <button
+            type="button"
+            onClick={() => setShowChat((v) => !v)}
+            className="w-full min-h-[44px] rounded-xl border border-[var(--color-berry)]/50 text-[var(--color-berry)] text-xs font-bold cursor-pointer"
+          >
+            {showChat ? 'بستن چت درون‌برنامه‌ای' : 'چت درون‌برنامه‌ای سفارش'}
+          </button>
+          {showChat && (
+            <OrderChat orderId={order.id} role="customer" phone={phone} messages={order.messages || []} autoFocus />
           )}
 
           <div className="flex flex-wrap gap-2">

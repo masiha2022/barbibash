@@ -39,7 +39,7 @@ import { ActiveOrderCallout } from './ActiveOrderCallout';
 import { CustomerInbox } from './CustomerInbox';
 import { buildOrderWhatsAppText, whatsAppUrl } from '../utils/orderFlow';
 import { compressReceiptToDataUrl, isAllowedReceiptFile, RECEIPT_ACCEPT, uploadOrderReceipt } from '../utils/receiptImage';
-import { SHIPPING_OPTIONS, isTehranCity, validateShippingMethod } from '../utils/shippingRules';
+import { getShippingOptions, validateShippingMethod } from '../utils/shippingRules';
 
 interface Props {
   onBack: () => void;
@@ -74,6 +74,10 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
   const [inboxUnread, setInboxUnread] = useState(0);
   const [supportWa, setSupportWa] = useState('');
   const [payCard, setPayCard] = useState({ number: '', holder: '' });
+  const [shipSettings, setShipSettings] = useState<{ tipaxEnabled?: boolean; courierAllowedCities?: string[] }>({
+    tipaxEnabled: false,
+    courierAllowedCities: ['تهران'],
+  });
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -117,6 +121,14 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
               number: String(s.paymentCardNumber || ''),
               holder: String(s.paymentCardHolder || ''),
             });
+            if (boot.settings) {
+              setShipSettings({
+                tipaxEnabled: Boolean(boot.settings.tipaxEnabled),
+                courierAllowedCities: Array.isArray(boot.settings.courierAllowedCities)
+                  ? boot.settings.courierAllowedCities
+                  : ['تهران'],
+              });
+            }
           }
         }
       } catch { /* */ }
@@ -311,6 +323,16 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                   paymentCardNumber={payCard.number}
                   paymentCardHolder={payCard.holder}
                   onOpenOrders={() => setTab('orders')}
+                  onOrderUpdated={() => {
+                    void (async () => {
+                      try {
+                        const digits = String(session.phone).replace(/\D/g, '');
+                        const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits)}`);
+                        const data = await res.json();
+                        if (data.success && Array.isArray(data.orders)) setOrders(data.orders as Order[]);
+                      } catch { /* */ }
+                    })();
+                  }}
                   onReceiptUploaded={() => {
                     // رفرش سفارش فعال
                     void (async () => {
@@ -444,7 +466,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
             />
           )}
           {session && tab === 'orders' && (
-            <OrdersList phone={session.phone} supportWhatsApp={supportWa} onOrdersSynced={setOrders} />
+            <OrdersList phone={session.phone} supportWhatsApp={supportWa} onOrdersSynced={setOrders} shipSettings={shipSettings} />
           )}
           {session && tab === 'profile' && (
             <PostalProfile
@@ -763,11 +785,13 @@ function OrdersList({
   phone,
   supportWhatsApp,
   onOrdersSynced,
+  shipSettings,
 }: {
   phone: string;
   supportWhatsApp?: string;
   /** همگام‌سازی با state والد برای کارت سفارش جاری */
   onOrdersSynced?: (orders: Order[]) => void;
+  shipSettings?: { tipaxEnabled?: boolean; courierAllowedCities?: string[] };
 }) {
   type Row = {
     id: string;
@@ -935,7 +959,7 @@ function OrdersList({
     setSavingEdit(true);
     setMsg('');
     try {
-      const shipCheck = validateShippingMethod(editForm.shippingMethod, editForm.city);
+      const shipCheck = validateShippingMethod(editForm.shippingMethod, editForm.city, shipSettings);
       if (!shipCheck.ok) {
         setMsg(shipCheck.error || 'روش ارسال نامعتبر');
         setSavingEdit(false);
@@ -1178,8 +1202,8 @@ function OrdersList({
                         />
                         <div className="sm:col-span-2 space-y-1.5 pt-1">
                           <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">نحوه ارسال</p>
-                          {SHIPPING_OPTIONS.map((m) => {
-                            const enabled = m.enabled(editForm.city);
+                          {getShippingOptions(editForm.city, shipSettings).map((m) => {
+                            const enabled = m.enabled;
                             return (
                               <label
                                 key={m.id}

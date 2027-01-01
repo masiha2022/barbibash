@@ -18,6 +18,7 @@ export interface OrderChatProps {
     customerName?: string;
     trackingCode?: string;
   };
+  autoFocus?: boolean;
 }
 
 export function OrderChat({
@@ -29,6 +30,7 @@ export function OrderChat({
   disabled,
   onMessagesChange,
   context,
+  autoFocus = false,
 }: OrderChatProps) {
   const [messages, setMessages] = useState<OrderMessage[]>(initial || []);
   const [text, setText] = useState('');
@@ -38,6 +40,14 @@ export function OrderChat({
   const [editText, setEditText] = useState('');
   const [draftFromQuick, setDraftFromQuick] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) {
+      const tmr = window.setTimeout(() => inputRef.current?.focus(), 80);
+      return () => clearTimeout(tmr);
+    }
+  }, [autoFocus, orderId]);
 
   useEffect(() => {
     setMessages(initial || []);
@@ -272,6 +282,7 @@ export function OrderChat({
           </p>
         )}
         <textarea
+          ref={inputRef}
           value={text}
           disabled={disabled || sending}
           onChange={(e) => {

@@ -3,7 +3,7 @@ import { Check, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import type { CartItem, Order, Product, StoreSettings } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
-import { SHIPPING_OPTIONS, isTehranCity, validateShippingMethod } from '../utils/shippingRules';
+import { getShippingOptions, validateShippingMethod } from '../utils/shippingRules';
 import { StudioVessel } from './StudioVessel';
 import { FreeShippingProgress } from './FreeShippingProgress';
 import { getActiveClubDiscountPercent, getSession, loadPostalProfileFallback, upsertPostalFromCheckout } from '../utils/referral';
@@ -69,12 +69,13 @@ export function CartDrawer({
   }, [open]);
 
 
-  // پیک فقط تهران — در غیر این صورت به پست برگرد
+  // اگر روش انتخابی با تنظیمات/شهر سازگار نیست → پست
   useEffect(() => {
-    if (shippingMethod === 'courier' && !isTehranCity(city)) {
+    const check = validateShippingMethod(shippingMethod, city, settings);
+    if (!check.ok && shippingMethod !== 'post') {
       setShippingMethod('post');
     }
-  }, [city, shippingMethod]);
+  }, [city, shippingMethod, settings]);
 
   const resolvedItems = useMemo(
     () =>
@@ -146,7 +147,7 @@ export function CartDrawer({
       setSubmitError('شهر و آدرس پستی را کامل وارد کنید');
       return;
     }
-    const shipCheck = validateShippingMethod(shippingMethod, city);
+    const shipCheck = validateShippingMethod(shippingMethod, city, settings);
     if (!shipCheck.ok) {
       setSubmitError(shipCheck.error || 'روش ارسال نامعتبر است');
       return;
@@ -312,8 +313,8 @@ export function CartDrawer({
               <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="کد پستی" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm" />
               <div className="space-y-2">
                 <p className="text-xs font-semibold">نحوه ارسال</p>
-                {SHIPPING_OPTIONS.map((m) => {
-                  const enabled = m.enabled(city);
+                {getShippingOptions(city, settings).map((m) => {
+                  const enabled = m.enabled;
                   return (
                     <label
                       key={m.id}
@@ -338,9 +339,7 @@ export function CartDrawer({
                     </label>
                   );
                 })}
-                {!isTehranCity(city) && city.trim() ? (
-                  <p className="text-[10px] text-[var(--color-ink-muted)]">ارسال با پیک فقط برای شهر تهران فعال است</p>
-                ) : null}
+                
               </div>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="توضیحات (اختیاری)" rows={2} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm" />
               <div className="rounded-xl bg-[var(--color-surface-muted)] p-3 text-xs space-y-1">
@@ -370,7 +369,7 @@ export function CartDrawer({
               {orderResult.fastTrack ? (
                 <div className="rounded-xl border-2 border-[var(--color-berry)] bg-[var(--color-berry)]/5 p-3 space-y-3 text-xs text-right">
                   <p className="text-sm font-extrabold text-[var(--color-berry)] text-center">
-                    تصویر فیش واریزی را ارسال کنید
+                    آپلود تصویر فیش واریزی
                   </p>
                   <p className="text-[var(--color-ink-muted)] leading-relaxed text-center">
                     وضعیت سفارش: <strong className="text-[var(--color-ink)]">منتظر پرداخت</strong>
@@ -401,13 +400,14 @@ export function CartDrawer({
                       )}
                     </div>
                   )}
-                  <label className="block space-y-1">
-                    <span className="font-bold text-[var(--color-ink)] block text-center">انتخاب و ارسال تصویر فیش</span>
+                  <label className="block cursor-pointer rounded-xl bg-[var(--color-berry)] hover:bg-[var(--color-berry-hover)] text-white p-4 text-center shadow-md shadow-[var(--color-berry)]/30 transition-colors active:scale-[0.99]">
+                    <span className="font-bold text-sm block">📷 انتخاب و ارسال تصویر فیش واریزی</span>
+                    <span className="text-[10px] opacity-90 block mt-1">ضربه بزنید و عکس فیش را انتخاب کنید</span>
                     <input
                       type="file"
                       accept="image/*"
+                      className="sr-only"
                       disabled={receiptUploading}
-                      className="block w-full text-[11px]"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (!file || !orderResult.id) return;
@@ -432,6 +432,7 @@ export function CartDrawer({
                           const data = await res.json();
                           if (!res.ok || data.error) throw new Error(data.error || 'آپلود ناموفق');
                           setReceiptMsg('فیش ثبت شد و در صف بررسی قرار گرفت.');
+                          onClearCart();
                         } catch (err) {
                           setReceiptMsg(err instanceof Error ? err.message : 'خطا در آپلود');
                         } finally {
@@ -449,7 +450,12 @@ export function CartDrawer({
                       <p className="text-[11px] text-emerald-800/80">وضعیت سفارش: در حال بررسی فیش</p>
                       <button
                         type="button"
-                        onClick={() => onClose()}
+                        onClick={() => {
+                          onClearCart();
+                          setOrderResult(null);
+                          setStep('bag');
+                          onClose();
+                        }}
                         className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer"
                       >
                         تأیید و بستن

@@ -450,6 +450,40 @@ export function AdminSettingsSection() {
                   />
                 </div>
               </div>
+              <div className="rounded-xl border border-[var(--color-line)] p-3 space-y-3 bg-[var(--color-surface-muted)]/40">
+                <p className="text-xs font-bold text-[var(--color-ink)]">روش‌های ارسال</p>
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(setDraft.tipaxEnabled)}
+                    onChange={(e) => setSetDraft({ ...setDraft, tipaxEnabled: e.target.checked })}
+                  />
+                  <span>فعال‌سازی تیپاکس</span>
+                </label>
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-[var(--color-ink-muted)]">شهرهای مجاز پیک</p>
+                  <p className="text-[10px] text-[var(--color-ink-muted)] leading-relaxed">
+                    هر شهر در یک خط. خالی بگذارید تا پیک برای <strong>همه شهرها</strong> فعال شود. پیش‌فرض: تهران
+                  </p>
+                  <textarea
+                    rows={3}
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)]"
+                    value={(setDraft.courierAllowedCities ?? ['تهران']).join('\n')}
+                    onChange={(e) => {
+                      const lines = e.target.value.split(/\n/).map((s) => s.trim()).filter(Boolean);
+                      setSetDraft({ ...setDraft, courierAllowedCities: lines });
+                    }}
+                    placeholder={'تهران'}
+                  />
+                  <button
+                    type="button"
+                    className="text-[10px] font-bold text-[var(--color-berry)] cursor-pointer"
+                    onClick={() => setSetDraft({ ...setDraft, courierAllowedCities: [] })}
+                  >
+                    فعال‌سازی پیک برای کل کشور (لیست خالی)
+                  </button>
+                </div>
+              </div>
               <p className="text-[11px] text-[var(--color-ink-subtle)]">
                 با تغییر درصد تخفیف سراسری و ذخیره، قیمت تمامی محصولات و عنوان نوار اعلان به‌صورت خودکار به‌روزرسانی می‌شوند.
               </p>
