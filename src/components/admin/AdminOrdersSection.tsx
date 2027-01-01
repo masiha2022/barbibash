@@ -1,4 +1,4 @@
-/** @ts-nocheck — domain section; types via AdminPanel context */
+// @ts-nocheck
 /**
  * AdminOrdersSection — دامنه سفارش‌ها
  */
