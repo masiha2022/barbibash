@@ -220,6 +220,9 @@ export async function handleReferralRequest(
 
       const existing = Object.values(users).find((u) => u.phone === phone);
       if (existing) {
+        if (existing.status === 'blocked') {
+          return jsonResponse({ success: false, error: 'این شماره مسدود است و امکان ورود ندارد' }, 403);
+        }
         const promo = renderPromo(settings.promoPostTemplate, existing.referralCode, url.origin);
         return jsonResponse({
           success: true,
@@ -311,9 +314,11 @@ export async function handleReferralRequest(
         user: newUser,
         promoPost,
         message: needApproval
-          ? 'عضویت ثبت شد و پس از تأیید ادمین فعال می‌شود. کد معرف در صورت صحت، تخفیف مادام‌العمر برای شما و معرف در نظر گرفته شده است.'
+          ? codeValid
+            ? 'عضویت به صورت در انتظار ثبت شد. پس از تایید ادمین، 1 درصد تخفیف مادام العمر برای شما و معرف ثبت می شود.'
+            : 'عضویت به صورت در انتظار ثبت شد و پس از تایید ادمین فعال می شود.'
           : codeValid
-            ? 'عضویت موفق — تخفیف معرف و شما اعمال شد.'
+            ? 'عضویت موفق — 1 درصد تخفیف برای شما و معرف ثبت شد.'
             : 'عضویت موفق',
       });
     } catch (e: unknown) {
@@ -322,11 +327,12 @@ export async function handleReferralRequest(
     }
   }
 
-  // تأیید عضو توسط ادمین
+  // تأیید عضو توسط ادمین → فعال؛ اگر کد معرف در بانک باشد: ۱٪ برای هر دو
   if (pathname === '/api/referral/admin/approve' && method === 'POST') {
     try {
       const body = (await request.json()) as { userId?: string; phone?: string };
       const users = await getUsers(kv);
+      const codes = await getCodes(kv);
       const settings = await getSettings(kv);
       let user: ReferralUser | undefined;
       if (body.userId) user = users[body.userId];
@@ -335,30 +341,69 @@ export async function handleReferralRequest(
         user = Object.values(users).find((u) => u.phone === p);
       }
       if (!user) return jsonResponse({ success: false, error: 'کاربر یافت نشد' }, 404);
-
-      // فعال‌سازی عضو
-      const activated = activateUser(user, settings);
-      users[activated.id] = activated;
-
-      // اگر معرف دارد و هنوز pending روی معرف مانده، همان‌جا قطعی می‌شود با activate روی referrer pending
-      if (activated.referredByUserId && users[activated.referredByUserId]) {
-        const ref = users[activated.referredByUserId];
-        // pending مربوط به این معرفی از قبل روی referrer نشسته؛ اگر هنوز pendingPoints دارد کم می‌کنیم از pending و به قطعی اضافه
-        // برای سادگی: یک واحد از pending به قطعی (اگر pendingPoints>0)
-        if ((ref.pendingPoints || 0) > 0) {
-          ref.pendingPoints = (ref.pendingPoints || 0) - 1;
-          ref.points = (ref.points || 0) + 1;
-          const bonus = settings.percentPerReferral || 1;
-          const pendingDisc = Math.max(0, (ref.pendingDiscountPercent || 0) - bonus);
-          ref.pendingDiscountPercent = pendingDisc;
-          ref.discountPercent = capDiscount(settings, (ref.discountPercent || 0) + bonus);
-          ref.lastActivityAt = new Date().toISOString();
-          users[ref.id] = ref;
-        }
+      if (user.status === 'blocked') {
+        return jsonResponse({ success: false, error: 'عضو مسدود است؛ ابتدا وضعیت را تغییر دهید' }, 400);
       }
 
+      const bonusRef = settings.percentPerReferral || 1;
+      const bonusNew = settings.percentForReferee || 1;
+
+      // فعال‌سازی + اعمال تخفیف معلق عضو جدید
+      let activated = activateUser(user, settings);
+
+      // پیدا کردن معرف از کد در بانک مشتریان
+      let referrer: ReferralUser | undefined;
+      if (activated.referredByUserId && users[activated.referredByUserId]) {
+        referrer = users[activated.referredByUserId];
+      } else if (activated.referredBy && codes[activated.referredBy]) {
+        referrer = users[codes[activated.referredBy]];
+      }
+
+      if (referrer && referrer.status !== 'blocked' && referrer.id !== activated.id) {
+        // اگر عضو جدید هنوز تخفیف قطعی از معرف نگرفته
+        if ((user.pendingDiscountPercent || 0) === 0 && (user.discountPercent || 0) === activated.discountPercent) {
+          // pending از قبل در activate اعمال شده؛ اگر کد معتبر بود و pending 0 بود، bonusNew اضافه کن
+        }
+        if ((user.pendingDiscountPercent || 0) === 0 && !(user.referredBy || user.referredByUserId)) {
+          /* no ref */
+        } else if ((user.pendingDiscountPercent || 0) === 0 && (activated.discountPercent || 0) === (user.discountPercent || 0)) {
+          activated = {
+            ...activated,
+            discountPercent: capDiscount(settings, (activated.discountPercent || 0) + bonusNew),
+          };
+        }
+
+        if ((referrer.pendingPoints || 0) > 0) {
+          referrer.pendingPoints = Math.max(0, (referrer.pendingPoints || 0) - 1);
+        }
+        if ((referrer.pendingDiscountPercent || 0) >= bonusRef) {
+          referrer.pendingDiscountPercent = Math.max(0, (referrer.pendingDiscountPercent || 0) - bonusRef);
+        }
+        referrer.points = (referrer.points || 0) + 1;
+        referrer.discountPercent = capDiscount(settings, (referrer.discountPercent || 0) + bonusRef);
+        referrer.lastActivityAt = new Date().toISOString();
+        users[referrer.id] = referrer;
+
+        await appendLog(kv, {
+          id: `log_${Date.now()}`,
+          userId: referrer.id,
+          referredUserId: activated.id,
+          amount: 1,
+          createdAt: new Date().toISOString(),
+          note: 'تایید ادمین — 1 درصد برای معرف و عضو جدید',
+        });
+      }
+
+      users[activated.id] = activated;
       await saveUsers(kv, users);
-      return jsonResponse({ success: true, user: activated });
+      return jsonResponse({
+        success: true,
+        user: activated,
+        referrerCredited: Boolean(referrer && referrer.status !== 'blocked'),
+        message: referrer && referrer.status !== 'blocked'
+          ? 'عضو فعال شد؛ 1 درصد تخفیف برای عضو و معرف در باشگاه ثبت شد.'
+          : 'عضو فعال شد.',
+      });
     } catch {
       return jsonResponse({ success: false, error: 'خطا' }, 500);
     }
