@@ -1,131 +1,99 @@
 /**
- * دکمه شناور واتساپ — ریشه: openWhatsApp پایدار روی موبایل
+ * مینی‌چت شناور واتساپ — بدون ثبت سفارش از سبد
  */
-import { MessageCircle } from 'lucide-react';
-import { useEffect, useMemo, useState, memo } from 'react';
+import { MessageCircle, X } from 'lucide-react';
+import { useEffect, useState, memo } from 'react';
 import { trackEvent } from '../utils/tracking';
 import { buildWhatsAppUrl, handleWhatsAppAnchorClick, digitsOnlyPhone } from '../utils/whatsapp';
 
-interface CartLine {
-  name: string;
-  quantity: number;
-  variantLabel?: string;
-  price?: number;
-}
-
 interface FloatingWhatsAppProps {
   phone: string;
-  defaultMessage?: string;
   brandName?: string;
+  /** @deprecated پیام پیش‌فرض خوش‌آمد */
+  defaultMessage?: string;
   cartCount?: number;
   cartTotal?: number;
-  cartLines?: CartLine[];
-  currentPage?: 'home' | 'product' | 'cart' | 'article' | 'other';
+  cartLines?: unknown[];
+  currentPage?: string;
   productName?: string;
-}
-
-function toPersianDigits(n: number | string): string {
-  return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-}
-
-function quantityText(q: number): string {
-  if (q === 1) return 'یک عدد';
-  return `${toPersianDigits(q)} عدد`;
-}
-
-function formatPrice(n: number): string {
-  return new Intl.NumberFormat('fa-IR').format(n);
 }
 
 export const FloatingWhatsApp = memo(function FloatingWhatsApp({
   phone,
-  defaultMessage = 'سلام، می‌خوام در مورد محصولات باربی باش مشاوره بگیرم.',
   brandName = 'باربی باش',
-  cartCount = 0,
-  cartTotal = 0,
-  cartLines = [],
-  currentPage = 'other',
   productName,
 }: FloatingWhatsAppProps) {
   const [visible, setVisible] = useState(false);
-  const [pulse, setPulse] = useState(true);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 800);
-    const p = setTimeout(() => setPulse(false), 6000);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(p);
-    };
+    const t = setTimeout(() => setVisible(true), 900);
+    return () => clearTimeout(t);
   }, []);
 
-  const message = useMemo(() => {
-    if (cartCount > 0 && cartLines.length > 0) {
-      const lines: string[] = [`سلام، می‌خوام سفارش زیر رو از ${brandName} ثبت کنم:`, ''];
-      cartLines.forEach((item, idx) => {
-        const variant = item.variantLabel ? ` (${item.variantLabel})` : '';
-        lines.push(
-          `${toPersianDigits(idx + 1)}. ${item.name}${variant} — ${quantityText(item.quantity)}`
-        );
-      });
-      if (cartTotal > 0) {
-        lines.push('', `جمع کل تقریبی: ${formatPrice(cartTotal)} تومان`);
-      }
-      lines.push('', '—', '✓ ضمانت اصالت و پلمپ کارخانه', '✓ ارسال با کد رهگیری');
-      return lines.join('\n');
-    }
-    if (currentPage === 'product' && productName) {
-      return `سلام، درباره «${productName}» از ${brandName} راهنمایی می‌خوام.`;
-    }
-    return defaultMessage;
-  }, [cartCount, cartLines, cartTotal, brandName, currentPage, productName, defaultMessage]);
+  const welcome = 'خوش آمدید، اگر سوالی دارید من درخدمت هستم';
+  const prefill = productName
+    ? `سلام، درباره «${productName}» از ${brandName} سوال داشتم.`
+    : `سلام، از ${brandName} سوال داشتم.`;
 
-  const cleanPhone = digitsOnlyPhone(phone);
-  const waUrl = buildWhatsAppUrl(cleanPhone, message);
+  const waUrl = buildWhatsAppUrl(digitsOnlyPhone(phone) || phone, prefill);
 
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    trackEvent('generate_lead', {
-      source: 'floating_whatsapp',
-      cart_count: cartCount,
-      cart_total: cartTotal,
-      page: currentPage,
-      product: productName || undefined,
-    });
-    handleWhatsAppAnchorClick(e, cleanPhone, message);
-  };
-
-  if (!cleanPhone) return null;
+  if (!phone) return null;
 
   return (
-    <a
-      href={waUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={handleClick}
-      className={`
-        fixed z-50 flex items-center gap-2
-        bg-[#25D366] hover:bg-[#20bd5a] active:scale-95
-        text-white font-medium rounded-full shadow-lg shadow-green-500/30
-        transition-all duration-300 touch-manipulation
-        ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}
-        ${pulse ? 'motion-safe:animate-bounce' : ''}
-        px-4 py-3 sm:px-5
-        left-[max(1.25rem,env(safe-area-inset-left))]
-        bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+1.25rem))]
-        sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))]
-      `}
-      aria-label={cartCount > 0 ? `سفارش ${toPersianDigits(cartCount)} قلم در واتساپ` : 'مشاوره رایگان در واتساپ'}
+    <div
+      className={`fixed z-50 transition-all duration-300 ${
+        visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
+      } left-[max(1rem,env(safe-area-inset-left))] bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+1rem))] sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))]`}
+      dir="rtl"
     >
-      <MessageCircle className="w-6 h-6 shrink-0" aria-hidden />
-      <span className="hidden sm:inline text-sm font-semibold">
-        {cartCount > 0 ? `ادامه سفارش (${toPersianDigits(cartCount)})` : 'مشاوره رایگان'}
-      </span>
-      {cartCount > 0 && (
-        <span className="sm:hidden absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-          {toPersianDigits(cartCount)}
-        </span>
+      {open && (
+        <div className="mb-3 w-[min(100vw-2rem,300px)] rounded-2xl bg-white dark:bg-[#1E111A] shadow-xl border border-[#E5E5E5] dark:border-[#3A2233] overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-[#25D366] text-white">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <MessageCircle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold truncate">پشتیبانی {brandName}</p>
+                <p className="text-[10px] text-white/90">معمولاً سریع پاسخ می‌دهیم</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-full hover:bg-white/20" aria-label="بستن">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="p-3 space-y-2 bg-[#F0F2F5] dark:bg-[#150B13] min-h-[100px]">
+            <div className="max-w-[90%] rounded-2xl rounded-tr-sm bg-white dark:bg-[#2A1520] px-3 py-2 text-xs text-[#2A1320] dark:text-white shadow-sm leading-relaxed">
+              {welcome}
+            </div>
+            <p className="text-[10px] text-center text-[#9A7A88] pt-1">برای ادامه گفتگو به واتساپ منتقل می‌شوید</p>
+          </div>
+          <a
+            href={waUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              trackEvent('whatsapp_chat_open');
+              handleWhatsAppAnchorClick(e, waUrl);
+            }}
+            className="block w-full text-center py-3 text-sm font-bold text-white bg-[#25D366] hover:bg-[#20bd5a]"
+          >
+            شروع گفتگو در واتساپ
+          </a>
+        </div>
       )}
-    </a>
+
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 px-4 py-3 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-white shadow-lg shadow-green-500/30 active:scale-95 transition touch-manipulation"
+        aria-label="چت پشتیبانی"
+      >
+        <MessageCircle className="w-6 h-6 shrink-0" />
+        <span className="hidden sm:inline text-sm font-semibold">پشتیبانی</span>
+      </button>
+    </div>
   );
 });
 

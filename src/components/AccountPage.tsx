@@ -512,6 +512,7 @@ function PostalProfile({
 }
 
 
+
 function OrdersList({ phone }: { phone: string }) {
   const [orders, setOrders] = useState<
     Array<{
@@ -520,50 +521,91 @@ function OrdersList({ phone }: { phone: string }) {
       status: string;
       total: number;
       createdAt: string;
+      paymentReceiptUrl?: string;
       items?: Array<{ name: string; quantity: number }>;
     }>
   >([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(phone)}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
+      else setErr(data.error || 'سفارشی یافت نشد');
+    } catch {
+      setErr('خطا در دریافت سفارش‌ها');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    (async () => {
-      setLoading(true);
-      setErr('');
-      try {
-        const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(phone)}`);
-        const data = await res.json();
-        if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
-        else setErr(data.error || 'سفارشی یافت نشد');
-      } catch {
-        setErr('خطا در دریافت سفارش‌ها');
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void load();
   }, [phone]);
 
   const statusFa: Record<string, string> = {
-    pending: 'در انتظار',
-    confirmed: 'تأیید شده',
+    pending: 'در انتظار تأیید',
+    confirmed: 'تأیید شده — بارگذاری فیش',
+    payment_review: 'در حال بررسی فیش',
+    ready_to_ship: 'آماده ارسال',
     shipped: 'ارسال شده',
     delivered: 'تحویل شده',
     cancelled: 'لغو شده',
+  };
+
+  const onFile = async (orderId: string, file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErr('فقط تصویر فیش مجاز است');
+      return;
+    }
+    if (file.size > 1_800_000) {
+      setErr('حجم تصویر حداکثر حدود ۱٫۸ مگابایت');
+      return;
+    }
+    setUploadingId(orderId);
+    setErr('');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new Error('خواندن فایل ناموفق'));
+        r.readAsDataURL(file);
+      });
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, receiptDataUrl: dataUrl }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setErr(data.error || 'بارگذاری فیش ناموفق');
+      } else {
+        await load();
+      }
+    } catch {
+      setErr('خطا در بارگذاری فیش');
+    } finally {
+      setUploadingId(null);
+    }
   };
 
   return (
     <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
       <h2 className="text-sm font-bold mb-3">سفارش‌های من</h2>
       {loading && <p className="text-xs text-[var(--color-ink-muted)]">در حال بارگذاری…</p>}
-      {err && !loading && orders.length === 0 && (
-        <p className="text-xs text-[var(--color-ink-muted)]">{err}</p>
-      )}
-      {!loading && orders.length === 0 && !err && (
-        <p className="text-xs text-[var(--color-ink-muted)]">هنوز سفارشی با این موبایل ثبت نشده است.</p>
+      {err && <p className="text-xs text-red-600 mb-2">{err}</p>}
+      {!loading && orders.length === 0 && (
+        <p className="text-xs text-[var(--color-ink-muted)]">هنوز سفارشی ثبت نشده است. از سبد خرید «ثبت درخواست» کنید.</p>
       )}
       <ul className="space-y-3">
         {orders.map((o) => (
-          <li key={o.id} className="border border-[var(--color-line)] rounded-xl p-3 text-xs space-y-1">
+          <li key={o.id} className="border border-[var(--color-line)] rounded-xl p-3 text-xs space-y-2">
             <div className="flex justify-between gap-2">
               <span className="font-mono font-semibold text-[var(--color-berry)]">{o.trackingCode}</span>
               <span>{statusFa[o.status] || o.status}</span>
@@ -577,13 +619,32 @@ function OrdersList({ phone }: { phone: string }) {
               </p>
             )}
             <p className="font-semibold tabular-nums">{(o.total || 0).toLocaleString('fa-IR')} تومان</p>
+            {(o.status === 'confirmed' || o.status === 'payment_review') && (
+              <div className="pt-1">
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-line)] cursor-pointer text-[var(--color-berry)] font-semibold">
+                  {uploadingId === o.id ? 'در حال ارسال…' : o.paymentReceiptUrl ? 'جایگزینی فیش واریزی' : 'بارگذاری فیش واریزی'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploadingId === o.id}
+                    onChange={(e) => void onFile(o.id, e.target.files?.[0] || null)}
+                  />
+                </label>
+                {o.paymentReceiptUrl && (
+                  <p className="text-[10px] text-emerald-700 mt-1">فیش دریافت شد و در صف بررسی است</p>
+                )}
+              </div>
+            )}
+            {o.status === 'ready_to_ship' && (
+              <p className="text-emerald-700 text-[11px]">فیش تأیید شد — سفارش آماده ارسال است</p>
+            )}
           </li>
         ))}
       </ul>
     </div>
   );
 }
-
 
 export default AccountPage;
 

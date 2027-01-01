@@ -115,7 +115,9 @@ const VESSEL_OPTIONS: Array<{ id: VesselTheme; label: string }> = [
 
 const ORDER_STATUS_OPTIONS: Array<{ id: OrderStatus; label: string }> = [
   { id: 'pending', label: 'در انتظار تایید' },
-  { id: 'confirmed', label: 'تایید شده' },
+  { id: 'confirmed', label: 'تایید شده — منتظر فیش' },
+  { id: 'payment_review', label: 'بررسی فیش' },
+  { id: 'ready_to_ship', label: 'آماده ارسال' },
   { id: 'shipped', label: 'ارسال شده' },
   { id: 'delivered', label: 'تحویل شده' },
   { id: 'cancelled', label: 'لغو شده' },
@@ -887,30 +889,12 @@ export function AdminPanel({
 
   return (
     <div className="min-h-[70vh] max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      {/* Slim header */}
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-line)] pb-4 mb-5 no-print">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[var(--color-ink)] tracking-tight">پنل مدیریت</h1>
-          <p className="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">{settings.brandName || 'باربی باش'}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onExit}
-            className="px-3 py-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[11px] font-medium cursor-pointer"
-          >
-            فروشگاه
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="px-3 py-1.5 rounded-lg text-[11px] text-[var(--color-danger)] inline-flex items-center gap-1 cursor-pointer"
-            title="خروج"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">خروج</span>
-          </button>
-        </div>
+      {/* Slim header — خروج/فروشگاه از منوی سراسری بالای سایت */}
+      <div className="border-b border-[var(--color-line)] pb-4 mb-5 no-print">
+        <h1 className="text-lg sm:text-xl font-bold text-[var(--color-ink)] tracking-tight">پنل مدیریت</h1>
+        <p className="text-[11px] text-[var(--color-ink-subtle)] mt-0.5">
+          {settings.brandName || 'باربی باش'} — برای خروج یا بازگشت به فروشگاه از منوی بالای صفحه استفاده کنید
+        </p>
       </div>
 
       {health?.storageMode === 'memory' && (

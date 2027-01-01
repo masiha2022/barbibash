@@ -61,6 +61,8 @@ export interface CategoryInfo {
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
+  | 'payment_review'
+  | 'ready_to_ship'
   | 'shipped'
   | 'delivered'
   | 'cancelled';
@@ -94,6 +96,10 @@ export interface Order {
   total: number;
   status: OrderStatus;
   createdAt: string;
+  /** فیش واریزی (data URL یا لینک) */
+  paymentReceiptUrl?: string;
+  paymentReceiptAt?: string;
+  paymentConfirmedAt?: string;
 }
 
 export interface Review {
