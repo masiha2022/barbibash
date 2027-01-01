@@ -180,6 +180,14 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
 
         {/* محتوا */}
         <main className="flex-1 min-w-0 space-y-4">
+          {!session && tab !== 'auth' && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 text-sm text-center space-y-3">
+              <p>برای دیدن سفارش‌ها و بارگذاری فیش، ابتدا وارد حساب شوید.</p>
+              <button type="button" onClick={() => setTab('auth')} className="px-4 py-2 rounded-xl bg-[var(--color-berry)] text-white text-xs font-bold">
+                ورود / ثبت‌نام
+              </button>
+            </div>
+          )}
           {tab === 'auth' && (
             <AuthCard
               onSuccess={(s) => {
@@ -533,7 +541,8 @@ function OrdersList({ phone }: { phone: string }) {
     setLoading(true);
     setErr('');
     try {
-      const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(phone)}`);
+      const digits = String(phone || '').replace(/\D/g, '');
+      const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits || phone)}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
       else setErr(data.error || 'سفارشی یافت نشد');

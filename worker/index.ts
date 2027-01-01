@@ -1081,7 +1081,51 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     return json({ authenticated: await isAdminAuthenticated(request, env) });
   }
 
-  // --- All routes below require Admin Authentication ---
+    if (pathname === '/api/orders/mine' && method === 'GET') {
+    const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '');
+    if (phone.length < 10) return json({ error: 'شماره موبایل معتبر نیست' }, 400);
+    const store = await readStore(env);
+    const norm = (p: string) => {
+      let d = String(p || '').replace(/\D/g, '');
+      if (d.startsWith('98') && d.length >= 12) d = '0' + d.slice(2);
+      if (d.length === 10 && d.startsWith('9')) d = '0' + d;
+      return d;
+    };
+    const key = norm(phone);
+    const mine = (store.orders || []).filter((o) => {
+      const op = norm(o.phone);
+      return op === key || op.endsWith(key.slice(-10)) || key.endsWith(op.slice(-10));
+    });
+    return json({ success: true, orders: mine });
+  }
+
+  // بارگذاری فیش توسط مشتری
+  if (pathname.startsWith('/api/orders/') && pathname.endsWith('/receipt') && method === 'POST') {
+    const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/receipt'.length));
+    const body = await readJsonBody<{ phone?: string; receiptDataUrl?: string }>(request);
+    const phone = String(body.phone || '').replace(/\D/g, '');
+    const receipt = String(body.receiptDataUrl || '');
+    if (!receipt.startsWith('data:image/') || receipt.length > 2_500_000) {
+      return json({ error: 'تصویر فیش معتبر نیست (حداکثر حدود ۲ مگابایت)' }, 400);
+    }
+    const store = await readStore(env);
+    const order = store.orders.find((o) => o.id === id);
+    if (!order) return json({ error: 'سفارش یافت نشد' }, 404);
+    const op = order.phone.replace(/\D/g, '');
+    if (phone.length >= 10 && !op.endsWith(phone.slice(-10)) && !phone.endsWith(op.slice(-10))) {
+      return json({ error: 'شماره با سفارش مطابقت ندارد' }, 403);
+    }
+    if (order.status !== 'confirmed' && order.status !== 'payment_review') {
+      return json({ error: 'فقط پس از تأیید سفارش می‌توانید فیش بارگذاری کنید' }, 400);
+    }
+    order.paymentReceiptUrl = receipt;
+    order.paymentReceiptAt = new Date().toISOString();
+    order.status = 'payment_review';
+    await writeStore(env, store);
+    return json({ success: true, order });
+  }
+
+// --- All routes below require Admin Authentication ---
   if (!(await isAdminAuthenticated(request, env))) {
     return json({ error: 'برای انجام این عملیات ابتدا وارد پنل مدیریت شوید.' }, 401);
   }
@@ -1483,50 +1527,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
 
   // Admin Orders
   // سفارش‌های مشتری با موبایل
-  if (pathname === '/api/orders/mine' && method === 'GET') {
-    const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '');
-    if (phone.length < 10) return json({ error: 'شماره موبایل معتبر نیست' }, 400);
-    const store = await readStore(env);
-    const norm = (p: string) => {
-      let d = String(p || '').replace(/\D/g, '');
-      if (d.startsWith('98') && d.length >= 12) d = '0' + d.slice(2);
-      if (d.length === 10 && d.startsWith('9')) d = '0' + d;
-      return d;
-    };
-    const key = norm(phone);
-    const mine = (store.orders || []).filter((o) => {
-      const op = norm(o.phone);
-      return op === key || op.endsWith(key.slice(-10)) || key.endsWith(op.slice(-10));
-    });
-    return json({ success: true, orders: mine });
-  }
 
 
-  // بارگذاری فیش توسط مشتری
-  if (pathname.startsWith('/api/orders/') && pathname.endsWith('/receipt') && method === 'POST') {
-    const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/receipt'.length));
-    const body = await readJsonBody<{ phone?: string; receiptDataUrl?: string }>(request);
-    const phone = String(body.phone || '').replace(/\D/g, '');
-    const receipt = String(body.receiptDataUrl || '');
-    if (!receipt.startsWith('data:image/') || receipt.length > 2_500_000) {
-      return json({ error: 'تصویر فیش معتبر نیست (حداکثر حدود ۲ مگابایت)' }, 400);
-    }
-    const store = await readStore(env);
-    const order = store.orders.find((o) => o.id === id);
-    if (!order) return json({ error: 'سفارش یافت نشد' }, 404);
-    const op = order.phone.replace(/\D/g, '');
-    if (phone.length >= 10 && !op.endsWith(phone.slice(-10)) && !phone.endsWith(op.slice(-10))) {
-      return json({ error: 'شماره با سفارش مطابقت ندارد' }, 403);
-    }
-    if (order.status !== 'confirmed' && order.status !== 'payment_review') {
-      return json({ error: 'فقط پس از تأیید سفارش می‌توانید فیش بارگذاری کنید' }, 400);
-    }
-    order.paymentReceiptUrl = receipt;
-    order.paymentReceiptAt = new Date().toISOString();
-    order.status = 'payment_review';
-    await writeStore(env, store);
-    return json({ success: true, order });
-  }
 
   if (pathname === '/api/orders' && method === 'GET') {
     const store = await readStore(env);
@@ -1541,7 +1543,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     const store = await readStore(env);
     const order = store.orders.find((o) => o.id === id);
     if (!order) return json({ error: 'سفارش یافت نشد.' }, 404);
-    if (b.status && ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'].includes(b.status)) {
+    if (b.status && ['pending', 'confirmed', 'payment_review', 'ready_to_ship', 'shipped', 'delivered', 'cancelled'].includes(b.status)) {
       order.status = b.status;
     }
     if (typeof b.postalTrackingNumber === 'string') order.postalTrackingNumber = b.postalTrackingNumber.trim();
