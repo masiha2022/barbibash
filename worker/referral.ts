@@ -121,7 +121,11 @@ async function getCodes(kv: KVNamespace): Promise<Record<string, string>> {
 
 async function getSettings(kv: KVNamespace): Promise<ReferralSettings> {
   const raw = await kv.get('referral:settings', 'json');
-  return { ...DEFAULT_SETTINGS, ...((raw as Partial<ReferralSettings>) || {}) };
+  const merged = { ...DEFAULT_SETTINGS, ...((raw as Partial<ReferralSettings>) || {}) };
+  if (!merged.percentPerReferral) merged.percentPerReferral = 1;
+  if (!merged.percentForReferee) merged.percentForReferee = 1;
+  if (!merged.maxDiscountPercent) merged.maxDiscountPercent = 30;
+  return merged;
 }
 
 async function saveUsers(kv: KVNamespace, users: Record<string, ReferralUser>) {
@@ -168,46 +172,58 @@ function activateUser(user: ReferralUser, settings: ReferralSettings): ReferralU
  * - ۱٪ برای خودش اگر با کد معتبر عضو شده و active است
  * - +۱٪ به ازای هر زیرمجموعه active (جمع‌شونده تا سقف)
  */
+function findByReferralCode(
+  users: Record<string, ReferralUser>,
+  code: string | undefined
+): ReferralUser | undefined {
+  if (!code) return undefined;
+  const c = code.trim().toUpperCase();
+  return Object.values(users).find((x) => (x.referralCode || '').trim().toUpperCase() === c);
+}
+
 function recalculateUserStats(
   user: ReferralUser,
   users: Record<string, ReferralUser>,
   codes: Record<string, string>,
   settings: ReferralSettings
 ): ReferralUser {
-  const bonusRef = settings.percentPerReferral || 1;
-  const bonusNew = settings.percentForReferee || 1;
+  const bonusRef = Number(settings.percentPerReferral) > 0 ? Number(settings.percentPerReferral) : 1;
+  const bonusNew = Number(settings.percentForReferee) > 0 ? Number(settings.percentForReferee) : 1;
+  const myCode = (user.referralCode || '').trim().toUpperCase();
 
   const isDownline = (u: ReferralUser) => {
     if (u.id === user.id) return false;
     if (u.status === 'blocked') return false;
     if (u.referredByUserId && u.referredByUserId === user.id) return true;
     const refCode = (u.referredBy || '').trim().toUpperCase();
-    const myCode = (user.referralCode || '').trim().toUpperCase();
     if (refCode && myCode && refCode === myCode) return true;
+    // codes map fallback
+    if (refCode && codes[refCode] === user.id) return true;
     return false;
   };
 
-  // امتیاز: همه ثبت‌نام‌ها با کد او (در انتظار + فعال)
   const downlineAll = Object.values(users).filter(isDownline);
-  // تخفیف معرف: فقط زیرمجموعه‌های فعال
   const downlineActive = downlineAll.filter((u) => u.status === 'active');
 
+  // امتیاز = تعداد ثبت‌نام با کد این عضو
   const points = downlineAll.length;
+  // تخفیف معرف = فقط فعال‌ها
   let discount = downlineActive.length * bonusRef;
 
-  // تخفیف عضویت با کد معرف (یک‌بار)
-  if (user.status === 'active' && (user.referredBy || user.referredByUserId)) {
-    let referrerOk = false;
+  // +۱٪ عضویت با کد معرف معتبر (خودش active باشد)
+  if (user.status === 'active') {
+    let referrer: ReferralUser | undefined;
     if (user.referredByUserId && users[user.referredByUserId]) {
-      referrerOk = users[user.referredByUserId].status !== 'blocked';
-    } else if (user.referredBy && codes[user.referredBy]) {
-      const r = users[codes[user.referredBy]];
-      referrerOk = Boolean(r && r.status !== 'blocked');
-    } else if (user.referredBy) {
-      const r = Object.values(users).find((x) => x.referralCode === user.referredBy);
-      referrerOk = Boolean(r && r.status !== 'blocked');
+      referrer = users[user.referredByUserId];
     }
-    if (referrerOk) discount += bonusNew;
+    if (!referrer && user.referredBy) {
+      const key = user.referredBy.trim().toUpperCase();
+      if (codes[key] && users[codes[key]]) referrer = users[codes[key]];
+      if (!referrer) referrer = findByReferralCode(users, user.referredBy);
+    }
+    if (referrer && referrer.status !== 'blocked' && referrer.id !== user.id) {
+      discount += bonusNew;
+    }
   }
 
   discount = capDiscount(settings, discount);
@@ -327,7 +343,7 @@ export async function handleReferralRequest(
         return jsonResponse({ success: false, error: 'باشگاه مشتریان فعلاً غیرفعال است' }, 403);
       }
 
-      const users = await getUsers(kv);
+      let users = await getUsers(kv);
       const codes = await getCodes(kv);
 
       const existing = Object.values(users).find((u) => normalizePhone(u.phone) === phone);
@@ -506,7 +522,7 @@ export async function handleReferralRequest(
   if (pathname === '/api/referral/admin/reject' && method === 'POST') {
     try {
       const body = (await request.json()) as { userId?: string };
-      const users = await getUsers(kv);
+      let users = await getUsers(kv);
       const user = body.userId ? users[body.userId] : undefined;
       if (!user) return jsonResponse({ success: false, error: 'یافت نشد' }, 404);
       user.status = 'blocked';
@@ -526,7 +542,7 @@ export async function handleReferralRequest(
   if (pathname === '/api/referral/me' && method === 'GET') {
     const phone = normalizePhone(url.searchParams.get('phone') || '');
     const code = url.searchParams.get('code')?.toUpperCase();
-    const users = await getUsers(kv);
+    let users = await getUsers(kv);
     const codes = await getCodes(kv);
 
     let user: ReferralUser | undefined;
@@ -555,7 +571,7 @@ export async function handleReferralRequest(
   }
 
   if (pathname === '/api/referral/leaderboard' && method === 'GET') {
-    const users = await getUsers(kv);
+    let users = await getUsers(kv);
     const list = Object.values(users)
       .filter((u) => u.status === 'active' && u.points > 0)
       .sort((a, b) => b.points - a.points)
@@ -569,7 +585,7 @@ export async function handleReferralRequest(
   }
 
   if (pathname === '/api/referral/admin/users' && method === 'GET') {
-    const users = await getUsers(kv);
+    let users = await getUsers(kv);
     return jsonResponse({ success: true, users: Object.values(users) });
   }
 
@@ -588,7 +604,7 @@ export async function handleReferralRequest(
         pendingDiscountPercent: number;
         status: 'pending' | 'active' | 'blocked';
       }>;
-      const users = await getUsers(kv);
+      let users = await getUsers(kv);
       const codes = await getCodes(kv);
       const settings = await getSettings(kv);
       const now = new Date().toISOString();
@@ -668,7 +684,7 @@ export async function handleReferralRequest(
     try {
       const body = (await request.json()) as { userId?: string };
       if (!body.userId) return jsonResponse({ success: false, error: 'userId لازم است' }, 400);
-      const users = await getUsers(kv);
+      let users = await getUsers(kv);
       const codes = await getCodes(kv);
       const user = users[body.userId];
       if (!user) return jsonResponse({ success: false, error: 'یافت نشد' }, 404);
