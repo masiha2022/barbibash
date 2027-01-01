@@ -894,6 +894,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       city?: string;
       address?: string;
       postalCode?: string;
+      shippingMethod?: 'post' | 'tipax' | 'courier';
+      shippingNote?: string;
       referralSource?: string;
       couponCode?: string;
       paymentMethod?: 'cod' | 'card' | 'consult';
@@ -956,6 +958,10 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       city,
       address,
       postalCode: String(body.postalCode || '').trim() || undefined,
+      shippingMethod: (['post', 'tipax', 'courier'] as const).includes(body.shippingMethod as 'post')
+        ? (body.shippingMethod as 'post' | 'tipax' | 'courier')
+        : undefined,
+      shippingNote: String(body.shippingNote || '').trim() || undefined,
       referralSource: String(body.referralSource || '').trim() || undefined,
       paymentMethod: body.paymentMethod === 'cod' || body.paymentMethod === 'card' ? body.paymentMethod : 'consult',
       notes: String(body.notes || '').trim() || undefined,
@@ -1567,7 +1573,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
   const ordMatch = /^\/api\/orders\/([^/]+)$/.exec(pathname);
   if (ordMatch && method === 'PATCH') {
     const id = decodeURIComponent(ordMatch[1]);
-    const b = await readJsonBody<{ status?: OrderStatus; postalTrackingNumber?: string; internalNote?: string }>(
+    const b = await readJsonBody<{ status?: OrderStatus; postalTrackingNumber?: string; internalNote?: string; shippingMethod?: 'post' | 'tipax' | 'courier'; shippingNote?: string; city?: string; address?: string; customerName?: string; phone?: string }>(
       request
     );
     const store = await readStore(env);
@@ -1578,6 +1584,14 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (typeof b.postalTrackingNumber === 'string') order.postalTrackingNumber = b.postalTrackingNumber.trim();
     if (typeof b.internalNote === 'string') order.internalNote = b.internalNote.trim();
+    if (b.shippingMethod === 'post' || b.shippingMethod === 'tipax' || b.shippingMethod === 'courier') {
+      order.shippingMethod = b.shippingMethod;
+    }
+    if (typeof b.shippingNote === 'string') order.shippingNote = b.shippingNote.trim();
+    if (typeof b.city === 'string' && b.city.trim()) order.city = b.city.trim();
+    if (typeof b.address === 'string' && b.address.trim()) order.address = b.address.trim();
+    if (typeof b.customerName === 'string' && b.customerName.trim()) order.customerName = b.customerName.trim();
+    if (typeof b.phone === 'string' && b.phone.trim()) order.phone = b.phone.trim();
     await writeStore(env, store);
     return json(order);
   }

@@ -84,6 +84,9 @@ export interface Order {
   address: string;
   postalCode?: string;
   postalTrackingNumber?: string;
+  /** post | tipax | courier */
+  shippingMethod?: 'post' | 'tipax' | 'courier';
+  shippingNote?: string;
   referralSource?: string;
   paymentMethod: 'cod' | 'card' | 'consult';
   notes?: string;

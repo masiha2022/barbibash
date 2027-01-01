@@ -530,6 +530,8 @@ function OrdersList({ phone }: { phone: string }) {
     total: number;
     createdAt: string;
     paymentReceiptUrl?: string;
+    postalTrackingNumber?: string;
+    shippingMethod?: string;
     items?: Array<{ name: string; quantity: number }>;
   };
   const [orders, setOrders] = useState<Row[]>([]);
@@ -556,8 +558,19 @@ function OrdersList({ phone }: { phone: string }) {
       const digits = String(phone || '').replace(/\D/g, '');
       const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits || phone)}`);
       const data = await res.json();
-      if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
-      else setErr(data.error || 'خطا در دریافت');
+      if (data.success && Array.isArray(data.orders)) {
+        setOrders(data.orders);
+        try {
+          const seenRaw = localStorage.getItem('barbibash_order_seen_v1');
+          const seen = seenRaw ? (JSON.parse(seenRaw) as Record<string, string>) : {};
+          for (const o of data.orders as Array<{ id: string; status: string }>) {
+            seen[o.id] = o.status;
+          }
+          localStorage.setItem('barbibash_order_seen_v1', JSON.stringify(seen));
+          localStorage.setItem('barbibash_order_badge_v1', '0');
+          window.dispatchEvent(new Event('barbibash-order-badge'));
+        } catch { /* ignore */ }
+      } else setErr(data.error || 'خطا در دریافت');
     } catch {
       setErr('خطا در دریافت سفارش‌ها');
     } finally {
@@ -675,7 +688,7 @@ function OrdersList({ phone }: { phone: string }) {
             <thead>
               <tr className="border-b border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]">
                 <th className="py-2.5 px-3 font-semibold">کد</th>
-                <th className="py-2.5 px-3 font-semibold">تاریخ</th>
+                <th className="py-2.5 px-3 font-semibold">مرسوله</th>
                 <th className="py-2.5 px-3 font-semibold">مبلغ</th>
                 <th className="py-2.5 px-3 font-semibold">وضعیت</th>
                 <th className="py-2.5 px-3 font-semibold">عملیات</th>
@@ -692,8 +705,8 @@ function OrdersList({ phone }: { phone: string }) {
               {filtered.map((o) => (
                 <tr key={o.id} className="align-middle">
                   <td className="py-2.5 px-3 font-mono font-bold text-[var(--color-berry)]">{o.trackingCode}</td>
-                  <td className="py-2.5 px-3 text-[var(--color-ink-muted)] whitespace-nowrap">
-                    {o.createdAt ? new Date(o.createdAt).toLocaleDateString('fa-IR') : '—'}
+                  <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">
+                    {o.postalTrackingNumber || '—'}
                   </td>
                   <td className="py-2.5 px-3 tabular-nums font-semibold whitespace-nowrap">
                     {(o.total || 0).toLocaleString('fa-IR')}

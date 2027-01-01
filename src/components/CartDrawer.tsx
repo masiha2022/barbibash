@@ -36,6 +36,7 @@ export function CartDrawer({
   const [address, setAddress] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [notes, setNotes] = useState('');
+  const [shippingMethod, setShippingMethod] = useState<'post' | 'tipax' | 'courier'>('post');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; percent: number } | null>(null);
   const [couponMsg, setCouponMsg] = useState<string | null>(null);
@@ -133,6 +134,9 @@ export function CartDrawer({
         address: address.trim(),
         postalCode: postalCode.trim() || undefined,
         notes: notes.trim() || undefined,
+        shippingMethod,
+        shippingNote:
+          shippingMethod === 'courier' ? 'هزینه پیک در مقصد به پیک پرداخت شود' : undefined,
         couponCode: appliedCoupon?.code,
         paymentMethod: 'card',
         referralSource: clubSession?.referralCode,
@@ -148,10 +152,12 @@ export function CartDrawer({
           ...s,
           name: customerName.trim() || s.name,
           phone: phone.trim() || s.phone,
-          city: city.trim(),
-          address: address.trim(),
-          postalCode: postalCode.trim(),
+          city: !(s.city || '').trim() ? city.trim() : s.city!,
+          address: !(s.address || '').trim() ? address.trim() : s.address!,
+          postalCode: !(s.postalCode || '').trim() ? postalCode.trim() : s.postalCode!,
         });
+      } else if (phone.trim().length >= 10) {
+        // اگر هنوز session نیست ولی مشخصات کامل شد، حداقل برای سفارش کافی است
       }
       setOrderResult({ trackingCode: order.trackingCode, id: order.id });
       onOrderCreated?.(order);
@@ -261,6 +267,26 @@ export function CartDrawer({
               <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="شهر *" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm" />
               <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="آدرس کامل *" rows={3} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm" />
               <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="کد پستی" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm" />
+              <div className="space-y-2">
+                <p className="text-xs font-semibold">نحوه ارسال</p>
+                {(
+                  [
+                    { id: 'post' as const, label: 'پست' },
+                    { id: 'tipax' as const, label: 'تیپاکس' },
+                    { id: 'courier' as const, label: 'پیک (هزینه در مقصد با گیرنده)' },
+                  ] as const
+                ).map((m) => (
+                  <label key={m.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                    <input
+                      type="radio"
+                      name="ship"
+                      checked={shippingMethod === m.id}
+                      onChange={() => setShippingMethod(m.id)}
+                    />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="توضیحات (اختیاری)" rows={2} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm" />
               <div className="rounded-xl bg-[var(--color-surface-muted)] p-3 text-xs space-y-1">
                 <p className="font-semibold">{toPersianDigits(resolvedItems.length)} قلم · {formatToman(total)}</p>

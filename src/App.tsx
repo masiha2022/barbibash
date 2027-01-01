@@ -1635,17 +1635,28 @@ export default function App() {
                               >
                                 <Scale className="w-3.5 h-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                disabled={!available}
-                                onClick={() =>
-                                  handleAddToCart(product.id, product.variants?.[0]?.id, 1)
-                                }
-                                className="px-4 py-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] hover:border-[var(--color-berry)] hover:bg-gradient-to-l hover:from-[var(--color-berry)] hover:to-[var(--color-berry)] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[var(--color-ink)] dark:text-[var(--color-ink)] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>افزودن</span>
-                              </button>
+                              {cart.some((c) => c.productId === product.id) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setCartOpen(true)}
+                                  className="px-4 py-2 rounded-xl border border-[var(--color-berry)] text-[var(--color-berry)] hover:bg-[var(--color-berry)] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
+                                >
+                                  <ShoppingBag className="w-3.5 h-3.5" />
+                                  <span>مشاهده سبد</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={!available}
+                                  onClick={() =>
+                                    handleAddToCart(product.id, product.variants?.[0]?.id, 1)
+                                  }
+                                  className="px-4 py-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-muted)] hover:border-[var(--color-berry)] hover:bg-gradient-to-l hover:from-[var(--color-berry)] hover:to-[var(--color-berry)] hover:text-white active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-[var(--color-ink)] dark:text-[var(--color-ink)] inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>افزودن</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>

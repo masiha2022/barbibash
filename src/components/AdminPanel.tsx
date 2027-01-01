@@ -1947,10 +1947,64 @@ export function AdminPanel({
                         <p className="font-mono font-bold">{ord.trackingCode}</p>
                         <p className="text-[10px] text-[var(--color-ink-subtle)] mt-0.5">{formatDateFa(ord.createdAt)}</p>
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 max-w-[220px]">
                         <p className="font-semibold">{ord.customerName}</p>
                         <p dir="ltr" className="font-mono text-[11px] text-right text-[var(--color-ink-muted)]">{ord.phone}</p>
-                        <p className="text-[10px] text-[var(--color-ink-subtle)] line-clamp-1">{ord.city}</p>
+                        <p className="text-[10px] text-[var(--color-ink-subtle)] mt-1">{ord.city} — {ord.address}</p>
+                        <div className="mt-2 space-y-1">
+                          <select
+                            value={(ord as { shippingMethod?: string }).shippingMethod || ''}
+                            onChange={async (e) => {
+                              const v = e.target.value as 'post' | 'tipax' | 'courier' | '';
+                              if (!v) return;
+                              try {
+                                const updated = await api.updateOrder(ord.id, { shippingMethod: v } as { status?: OrderStatus });
+                                setOrders((prev) => prev.map((o) => (o.id === ord.id ? { ...o, ...updated, shippingMethod: v } : o)));
+                                onNotify('نحوه ارسال ذخیره شد');
+                              } catch (err) {
+                                onNotify(err instanceof Error ? err.message : 'خطا');
+                              }
+                            }}
+                            className="w-full px-1.5 py-1 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[10px]"
+                          >
+                            <option value="">نحوه ارسال…</option>
+                            <option value="post">پست</option>
+                            <option value="tipax">تیپاکس</option>
+                            <option value="courier">پیک (هزینه در مقصد)</option>
+                          </select>
+                          <input
+                            defaultValue={ord.postalTrackingNumber || ''}
+                            placeholder="کد مرسوله"
+                            className="w-full px-1.5 py-1 rounded border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-[10px] font-mono"
+                            onBlur={async (e) => {
+                              const val = e.target.value.trim();
+                              if (val === (ord.postalTrackingNumber || '')) return;
+                              try {
+                                const updated = await api.updateOrder(ord.id, { postalTrackingNumber: val });
+                                setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
+                                onNotify(`کد مرسوله ${ord.trackingCode} ذخیره شد`);
+                              } catch (err) {
+                                onNotify(err instanceof Error ? err.message : 'خطا');
+                              }
+                            }}
+                          />
+                        </div>
+                        {(ord.status === 'ready_to_ship' || ord.status === 'shipped') && (
+                          <p className="mt-2 text-[10px] leading-relaxed bg-[var(--color-surface-muted)] rounded-lg p-2 text-[var(--color-ink-muted)]">
+                            ارسال {toPersianDigits(ord.items?.reduce((s, i) => s + i.quantity, 0) || 0)} قلم
+                            ({(ord.items || []).map((i) => `${i.name}×${toPersianDigits(i.quantity)}`).join('، ') || '—'})
+                            {' '}از طریق{' '}
+                            {(ord as { shippingMethod?: string }).shippingMethod === 'tipax'
+                              ? 'تیپاکس'
+                              : (ord as { shippingMethod?: string }).shippingMethod === 'courier'
+                                ? 'پیک (هزینه در مقصد)'
+                                : (ord as { shippingMethod?: string }).shippingMethod === 'post'
+                                  ? 'پست'
+                                  : '—'}
+                            {' '}برای {ord.customerName} — {ord.city}، {ord.address}
+                            {ord.postalTrackingNumber ? ` · مرسوله: ${ord.postalTrackingNumber}` : ''}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3 px-3 tabular-nums font-semibold whitespace-nowrap">
                         {formatToman(ord.total)}
@@ -2021,6 +2075,10 @@ export function AdminPanel({
                           onChange={async (e) => {
                             try {
                               const next = e.target.value as OrderStatus;
+                              if ((next === 'ready_to_ship' || next === 'shipped') && !(ord as { shippingMethod?: string }).shippingMethod) {
+                                onNotify('ابتدا نحوه ارسال (پست / تیپاکس / پیک) را مشخص کنید');
+                                return;
+                              }
                               const updated = await api.updateOrder(ord.id, { status: next });
                               setOrders((prev) => prev.map((o) => (o.id === ord.id ? updated : o)));
                               const label = ORDER_STATUS_OPTIONS.find((x) => x.id === next)?.label || next;
