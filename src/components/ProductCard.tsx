@@ -1,10 +1,14 @@
 /**
- * کارت محصول — memo + تصویر lazy + هاور دسکتاپ بدون layout thrash
- * Design system: bb-card tokens · a11y keyboard · reduced-motion safe
+ * کارت محصول — Step 1
+ * - برچسب‌های خواناتر (Badge)
+ * - دکمه اشتراک (Web Share / کپی لینک)
+ * - memo + تصویر lazy + a11y
  */
-import { memo, useCallback } from 'react';
-import { ShoppingCart, Heart, Scale } from 'lucide-react';
+import { memo, useCallback, useState } from 'react';
+import { ShoppingCart, Heart, Scale, Share2, Check } from 'lucide-react';
 import { OptimizedImage } from './OptimizedImage';
+import { Badge } from './Badge';
+import { shareProductLink } from '../utils/share';
 
 export interface ProductCardProduct {
   id: string;
@@ -17,6 +21,7 @@ export interface ProductCardProduct {
   stock: number;
   origin?: string;
   packCount?: string;
+  shortDescription?: string;
 }
 
 interface ProductCardProps {
@@ -29,10 +34,21 @@ interface ProductCardProps {
   formatToman: (n: number) => string;
   /** اولویت تصویر (۲–۳ کارت اول) */
   priority?: boolean;
+  /** بازخورد اختیاری بعد از اشتراک */
+  onShareResult?: (result: 'shared' | 'copied' | 'failed') => void;
 }
 
 function toPersianDigits(n: number | string): string {
   return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+}
+
+function mapTagToVariant(tag: string): 'new' | 'bestseller' | 'discount' | 'popular' | 'custom' {
+  const t = tag.trim();
+  if (t.includes('پرفروش')) return 'bestseller';
+  if (t.includes('جدید')) return 'new';
+  if (t.includes('تخفیف') || t.includes('ویژه')) return 'discount';
+  if (t.includes('محبوب')) return 'popular';
+  return 'custom';
 }
 
 function ProductCardInner({
@@ -44,7 +60,10 @@ function ProductCardInner({
   isWishlisted,
   formatToman,
   priority = false,
+  onShareResult,
 }: ProductCardProps) {
+  const [shareState, setShareState] = useState<'idle' | 'done'>('idle');
+
   const discount =
     product.compareAtPrice && product.compareAtPrice > product.price
       ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
@@ -65,6 +84,23 @@ function ProductCardInner({
       if (available) onAdd(product.id);
     },
     [onAdd, product.id, available]
+  );
+
+  const share = useCallback(
+    async (e: React.MouseEvent) => {
+      e.stopPropagation();
+      const result = await shareProductLink({
+        id: product.id,
+        name: product.name,
+        text: product.shortDescription,
+      });
+      onShareResult?.(result);
+      if (result === 'shared' || result === 'copied') {
+        setShareState('done');
+        window.setTimeout(() => setShareState('idle'), 2000);
+      }
+    },
+    [product.id, product.name, product.shortDescription, onShareResult]
   );
 
   return (
@@ -97,38 +133,27 @@ function ProductCardInner({
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         />
 
-        {/* Badges */}
-        <div className="absolute top-2 right-2 flex flex-col gap-1 items-end z-10">
+        {/* Badges — خوانا و متمایز */}
+        <div className="absolute top-2 right-2 flex flex-col gap-1.5 items-end z-10 max-w-[75%]">
           {discount > 0 && (
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--color-berry)] text-white tabular-nums">
-              ٪{toPersianDigits(discount)}
-            </span>
+            <Badge variant="discount" pulse={discount >= 15}>
+              ٪{toPersianDigits(discount)} تخفیف
+            </Badge>
           )}
           {isLowStock && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--color-warning)] text-white">
-              موجودی کم
-            </span>
+            <Badge variant="lowstock" pulse>
+              فقط {toPersianDigits(product.stock)} عدد
+            </Badge>
           )}
-          {!available && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--color-ink)]/70 text-white">
-              ناموجود
-            </span>
-          )}
+          {!available && <Badge variant="custom">ناموجود</Badge>}
+          {tagList.slice(0, 2).map((t) => (
+            <Badge key={t} variant={mapTagToVariant(t)} showIcon>
+              {t}
+            </Badge>
+          ))}
         </div>
 
-        {tagList.length > 0 && (
-          <div className="absolute bottom-2 right-2 flex flex-wrap gap-1 max-w-[85%] justify-end z-10">
-            {tagList.slice(0, 2).map((t) => (
-              <span
-                key={t}
-                className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/90 dark:bg-[var(--color-surface)]/90 text-[var(--color-ink-muted)] border border-[var(--color-line)]"
-              >
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
-
+        {/* اقدامات سریع: علاقه‌مندی، مقایسه، اشتراک */}
         <div className="absolute top-2 left-2 flex flex-col gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           {onToggleWishlist && (
             <button
@@ -159,6 +184,18 @@ function ProductCardInner({
               <Scale className="w-4 h-4 text-[var(--color-ink-muted)]" />
             </button>
           )}
+          <button
+            type="button"
+            aria-label="اشتراک‌گذاری محصول"
+            onClick={share}
+            className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[var(--color-surface-muted)]/95 border border-[var(--color-line)] flex items-center justify-center shadow-sm cursor-pointer"
+          >
+            {shareState === 'done' ? (
+              <Check className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <Share2 className="w-4 h-4 text-[var(--color-ink-muted)]" />
+            )}
+          </button>
         </div>
       </div>
 
