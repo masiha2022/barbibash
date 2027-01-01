@@ -107,6 +107,7 @@ export default function App() {
   const [isAdminSession, setIsAdminSession] = useState(() =>
     typeof window !== 'undefined' ? Boolean(getStoredAdminToken()) : false
   );
+  const [orderBadge, setOrderBadge] = useState(0);
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -131,6 +132,84 @@ export default function App() {
     storeUtmOnce();
     captureReferralFromUrl();
   }, []);
+
+  useEffect(() => {
+    const readBadge = () => {
+      try {
+        setOrderBadge(Number(localStorage.getItem('barbibash_order_badge_v1') || '0') || 0);
+      } catch {
+        setOrderBadge(0);
+      }
+    };
+    readBadge();
+    window.addEventListener('barbibash-order-badge', readBadge);
+    return () => window.removeEventListener('barbibash-order-badge', readBadge);
+  }, []);
+
+  useEffect(() => {
+    if (!customerSession?.phone) return;
+    let cancelled = false;
+    const statusFa: Record<string, string> = {
+      pending: 'در انتظار تأیید',
+      confirmed: 'تأیید شد — فیش را از حساب من بارگذاری کنید',
+      payment_review: 'فیش در حال بررسی است',
+      ready_to_ship: 'سفارش آماده ارسال شد',
+      shipped: 'سفارش ارسال شد',
+      delivered: 'سفارش تحویل شد',
+      cancelled: 'سفارش لغو شد',
+    };
+    const check = async () => {
+      try {
+        const digits = String(customerSession.phone).replace(/\D/g, '');
+        const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits)}`);
+        const data = await res.json();
+        if (cancelled || !data.success || !Array.isArray(data.orders)) return;
+        let seen: Record<string, string> = {};
+        let notes: Array<{ id: string; text: string; at: string }> = [];
+        try {
+          seen = JSON.parse(localStorage.getItem('barbibash_order_seen_v1') || '{}');
+          notes = JSON.parse(localStorage.getItem('barbibash_order_notes_v1') || '[]');
+        } catch { /* ignore */ }
+        let changed = false;
+        for (const o of data.orders as Array<{ id: string; status: string; trackingCode?: string }>) {
+          const prev = seen[o.id];
+          if (prev && prev !== o.status) {
+            const label = statusFa[o.status] || o.status;
+            const text = `سفارش ${o.trackingCode || ''}： ${label}`;
+            notes.unshift({ id: `${o.id}-${o.status}-${Date.now()}`, text: text.replace('：', ':'), at: new Date().toISOString() });
+            changed = true;
+          }
+          seen[o.id] = o.status;
+        }
+        localStorage.setItem('barbibash_order_seen_v1', JSON.stringify(seen));
+        if (changed) {
+          notes = notes.slice(0, 20);
+          localStorage.setItem('barbibash_order_notes_v1', JSON.stringify(notes));
+          localStorage.setItem('barbibash_order_badge_v1', String(notes.length));
+          window.dispatchEvent(new Event('barbibash-order-badge'));
+          const last = notes[0]?.text;
+          if (last) {
+            try {
+              if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                new Notification('باربی باش', { body: last + ' — حساب من را باز کنید' });
+              }
+            } catch { /* ignore */ }
+            // toast via custom event consumed below
+            window.dispatchEvent(new CustomEvent('barbibash-order-toast', { detail: last + ' — حساب من را ببینید' }));
+          }
+        } else {
+          localStorage.setItem('barbibash_order_badge_v1', String(notes.length));
+          window.dispatchEvent(new Event('barbibash-order-badge'));
+        }
+      } catch { /* ignore */ }
+    };
+    void check();
+    const t = window.setInterval(() => void check(), 15000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, [customerSession?.phone]);
 
   // Keep URL in sync with admin vs store (no admin button on storefront)
   useEffect(() => {
@@ -246,6 +325,11 @@ export default function App() {
     setTrackOpen(false);
     setActiveProduct(null);
     setActiveArticle(null);
+    try {
+      localStorage.setItem('barbibash_order_notes_v1', '[]');
+      localStorage.setItem('barbibash_order_badge_v1', '0');
+      window.dispatchEvent(new Event('barbibash-order-badge'));
+    } catch { /* ignore */ }
     navigateTo(accountPath());
     setLocationPath(accountPath());
   }, []);
@@ -323,6 +407,16 @@ export default function App() {
       setToast((prev) => (prev === message ? null : prev));
     }, 2800);
   }, []);
+
+  useEffect(() => {
+    const onToast = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) showToast(detail);
+    };
+    window.addEventListener('barbibash-order-toast', onToast as EventListener);
+    return () => window.removeEventListener('barbibash-order-toast', onToast as EventListener);
+  }, [showToast]);
+
 
   const loadStore = useCallback(async () => {
     try {
@@ -1150,6 +1244,13 @@ export default function App() {
           />
           <ClaimTrustStrip realStatsLine={trustStatsLine || undefined} />
         </>
+      )}
+      {orderBadge > 0 && view !== 'admin' && (
+        <div className="bg-[var(--color-berry)] text-white text-center text-xs sm:text-sm font-semibold py-2.5 px-4 cursor-pointer" onClick={() => openAccountPage()} role="button">
+          {orderBadge > 1
+            ? `${String(orderBadge).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])} پیام جدید درباره سفارش‌ها — برای مشاهده ضربه بزنید`
+            : 'وضعیت سفارش شما تغییر کرد — حساب من را باز کنید'}
+        </div>
       )}
       <main className="flex-1">
         {view === 'admin' ? (

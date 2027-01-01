@@ -1924,6 +1924,42 @@ export function AdminPanel({
                 <Download className="w-3.5 h-3.5" />
                 CSV
               </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const list = orders.filter((o) => o.status === 'ready_to_ship');
+                  if (list.length === 0) {
+                    onNotify('سفارش آماده ارسالی نیست');
+                    return;
+                  }
+                  const shipLabel = (m?: string) =>
+                    m === 'tipax' ? 'تیپاکس' : m === 'courier' ? 'پیک (هزینه در مقصد به پیک پرداخت شود)' : m === 'post' ? 'پست' : '—';
+                  const lines = list.map((o, idx) => {
+                    const items = (o.items || []).map((i) => `${i.name}×${i.quantity}`).join('، ') || '—';
+                    const qty = (o.items || []).reduce((s, i) => s + i.quantity, 0);
+                    return [
+                      `${idx + 1}) ${o.trackingCode}`,
+                      `اقلام: ${qty} قلم (${items})`,
+                      `ارسال: ${shipLabel((o as { shippingMethod?: string }).shippingMethod)}`,
+                      `گیرنده: ${o.customerName}`,
+                      `موبایل: ${o.phone}`,
+                      `آدرس: ${o.city}، ${o.address}`,
+                      o.postalTrackingNumber ? `مرسوله: ${o.postalTrackingNumber}` : 'مرسوله: —',
+                    ].join('\n');
+                  });
+                  const text = `لیست بسته‌بندی و ارسال (${list.length} سفارش)\n\n${lines.join('\n—\n')}`;
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    onNotify(`${list.length} سفارش آماده ارسال در کلیپ‌بورد کپی شد`);
+                  } catch {
+                    onNotify('کپی ناموفق — متن در کنسول مرورگر');
+                    console.log(text);
+                  }
+                }}
+                className="px-3 py-2 rounded-lg bg-[var(--color-berry)] text-white text-xs font-bold cursor-pointer"
+              >
+                پیام واحد ارسال
+              </button>
             </div>
           </div>
 
@@ -1990,19 +2026,16 @@ export function AdminPanel({
                           />
                         </div>
                         {(ord.status === 'ready_to_ship' || ord.status === 'shipped') && (
-                          <p className="mt-2 text-[10px] leading-relaxed bg-[var(--color-surface-muted)] rounded-lg p-2 text-[var(--color-ink-muted)]">
-                            ارسال {toPersianDigits(ord.items?.reduce((s, i) => s + i.quantity, 0) || 0)} قلم
-                            ({(ord.items || []).map((i) => `${i.name}×${toPersianDigits(i.quantity)}`).join('، ') || '—'})
-                            {' '}از طریق{' '}
-                            {(ord as { shippingMethod?: string }).shippingMethod === 'tipax'
-                              ? 'تیپاکس'
-                              : (ord as { shippingMethod?: string }).shippingMethod === 'courier'
-                                ? 'پیک (هزینه در مقصد)'
-                                : (ord as { shippingMethod?: string }).shippingMethod === 'post'
-                                  ? 'پست'
-                                  : '—'}
-                            {' '}برای {ord.customerName} — {ord.city}، {ord.address}
-                            {ord.postalTrackingNumber ? ` · مرسوله: ${ord.postalTrackingNumber}` : ''}
+                          <p className="mt-2 text-[10px] leading-relaxed bg-[var(--color-surface-muted)] rounded-lg p-2 text-[var(--color-ink-muted)] whitespace-pre-wrap">
+                            {`ارسال ${toPersianDigits(ord.items?.reduce((s, i) => s + i.quantity, 0) || 0)} قلم (${(ord.items || []).map((i) => `${i.name}×${toPersianDigits(i.quantity)}`).join('، ') || '—'}) از طریق ${
+                              (ord as { shippingMethod?: string }).shippingMethod === 'tipax'
+                                ? 'تیپاکس'
+                                : (ord as { shippingMethod?: string }).shippingMethod === 'courier'
+                                  ? 'پیک (هزینه در مقصد به پیک پرداخت شود)'
+                                  : (ord as { shippingMethod?: string }).shippingMethod === 'post'
+                                    ? 'پست'
+                                    : '—'
+                            } برای ${ord.customerName} — موبایل ${ord.phone} — ${ord.city}، ${ord.address}${ord.postalTrackingNumber ? ` · مرسوله: ${ord.postalTrackingNumber}` : ''}`}
                           </p>
                         )}
                       </td>
