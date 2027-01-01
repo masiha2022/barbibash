@@ -35,11 +35,9 @@ import { JournalPage } from './components/JournalPage';
 import { AdvisorPage } from './components/AdvisorPage';
 import { ClaimTrustStrip } from './components/ClaimTrustStrip';
 import { AccountPage } from './components/AccountPage';
-import { clearSession, getSession } from './utils/referral';
-import { clearSession, getSession } from './utils/referral';
+import { captureReferralFromUrl, getSession } from './utils/referral';
 import { MobileStatsBar } from './components/MobileStatsBar';
 import { computeTrustStats, trustStatLines } from './utils/trustStats';
-import { captureReferralFromUrl } from './utils/referral';
 import { storeUtmOnce } from './utils/tracking';
 import type {
   Article,
