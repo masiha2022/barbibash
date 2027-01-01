@@ -1099,7 +1099,7 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                           >
                             ذخیره
                           </button>
-                          {o.status === 'pending' && (
+                          {canCustomerDelete(o as never) && (
                             <button
                               type="button"
                               onClick={() => void removeOrder(o.id)}
@@ -1130,12 +1130,12 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                               )}
                               <input
                                 type="file"
-                                accept="image/*"
                                 className="hidden"
                                 disabled={!!uploading}
                                 accept={RECEIPT_ACCEPT}
                                 onChange={(e) => void onFile(o.id, slot, e.target.files?.[0] || null, e.target)}
                               />
+
                               {busy && (
                                 <span className="absolute inset-0 bg-black/40 text-white text-[9px] flex items-center justify-center">
                                   …
