@@ -333,44 +333,45 @@ function AuthCard({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
       return;
     }
     try {
+      // ۱) ورود کاربر قبلی
       const meRes = await fetch(`/api/referral/me?phone=${encodeURIComponent(phoneDigits)}`);
-      const meData = await meRes.json();
+      const meData = await meRes.json().catch(() => ({}));
       if (meData.success && meData.user) {
         const u = meData.user as ReferralUser;
-        const s: CustomerSession = {
+        clearPendingReferral();
+        onSuccess({
           phone: u.phone,
           referralCode: u.referralCode,
           name: u.name,
           points: u.points,
           discountPercent: u.discountPercent,
           status: u.status,
-        };
-        clearPendingReferral();
-        onSuccess(s);
+        });
         return;
       }
-      if (!name.trim()) {
-        setError('برای عضویت جدید نام را وارد کنید');
-        setLoading(false);
+      if (meData.error && String(meData.error).includes('مسدود')) {
+        setError(meData.error);
         return;
       }
+
+      // ۲) اگر /me پیدا نکرد، register با همان شماره — سرور کاربر قبلی را برمی‌گرداند
       const regRes = await fetch('/api/referral/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
+          name: name.trim() || 'عضو',
           phone: phoneDigits,
           referralCode: refCode.trim() || undefined,
         }),
       });
-      const regData = await regRes.json();
+      const regData = await regRes.json().catch(() => ({}));
       if (!regData.success || !regData.user) {
-        setError(regData.error || 'خطا در عضویت');
+        setError(regData.error || meData.error || 'خطا در ورود / عضویت');
         return;
       }
       const u = regData.user as ReferralUser;
       clearPendingReferral();
-      setInfo(regData.message || 'ثبت شد');
+      setInfo(regData.message || 'ورود موفق');
       onSuccess({
         phone: u.phone,
         referralCode: u.referralCode,

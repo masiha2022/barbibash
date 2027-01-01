@@ -82,6 +82,17 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+
+/** یکسان‌سازی موبایل ایران: 09xxxxxxxxx */
+function normalizePhone(raw: string): string {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('0098')) d = d.slice(4);
+  if (d.startsWith('98') && d.length >= 12) d = d.slice(2);
+  if (d.startsWith('9') && d.length === 10) d = '0' + d;
+  if (d.length === 12 && d.startsWith('98')) d = '0' + d.slice(2);
+  return d;
+}
+
 function generateCode(prefix = 'BB'): string {
   let code = '';
   for (let i = 0; i < 6; i++) {
@@ -201,13 +212,13 @@ export async function handleReferralRequest(
       };
 
       const name = String(body.name || '').trim();
-      const phone = String(body.phone || '').replace(/\D/g, '');
+      const phone = normalizePhone(String(body.phone || ''));
       const incomingCode = String(body.referralCode || '')
         .trim()
         .toUpperCase();
 
-      if (!name || phone.length < 10) {
-        return jsonResponse({ success: false, error: 'نام و شماره موبایل معتبر الزامی است' }, 400);
+      if (phone.length < 10) {
+        return jsonResponse({ success: false, error: 'شماره موبایل معتبر نیست' }, 400);
       }
 
       const settings = await getSettings(kv);
@@ -218,7 +229,7 @@ export async function handleReferralRequest(
       const users = await getUsers(kv);
       const codes = await getCodes(kv);
 
-      const existing = Object.values(users).find((u) => u.phone === phone);
+      const existing = Object.values(users).find((u) => normalizePhone(u.phone) === phone);
       if (existing) {
         if (existing.status === 'blocked') {
           return jsonResponse({ success: false, error: 'این شماره مسدود است و امکان ورود ندارد' }, 403);
@@ -230,6 +241,10 @@ export async function handleReferralRequest(
           promoPost: promo,
           message: existing.status === 'pending' ? 'حساب شما در انتظار تأیید ادمین است' : 'ورود موفق',
         });
+      }
+
+      if (!name) {
+        return jsonResponse({ success: false, error: 'برای عضویت جدید نام الزامی است' }, 400);
       }
 
       let referredBy: string | undefined;
@@ -427,16 +442,19 @@ export async function handleReferralRequest(
   }
 
   if (pathname === '/api/referral/me' && method === 'GET') {
-    const phone = url.searchParams.get('phone')?.replace(/\D/g, '');
+    const phone = normalizePhone(url.searchParams.get('phone') || '');
     const code = url.searchParams.get('code')?.toUpperCase();
     const users = await getUsers(kv);
     const codes = await getCodes(kv);
 
     let user: ReferralUser | undefined;
-    if (phone) user = Object.values(users).find((u) => u.phone === phone);
+    if (phone) user = Object.values(users).find((u) => normalizePhone(u.phone) === phone);
     else if (code && codes[code]) user = users[codes[code]];
 
     if (!user) return jsonResponse({ success: false, error: 'کاربر یافت نشد' }, 404);
+    if (user.status === 'blocked') {
+      return jsonResponse({ success: false, error: 'این شماره مسدود است' }, 403);
+    }
 
     const settings = await getSettings(kv);
     const promoPost = renderPromo(settings.promoPostTemplate, user.referralCode, url.origin);
@@ -493,7 +511,7 @@ export async function handleReferralRequest(
       const settings = await getSettings(kv);
       const now = new Date().toISOString();
 
-      const phone = String(body.phone || '').replace(/\D/g, '');
+      const phone = normalizePhone(String(body.phone || ''));
       const name = String(body.name || '').trim();
       if (!name || phone.length < 10) {
         return jsonResponse({ success: false, error: 'نام و موبایل معتبر الزامی است' }, 400);
@@ -502,7 +520,7 @@ export async function handleReferralRequest(
       let userId = body.id || ('u_' + phone);
       let existing = users[userId];
       if (!existing) {
-        existing = Object.values(users).find((u) => u.phone === phone);
+        existing = Object.values(users).find((u) => normalizePhone(u.phone) === phone);
         if (existing) userId = existing.id;
       }
 
