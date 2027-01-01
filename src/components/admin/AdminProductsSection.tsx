@@ -349,6 +349,22 @@ export function AdminProductsSection() {
     ensureDiscoverySeeded
   } = useAdminPanel();
 
+
+  const [simplePriceOpen, setSimplePriceOpen] = useState(false);
+  const [simplePriceText, setSimplePriceText] = useState('');
+  const [simpleCopied, setSimpleCopied] = useState(false);
+
+  const rebuildSimplePriceText = useCallback(() => {
+    const lines = (products || [])
+      .filter((p) => p.published !== false)
+      .map((p) => `${p.name} — ${formatToman(p.price)}`);
+    setSimplePriceText(lines.join('\n'));
+  }, [products]);
+
+  useEffect(() => {
+    if (simplePriceOpen) rebuildSimplePriceText();
+  }, [simplePriceOpen, rebuildSimplePriceText, products]);
+
   return (
     <>
 
@@ -478,7 +494,67 @@ export function AdminProductsSection() {
             </div>
           )}
         </div>
-{/* Quick Global & Bulk Pricing Toolbar */}
+
+      {/* لیست قیمت ساده — کپی برای واتساپ */}
+      <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-bold text-[var(--color-ink)]">لیست قیمت ساده (نام + قیمت)</p>
+          <button
+            type="button"
+            onClick={() => setSimplePriceOpen((v) => !v)}
+            className="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--color-line)] cursor-pointer"
+          >
+            {simplePriceOpen ? 'بستن' : 'نمایش / ویرایش'}
+          </button>
+        </div>
+        {simplePriceOpen && (
+          <div className="space-y-2">
+            <div className="max-h-56 overflow-auto rounded-lg border border-[var(--color-line)] divide-y divide-[var(--color-line)]">
+              {(products || []).filter((p) => p.published !== false).map((prod) => (
+                <div key={prod.id} className="flex items-center gap-2 px-2 py-1.5 text-xs">
+                  <span className="flex-1 min-w-0 truncate font-medium text-[var(--color-ink)]">{prod.name}</span>
+                  <input
+                    type="number"
+                    className="w-28 h-8 px-2 rounded-md border border-[var(--color-line)] text-left tabular-nums"
+                    defaultValue={prod.price}
+                    onBlur={async (e) => {
+                      const next = Math.max(0, Math.round(Number(e.target.value) || 0));
+                      if (next === prod.price) return;
+                      try {
+                        await api.updateProduct(prod.id, { price: next });
+                        rebuildSimplePriceText();
+                      } catch (err) {
+                        console.error(err);
+                      }
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <textarea
+              className="w-full min-h-[120px] text-xs font-mono p-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)]"
+              value={simplePriceText}
+              onChange={(e) => setSimplePriceText(e.target.value)}
+              dir="rtl"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(simplePriceText);
+                  setSimpleCopied(true);
+                  setTimeout(() => setSimpleCopied(false), 2000);
+                } catch { /* */ }
+              }}
+              className="w-full min-h-[40px] rounded-lg bg-[var(--color-berry)] text-white text-xs font-bold cursor-pointer"
+            >
+              {simpleCopied ? 'کپی شد ✓' : 'کپی لیست قیمت برای واتساپ'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Quick Global & Bulk Pricing Toolbar */}
           <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-2">
               <span className="text-[var(--color-ink-muted)]">تخفیف سراسری (٪):</span>

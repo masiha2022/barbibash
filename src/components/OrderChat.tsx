@@ -278,17 +278,24 @@ export function OrderChat({
             setText(e.target.value);
             setDraftFromQuick(false);
           }}
-          rows={draftFromQuick || text.length > 40 ? 3 : 1}
-          placeholder="پیام…"
-          className="w-full text-[11px] px-2 py-1.5 rounded-lg border border-[var(--color-line)] bg-transparent outline-none focus:border-[var(--color-berry)] resize-none min-h-[40px]"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              if (text.trim() && !sending && !disabled) void send(text);
+            }
+          }}
+          rows={draftFromQuick || text.length > 40 ? 3 : 2}
+          placeholder={role === 'admin' ? 'پیام سفارشی برای مشتری…' : 'پیام…'}
+          className="w-full text-[11px] px-2 py-1.5 rounded-lg border border-[var(--color-line)] bg-transparent outline-none focus:border-[var(--color-berry)] resize-none min-h-[48px]"
+          aria-label="متن پیام سفارشی"
         />
         <button
           type="button"
           disabled={disabled || sending || !text.trim()}
           onClick={() => void send(text)}
-          className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
         >
-          {sending ? 'در حال ارسال…' : 'ارسال و ثبت'}
+          {sending ? 'در حال ارسال…' : 'ارسال پیام'}
         </button>
       </div>
       {error && <p className="px-3 pb-2 text-[10px] text-red-600">{error}</p>}

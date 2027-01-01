@@ -2,7 +2,7 @@
  * صفحه حساب من — لی‌اوت شبیه پنل ادمین + خروج
  * مسیر: /account
  */
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState, useMemo } from 'react';
 import {
   ArrowRight,
   Copy,
@@ -39,6 +39,7 @@ import { ActiveOrderCallout } from './ActiveOrderCallout';
 import { CustomerInbox } from './CustomerInbox';
 import { buildOrderWhatsAppText, whatsAppUrl } from '../utils/orderFlow';
 import { compressReceiptToDataUrl, isAllowedReceiptFile, RECEIPT_ACCEPT, uploadOrderReceipt } from '../utils/receiptImage';
+import { SHIPPING_OPTIONS, isTehranCity, validateShippingMethod } from '../utils/shippingRules';
 
 interface Props {
   onBack: () => void;
@@ -53,7 +54,23 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
   const [user, setUser] = useState<ReferralUser | null>(null);
   const [promo, setPromo] = useState('');
   const [downline, setDownline] = useState<Array<{ name: string; phone: string; status: string }>>([]);
-  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const activeOrder = useMemo(() => {
+    if (!orders.length) return null;
+    const needAction = orders.find((o) => {
+      try {
+        return getOrderActionMeta(o).actionOwner === 'customer';
+      } catch {
+        return false;
+      }
+    });
+    if (needAction) return needAction;
+    return (
+      orders.find((o) =>
+        ['pending', 'confirmed', 'awaiting_payment', 'payment_review', 'ready_to_ship', 'shipped'].includes(o.status)
+      ) || null
+    );
+  }, [orders]);
   const [inboxUnread, setInboxUnread] = useState(0);
   const [supportWa, setSupportWa] = useState('');
   const [payCard, setPayCard] = useState({ number: '', holder: '' });
@@ -61,7 +78,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
 
   useEffect(() => {
     if (!session?.phone) {
-      setActiveOrder(null);
+      setOrders([]);
       return;
     }
     let cancelled = false;
@@ -75,22 +92,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
         const ordData = await ordRes.json();
         if (!cancelled && ordData.success && Array.isArray(ordData.orders)) {
           const list = ordData.orders as Order[];
-          const needAction = list.find((o) => {
-            try {
-              return getOrderActionMeta(o).actionOwner === 'customer';
-            } catch {
-              return false;
-            }
-          });
-          const active =
-            needAction ||
-            list.find((o) =>
-              ['pending', 'confirmed', 'awaiting_payment', 'payment_review', 'ready_to_ship', 'shipped'].includes(
-                o.status
-              )
-            ) ||
-            null;
-          setActiveOrder(active);
+          setOrders(list);
           const actionN = list.filter((o) => {
             try {
               return getOrderActionMeta(o).actionOwner === 'customer';
@@ -321,13 +323,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                           const needAction = list.find((o) => {
                             try { return getOrderActionMeta(o).actionOwner === 'customer'; } catch { return false; }
                           });
-                          const active =
-                            needAction ||
-                            list.find((o) =>
-                              ['pending', 'confirmed', 'awaiting_payment', 'payment_review', 'ready_to_ship', 'shipped'].includes(o.status)
-                            ) ||
-                            null;
-                          setActiveOrder(active);
+                          setOrders(list);
                         }
                       } catch { /* */ }
                     })();
@@ -448,7 +444,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
             />
           )}
           {session && tab === 'orders' && (
-            <OrdersList phone={session.phone} supportWhatsApp={supportWa} />
+            <OrdersList phone={session.phone} supportWhatsApp={supportWa} onOrdersSynced={setOrders} />
           )}
           {session && tab === 'profile' && (
             <PostalProfile
@@ -763,7 +759,16 @@ function formatShippingMethodFa(method?: string): string {
   return method ? map[method] || method : '—';
 }
 
-function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp?: string }) {
+function OrdersList({
+  phone,
+  supportWhatsApp,
+  onOrdersSynced,
+}: {
+  phone: string;
+  supportWhatsApp?: string;
+  /** همگام‌سازی با state والد برای کارت سفارش جاری */
+  onOrdersSynced?: (orders: Order[]) => void;
+}) {
   type Row = {
     id: string;
     trackingCode: string;
@@ -819,8 +824,10 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
       const digits = String(phone || '').replace(/\D/g, '');
       const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits || phone)}`);
       const data = await res.json();
-      if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
-      else setErr(data.error || 'خطا در دریافت سفارش‌ها');
+      if (data.success && Array.isArray(data.orders)) {
+        setOrders(data.orders);
+        onOrdersSynced?.(data.orders as Order[]);
+      } else setErr(data.error || 'خطا در دریافت سفارش‌ها');
     } catch {
       setErr('ارتباط با سرور برقرار نشد');
     } finally {
@@ -830,6 +837,8 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
 
   useEffect(() => {
     void load();
+    // onOrdersSynced is stable setter from parent
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone]);
 
   const actionNeededCount = countOrdersNeedingAction(orders as never, 'customer');
@@ -926,10 +935,16 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
     setSavingEdit(true);
     setMsg('');
     try {
+      const shipCheck = validateShippingMethod(editForm.shippingMethod, editForm.city);
+      if (!shipCheck.ok) {
+        setMsg(shipCheck.error || 'روش ارسال نامعتبر');
+        setSavingEdit(false);
+        return;
+      }
       const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/customer-edit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: String(phone || '').replace(/\D/g, ''), ...editForm }),
+        body: JSON.stringify({ phone: String(phone || '').replace(/\D/g, ''), ...editForm, shippingMethod: shipCheck.method || editForm.shippingMethod }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'ذخیره ناموفق');
@@ -1161,6 +1176,35 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                           placeholder="کد پستی"
                           className="h-9 px-2 rounded-lg border border-[var(--color-line)] text-xs"
                         />
+                        <div className="sm:col-span-2 space-y-1.5 pt-1">
+                          <p className="text-[10px] font-bold text-[var(--color-ink-muted)]">نحوه ارسال</p>
+                          {SHIPPING_OPTIONS.map((m) => {
+                            const enabled = m.enabled(editForm.city);
+                            return (
+                              <label
+                                key={m.id}
+                                className={`flex items-start gap-2 text-[11px] ${enabled ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`ship-${o.id}`}
+                                  className="mt-0.5"
+                                  checked={editForm.shippingMethod === m.id}
+                                  disabled={!enabled}
+                                  onChange={() => {
+                                    if (enabled) setEditForm((f) => ({ ...f, shippingMethod: m.id }));
+                                  }}
+                                />
+                                <span>
+                                  {m.label}
+                                  {!enabled && m.hint ? (
+                                    <span className="block text-[10px] text-[var(--color-ink-muted)]">{m.hint}</span>
+                                  ) : null}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
                         <div className="flex gap-1.5 sm:col-span-2">
                           <button
                             type="button"

@@ -3,6 +3,7 @@ import { Check, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import type { CartItem, Order, Product, StoreSettings } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
+import { SHIPPING_OPTIONS, isTehranCity, validateShippingMethod } from '../utils/shippingRules';
 import { StudioVessel } from './StudioVessel';
 import { FreeShippingProgress } from './FreeShippingProgress';
 import { getActiveClubDiscountPercent, getSession, loadPostalProfileFallback, upsertPostalFromCheckout } from '../utils/referral';
@@ -66,6 +67,14 @@ export function CartDrawer({
     setAddress((x) => x || s?.address || fb?.address || '');
     setPostalCode((x) => x || s?.postalCode || fb?.postalCode || '');
   }, [open]);
+
+
+  // پیک فقط تهران — در غیر این صورت به پست برگرد
+  useEffect(() => {
+    if (shippingMethod === 'courier' && !isTehranCity(city)) {
+      setShippingMethod('post');
+    }
+  }, [city, shippingMethod]);
 
   const resolvedItems = useMemo(
     () =>
@@ -135,6 +144,11 @@ export function CartDrawer({
     }
     if (!city.trim() || address.trim().length < 5) {
       setSubmitError('شهر و آدرس پستی را کامل وارد کنید');
+      return;
+    }
+    const shipCheck = validateShippingMethod(shippingMethod, city);
+    if (!shipCheck.ok) {
+      setSubmitError(shipCheck.error || 'روش ارسال نامعتبر است');
       return;
     }
     setSubmitting(true);
@@ -298,23 +312,35 @@ export function CartDrawer({
               <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="کد پستی" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm" />
               <div className="space-y-2">
                 <p className="text-xs font-semibold">نحوه ارسال</p>
-                {(
-                  [
-                    { id: 'post' as const, label: 'پست' },
-                    { id: 'tipax' as const, label: 'تیپاکس' },
-                    { id: 'courier' as const, label: 'پیک (هزینه در مقصد با گیرنده)' },
-                  ] as const
-                ).map((m) => (
-                  <label key={m.id} className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="radio"
-                      name="ship"
-                      checked={shippingMethod === m.id}
-                      onChange={() => setShippingMethod(m.id)}
-                    />
-                    {m.label}
-                  </label>
-                ))}
+                {SHIPPING_OPTIONS.map((m) => {
+                  const enabled = m.enabled(city);
+                  return (
+                    <label
+                      key={m.id}
+                      className={`flex items-start gap-2 text-xs ${enabled ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="ship"
+                        className="mt-0.5"
+                        checked={shippingMethod === m.id}
+                        disabled={!enabled}
+                        onChange={() => {
+                          if (enabled) setShippingMethod(m.id);
+                        }}
+                      />
+                      <span>
+                        <span className="font-medium">{m.label}</span>
+                        {!enabled && m.hint ? (
+                          <span className="block text-[10px] text-[var(--color-ink-muted)] mt-0.5">{m.hint}</span>
+                        ) : null}
+                      </span>
+                    </label>
+                  );
+                })}
+                {!isTehranCity(city) && city.trim() ? (
+                  <p className="text-[10px] text-[var(--color-ink-muted)]">ارسال با پیک فقط برای شهر تهران فعال است</p>
+                ) : null}
               </div>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="توضیحات (اختیاری)" rows={2} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm" />
               <div className="rounded-xl bg-[var(--color-surface-muted)] p-3 text-xs space-y-1">

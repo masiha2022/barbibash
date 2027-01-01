@@ -406,6 +406,35 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return diff === 0;
 }
 
+
+/** قوانین ارسال — هم‌تراز با src/utils/shippingRules.ts */
+function normalizeCityName(city: string): string {
+  return String(city || '')
+    .trim()
+    .replace(/\u200c/g, ' ')
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/أ|إ|آ/g, 'ا')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+function isTehranCity(city: string): boolean {
+  const n = normalizeCityName(city);
+  if (!n) return false;
+  if (n === 'tehran' || n === 'تهران') return true;
+  if (n.startsWith('تهران ') || n.startsWith('تهران،') || n.startsWith('تهران,')) return true;
+  if (n.startsWith('tehran ') || n.startsWith('tehran,')) return true;
+  return false;
+}
+function assertShippingMethod(method: string | undefined, city: string): string | null {
+  const m = String(method || 'post').trim();
+  if (m === 'tipax') return 'ارسال با تیپاکس فعلاً غیرفعال است';
+  if (m === 'courier' && !isTehranCity(city)) return 'ارسال با پیک فقط برای شهر تهران فعال است';
+  if (m && m !== 'post' && m !== 'courier') return 'روش ارسال نامعتبر است';
+  return null;
+}
+
+
 async function hashPasswordPbkdf2(password: string, salt?: string): Promise<AdminAuthRecord> {
   const actualSalt = salt || randomHex(16);
   const enc = new TextEncoder();
@@ -1117,7 +1146,12 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         ? 0
         : store.settings.shippingFee;
     const orderNum = store.nextOrderNum++;
-    const order: Order = {
+    
+    const shipErr = assertShippingMethod(body.shippingMethod as string | undefined, city);
+    if (shipErr) {
+      return json({ success: false, error: shipErr }, 400);
+    }
+const order: Order = {
       id: `ord-${Date.now()}-${randomHex(2)}`,
       trackingCode: `BB-${orderNum}`,
       customerName,
@@ -1125,9 +1159,9 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
       city,
       address,
       postalCode: String(body.postalCode || '').trim() || undefined,
-      shippingMethod: (['post', 'tipax', 'courier'] as const).includes(body.shippingMethod as 'post')
-        ? (body.shippingMethod as 'post' | 'tipax' | 'courier')
-        : undefined,
+      shippingMethod: (['post', 'courier'] as const).includes(body.shippingMethod as 'post')
+        ? (body.shippingMethod as 'post' | 'courier')
+        : 'post',
       shippingNote: String(body.shippingNote || '').trim() || undefined,
       referralSource: String(body.referralSource || '').trim() || undefined,
       paymentMethod: body.paymentMethod === 'cod' || body.paymentMethod === 'card' ? body.paymentMethod : 'consult',
@@ -1743,7 +1777,11 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (typeof body.postalCode === 'string') order.postalCode = body.postalCode.trim() || undefined;
     if (body.shippingMethod === 'post' || body.shippingMethod === 'tipax' || body.shippingMethod === 'courier') {
-      order.shippingMethod = body.shippingMethod;
+      const cityForShip = typeof body.city === 'string' && body.city.trim() ? body.city : order.city;
+      const shipErrEdit = assertShippingMethod(body.shippingMethod, cityForShip);
+      if (shipErrEdit) return json({ success: false, error: shipErrEdit }, 400);
+      if (body.shippingMethod === 'tipax') return json({ success: false, error: 'ارسال با تیپاکس فعلاً غیرفعال است' }, 400);
+      order.shippingMethod = body.shippingMethod as 'post' | 'courier';
     }
     if (typeof body.shippingNote === 'string') order.shippingNote = body.shippingNote.trim() || undefined;
     if (typeof body.notes === 'string') order.notes = body.notes.trim() || undefined;
@@ -2330,7 +2368,10 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     order.updatedAt = new Date().toISOString();
     if (b.shippingMethod === 'post' || b.shippingMethod === 'tipax' || b.shippingMethod === 'courier') {
-      order.shippingMethod = b.shippingMethod;
+      const cityForShip = typeof b.city === 'string' && b.city.trim() ? b.city : order.city;
+      const shipErrAdm = assertShippingMethod(b.shippingMethod, cityForShip);
+      if (shipErrAdm) return json({ success: false, error: shipErrAdm }, 400);
+      order.shippingMethod = (b.shippingMethod === 'tipax' ? order.shippingMethod : b.shippingMethod) as typeof order.shippingMethod;
     }
     if (typeof b.shippingNote === 'string') order.shippingNote = b.shippingNote.trim();
     if (typeof b.city === 'string' && b.city.trim()) order.city = b.city.trim();
