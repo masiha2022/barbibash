@@ -33,7 +33,7 @@ interface Props {
   onSessionChange?: (s: CustomerSession | null) => void;
 }
 
-type Tab = 'dashboard' | 'share' | 'team' | 'auth';
+type Tab = 'dashboard' | 'share' | 'team' | 'profile' | 'auth';
 
 export function AccountPage({ onBack, onSessionChange }: Props) {
   const [session, setSession] = useState<CustomerSession | null>(() => getSession());
@@ -146,6 +146,7 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                     { id: 'dashboard' as const, label: 'داشبورد', icon: LayoutDashboard },
                     { id: 'share' as const, label: 'کد و پیام', icon: Gift },
                     { id: 'team' as const, label: 'زیرمجموعه', icon: Users },
+                    { id: 'profile' as const, label: 'مشخصات پستی', icon: User },
                   ]
                 : [{ id: 'auth' as const, label: 'ورود / عضویت', icon: User }]
             ).map((item) => (
@@ -276,6 +277,16 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
                 </ul>
               )}
             </div>
+          )}
+
+          {session && tab === 'profile' && (
+            <PostalProfile
+              session={session}
+              onSave={(s) => {
+                saveSession(s);
+                syncSession(s);
+              }}
+            />
           )}
         </main>
       </div>
@@ -428,4 +439,53 @@ function AuthCard({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
   );
 }
 
+
+function PostalProfile({
+  session,
+  onSave,
+}: {
+  session: CustomerSession;
+  onSave: (s: CustomerSession) => void;
+}) {
+  const [name, setName] = useState(session.name || '');
+  const [phone, setPhone] = useState(session.phone || '');
+  const [city, setCity] = useState(session.city || '');
+  const [address, setAddress] = useState(session.address || '');
+  const [postalCode, setPostalCode] = useState(session.postalCode || '');
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 space-y-3 max-w-md">
+      <h2 className="text-sm font-bold">مشخصات پستی</h2>
+      <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+        برای ثبت سفارش سریع در سبد خرید ذخیره می‌شود و در متن واتساپ درج می‌گردد.
+      </p>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="نام گیرنده" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="موبایل" inputMode="tel" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="شهر" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="آدرس کامل پستی" rows={3} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="کد پستی (اختیاری)" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <button
+        type="button"
+        className="w-full h-11 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold"
+        onClick={() => {
+          onSave({
+            ...session,
+            name: name.trim() || session.name,
+            phone: phone.trim() || session.phone,
+            city: city.trim(),
+            address: address.trim(),
+            postalCode: postalCode.trim(),
+          });
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        }}
+      >
+        {saved ? 'ذخیره شد ✓' : 'ذخیره مشخصات پستی'}
+      </button>
+    </div>
+  );
+}
+
 export default AccountPage;
+

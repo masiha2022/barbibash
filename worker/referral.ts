@@ -177,16 +177,23 @@ function recalculateUserStats(
   const bonusRef = settings.percentPerReferral || 1;
   const bonusNew = settings.percentForReferee || 1;
 
-  const downline = Object.values(users).filter((u) => {
-    if (u.status !== 'active') return false;
+  const isDownline = (u: ReferralUser) => {
     if (u.id === user.id) return false;
+    if (u.status === 'blocked') return false;
     if (u.referredByUserId && u.referredByUserId === user.id) return true;
-    if (u.referredBy && u.referredBy === user.referralCode) return true;
+    const refCode = (u.referredBy || '').trim().toUpperCase();
+    const myCode = (user.referralCode || '').trim().toUpperCase();
+    if (refCode && myCode && refCode === myCode) return true;
     return false;
-  });
+  };
 
-  const points = downline.length;
-  let discount = points * bonusRef;
+  // امتیاز: همه ثبت‌نام‌ها با کد او (در انتظار + فعال)
+  const downlineAll = Object.values(users).filter(isDownline);
+  // تخفیف معرف: فقط زیرمجموعه‌های فعال
+  const downlineActive = downlineAll.filter((u) => u.status === 'active');
+
+  const points = downlineAll.length;
+  let discount = downlineActive.length * bonusRef;
 
   // تخفیف عضویت با کد معرف (یک‌بار)
   if (user.status === 'active' && (user.referredBy || user.referredByUserId)) {
@@ -413,9 +420,8 @@ export async function handleReferralRequest(
 
       users[userId] = newUser;
       codes[newCode] = userId;
-      if (!needApproval) {
-        users = recalculateAllUsers(users, codes, settings);
-      }
+      // همیشه بازمحاسبه تا امتیاز معرف بلافاصله به‌روز شود
+      users = recalculateAllUsers(users, codes, settings);
       await saveUsers(kv, users);
       await saveCodes(kv, codes);
       const savedUser = users[userId];

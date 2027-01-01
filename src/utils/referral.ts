@@ -8,6 +8,10 @@ export type CustomerSession = {
   points?: number;
   discountPercent?: number;
   status?: 'pending' | 'active' | 'blocked';
+  /** مشخصات پستی برای سفارش سریع */
+  city?: string;
+  address?: string;
+  postalCode?: string;
 };
 
 export function buildReferralLink(baseUrl: string, code: string): string {

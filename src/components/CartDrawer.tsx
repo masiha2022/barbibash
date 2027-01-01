@@ -43,6 +43,7 @@ export function CartDrawer({
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [notes, setNotes] = useState('');
 
   const [couponInput, setCouponInput] = useState('');
@@ -54,6 +55,9 @@ export function CartDrawer({
     if (s) {
       setCustomerName((n) => n || s.name || '');
       setPhone((p) => p || s.phone || '');
+      setCity((x) => x || s.city || '');
+      setAddress((x) => x || s.address || '');
+      setPostalCode((x) => x || s.postalCode || '');
     }
   }, []);
 
@@ -79,16 +83,15 @@ export function CartDrawer({
 
   const clubSession = getSession();
   const clubPercent = getActiveClubDiscountPercent();
+  const globalPercent = Math.max(0, Number(settings.globalDiscount) || 0);
 
   const subtotal = resolvedItems.reduce((sum, item) => sum + item.lineTotal, 0);
+  const roundToman = (n: number) => Math.round(n / 1000) * 1000;
   const couponPercent = appliedCoupon?.percent || 0;
-  const couponAmount = couponPercent
-    ? Math.round((subtotal * couponPercent) / 100 / 1000) * 1000
-    : 0;
-  const clubAmount = clubPercent
-    ? Math.round((subtotal * clubPercent) / 100 / 1000) * 1000
-    : 0;
-  const discountAmount = couponAmount + clubAmount;
+  const globalAmount = globalPercent ? roundToman((subtotal * globalPercent) / 100) : 0;
+  const couponAmount = couponPercent ? roundToman((subtotal * couponPercent) / 100) : 0;
+  const clubAmount = clubPercent ? roundToman((subtotal * clubPercent) / 100) : 0;
+  const discountAmount = globalAmount + couponAmount + clubAmount;
   const afterDiscount = Math.max(0, subtotal - discountAmount);
   const freeThreshold = settings.freeShippingThreshold;
   const remainingForFree = Math.max(0, freeThreshold - afterDiscount);
@@ -112,6 +115,9 @@ export function CartDrawer({
     });
     lines.push('');
     lines.push(`قابل پرداخت: ${formatToman(total)}`);
+    if (globalAmount > 0 && globalPercent > 0) {
+      lines.push(`(تخفیف سراسری فروشگاه: ${globalPercent}٪)`);
+    }
     if (couponAmount > 0 && appliedCoupon) {
       lines.push(`(کد تخفیف ${appliedCoupon.code}: ${couponPercent}٪)`);
     }
@@ -128,6 +134,7 @@ export function CartDrawer({
     if (phone.trim()) details.push(`موبایل: ${phone.trim()}`);
     if (city.trim()) details.push(`شهر: ${city.trim()}`);
     if (address.trim()) details.push(`آدرس: ${address.trim()}`);
+    if (postalCode.trim()) details.push(`کد پستی: ${postalCode.trim()}`);
     if (notes.trim()) details.push(`توضیح: ${notes.trim()}`);
     if (details.length > 0) {
       lines.push('');
@@ -139,6 +146,8 @@ export function CartDrawer({
     resolvedItems,
     subtotal,
     discountAmount,
+    globalAmount,
+    globalPercent,
     couponAmount,
     couponPercent,
     clubAmount,
@@ -473,6 +482,12 @@ export function CartDrawer({
                 <span>جمع کل اقلام</span>
                 <span className="tabular-nums">{formatToman(subtotal)}</span>
               </div>
+              {globalPercent > 0 && globalAmount > 0 && (
+                <div className="flex justify-between text-xs text-emerald-700">
+                  <span>تخفیف سراسری ({toPersianDigits(globalPercent)}٪)</span>
+                  <span className="tabular-nums">− {formatToman(globalAmount)}</span>
+                </div>
+              )}
               {clubPercent > 0 && (
                 <div className="flex justify-between text-xs text-[var(--color-berry)]">
                   <span>تخفیف باشگاه ({toPersianDigits(clubPercent)}٪)</span>
