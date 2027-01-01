@@ -746,6 +746,7 @@ export interface CompetitorProductHit {
   claims?: string[];
   weightClaims?: string[];
   usage?: string;
+  safetyNote?: string;
   imageUrl?: string;
   url?: string;
   matchScore?: number;

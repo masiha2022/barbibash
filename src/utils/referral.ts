@@ -171,3 +171,42 @@ export function getActiveClubDiscountPercent(): number {
   if (!s || s.status === 'blocked' || s.status === 'pending') return 0;
   return Math.max(0, Number(s.discountPercent) || 0);
 }
+
+
+const CLUB_POPUP_KEY = 'barbibash_club_offer_dismissed_v1';
+
+export function hasSeenClubPopup(): boolean {
+  try {
+    return localStorage.getItem(CLUB_POPUP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markClubPopupSeen(): void {
+  try {
+    localStorage.setItem(CLUB_POPUP_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getLocalReferralUser(): CustomerSession | null {
+  return getSession();
+}
+
+export function saveLocalReferralUser(user: Partial<CustomerSession> & { phone: string; name?: string }): void {
+  const cur = getSession();
+  saveSession({
+    phone: user.phone,
+    name: user.name || cur?.name || 'مشتری',
+    referralCode: user.referralCode || cur?.referralCode || '',
+    points: user.points ?? cur?.points,
+    discountPercent: user.discountPercent ?? cur?.discountPercent,
+    status: user.status ?? cur?.status,
+    city: user.city ?? cur?.city,
+    address: user.address ?? cur?.address,
+    postalCode: user.postalCode ?? cur?.postalCode,
+    email: user.email ?? cur?.email,
+  });
+}

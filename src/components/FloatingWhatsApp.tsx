@@ -75,7 +75,7 @@ export const FloatingWhatsApp = memo(function FloatingWhatsApp({
             rel="noopener noreferrer"
             onClick={(e) => {
               trackEvent('whatsapp_chat_open');
-              handleWhatsAppAnchorClick(e, waUrl);
+              handleWhatsAppAnchorClick(e, digitsOnlyPhone(phone) || phone, prefill);
             }}
             className="block w-full text-center py-3 text-sm font-bold text-white bg-[#25D366] hover:bg-[#20bd5a]"
           >

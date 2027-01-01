@@ -187,6 +187,8 @@ export const api = {
     city: string;
     address: string;
     postalCode?: string;
+    shippingMethod?: 'post' | 'tipax' | 'courier';
+    shippingNote?: string;
     referralSource?: string;
     couponCode?: string;
     paymentMethod: 'cod' | 'card' | 'consult';
@@ -525,7 +527,6 @@ export const api = {
         score: number;
       }>;
       skipped: Array<{ id: string; name: string; reason: string; bestScore?: number; bestName?: string }>;
-      candidateCount?: number;
       sampleCandidates?: Array<{ name: string; sourceDomain: string; pageUrl: string }>;
       message?: string;
       error?: string;

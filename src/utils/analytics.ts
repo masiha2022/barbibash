@@ -10,7 +10,7 @@
 
 import { api } from '../api';
 
-type GaEventParams = Record<string, string | number | boolean | undefined>;
+type GaEventParams = Record<string, string | number | boolean | undefined | object | unknown[]>;
 
 declare global {
   interface Window {

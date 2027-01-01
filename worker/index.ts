@@ -129,6 +129,7 @@ interface Order {
   paymentConfirmedAt?: string;
   confirmedAt?: string;
   shippingMethod?: 'post' | 'tipax' | 'courier';
+  shippingNote?: string;
 }
 
 
@@ -2909,15 +2910,6 @@ function absolutize(href: string, baseDomain: string): string | null {
           weightClaims: Array.isArray(p.weightClaims)
             ? p.weightClaims.map((x) => String(x).trim()).filter(Boolean).slice(0, 6)
             : undefined,
-          ingredients: Array.isArray((p as { ingredients?: string[] }).ingredients)
-            ? (p as { ingredients?: string[] }).ingredients!
-                .map((x) => String(x).trim())
-                .filter(Boolean)
-                .slice(0, 20)
-            : undefined,
-          usage: (p as { usage?: string }).usage
-            ? String((p as { usage?: string }).usage).trim()
-            : undefined,
           safetyNote: (p as { safetyNote?: string }).safetyNote
             ? String((p as { safetyNote?: string }).safetyNote).trim()
             : undefined,
@@ -2933,7 +2925,6 @@ function absolutize(href: string, baseDomain: string): string | null {
                 ? 'enrich_existing'
                 : 'add_new',
           enrichNotes: p.enrichNotes ? String(p.enrichNotes).trim() : undefined,
-          ingredientsRicher: Boolean((p as { ingredientsRicher?: boolean }).ingredientsRicher),
         }));
 
       

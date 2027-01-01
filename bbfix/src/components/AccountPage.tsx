@@ -1,0 +1,952 @@
+/**
+ * صفحه حساب من — لی‌اوت شبیه پنل ادمین + خروج
+ * مسیر: /account
+ */
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Copy,
+  LogOut,
+  Share2,
+  User,
+  Gift,
+  Users,
+  Percent,
+  LayoutDashboard,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  buildReferralLink,
+  clearPendingReferral,
+  clearSession,
+  getPendingReferral,
+  getRefFromUrl,
+  getSession,
+  loadPostalProfileFallback,
+  POSTAL_PROFILE_SYNC_EVENT,
+  savePendingReferral,
+  saveSession,
+  type CustomerSession,
+} from '../utils/referral';
+import type { ReferralUser } from '../types-referral';
+import { toPersianDigits } from '../utils/format';
+import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls } from '../utils/orderFlow';
+
+interface Props {
+  onBack: () => void;
+  onSessionChange?: (s: CustomerSession | null) => void;
+}
+
+type Tab = 'dashboard' | 'share' | 'team' | 'profile' | 'orders' | 'auth';
+
+export function AccountPage({ onBack, onSessionChange }: Props) {
+  const [session, setSession] = useState<CustomerSession | null>(() => getSession());
+  const [tab, setTab] = useState<Tab>(() => (getSession() ? 'dashboard' : 'auth'));
+  const [user, setUser] = useState<ReferralUser | null>(null);
+  const [promo, setPromo] = useState('');
+  const [downline, setDownline] = useState<Array<{ name: string; phone: string; status: string }>>([]);
+  const [copied, setCopied] = useState(false);
+
+  const syncSession = useCallback(
+    (s: CustomerSession | null) => {
+      setSession(s);
+      onSessionChange?.(s);
+    },
+    [onSessionChange]
+  );
+
+  const logout = () => {
+    clearSession();
+    syncSession(null);
+    setUser(null);
+    setPromo('');
+    setDownline([]);
+    setTab('auth');
+  };
+
+  const loadMe = useCallback(async (phone: string) => {
+    try {
+      const res = await fetch(`/api/referral/me?phone=${encodeURIComponent(phone)}`);
+      const data = await res.json();
+      if (data.success && data.user) {
+        setUser(data.user);
+        setPromo(data.promoPost || '');
+        setDownline(data.downline || []);
+        const s: CustomerSession = {
+          phone: data.user.phone,
+          referralCode: data.user.referralCode,
+          name: data.user.name,
+          points: data.user.points,
+          discountPercent: data.user.discountPercent,
+          status: data.user.status,
+        };
+        saveSession(s);
+        syncSession(s);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [syncSession]);
+
+  useEffect(() => {
+    if (session?.phone) void loadMe(session.phone);
+  }, [session?.phone, loadMe]);
+
+  useEffect(() => {
+    const onPostalSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<CustomerSession>).detail;
+      if (!detail?.phone) return;
+      const current = getSession();
+      const next = { ...(current || detail), ...detail } as CustomerSession;
+      saveSession(next);
+      setSession(next);
+      onSessionChange?.(next);
+    };
+    window.addEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostalSync);
+    return () => window.removeEventListener(POSTAL_PROFILE_SYNC_EVENT, onPostalSync);
+  }, [onSessionChange]);
+
+
+  const code = user?.referralCode || session?.referralCode || '';
+  const link = typeof window !== 'undefined' && code ? buildReferralLink(window.location.origin, code) : '';
+  const maxPct = 30;
+  const disc = user?.discountPercent ?? session?.discountPercent ?? 0;
+  const progress = Math.min(100, (disc / maxPct) * 100);
+  const statusLabel =
+    user?.status === 'pending' || session?.status === 'pending'
+      ? 'در انتظار تأیید'
+      : user?.status === 'blocked'
+        ? 'مسدود'
+        : session
+          ? 'فعال'
+          : '—';
+
+  return (
+    <div className="min-h-[70vh] bg-[var(--color-surface-muted)] dark:bg-[var(--color-canvas)]" dir="rtl">
+      {/* نوار بالا شبیه ادمین */}
+      <header className="border-b border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] sticky top-0 z-20">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 rounded-lg border border-[var(--color-line)] hover:bg-[var(--color-surface-muted)]"
+              aria-label="بازگشت"
+            >
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[var(--color-ink)] truncate">حساب من</p>
+              <p className="text-[11px] text-[var(--color-ink-muted)] truncate">
+                {session ? `${session.name} · ${statusLabel}` : 'ورود به باشگاه مشتریان'}
+              </p>
+            </div>
+          </div>
+          {session && (
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink-muted)] hover:text-red-600 hover:border-red-200"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              خروج از حساب
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row gap-5">
+        {/* سایدبار شبیه ادمین */}
+        <aside className="lg:w-48 shrink-0">
+          <nav className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1">
+            {(
+              session
+                ? [
+                    { id: 'dashboard' as const, label: 'داشبورد', icon: LayoutDashboard },
+                    { id: 'share' as const, label: 'کد و پیام', icon: Gift },
+                    { id: 'team' as const, label: 'زیرمجموعه', icon: Users },
+                    { id: 'profile' as const, label: 'مشخصات پستی', icon: User },
+                    { id: 'orders' as const, label: 'سفارش‌ها', icon: Gift },
+                  ]
+                : [{ id: 'auth' as const, label: 'ورود / عضویت', icon: User }]
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  tab === item.id
+                    ? 'bg-[var(--color-berry)] text-white shadow-sm'
+                    : 'text-[var(--color-ink-muted)] hover:bg-white dark:hover:bg-[var(--color-surface)]'
+                }`}
+              >
+                <item.icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            ))}
+            {session && (
+              <button
+                type="button"
+                onClick={logout}
+                className="hidden lg:flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold text-[var(--color-ink-muted)] hover:text-red-600 hover:bg-white mt-2 border border-transparent hover:border-red-100"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                خروج از حساب
+              </button>
+            )}
+          </nav>
+        </aside>
+
+        {/* محتوا */}
+        <main className="flex-1 min-w-0 space-y-4">
+          {!session && tab !== 'auth' && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 text-sm text-center space-y-3">
+              <p>برای دیدن سفارش‌ها و بارگذاری فیش، ابتدا وارد حساب شوید.</p>
+              <button type="button" onClick={() => setTab('auth')} className="px-4 py-2 rounded-xl bg-[var(--color-berry)] text-white text-xs font-bold">
+                ورود / ثبت‌نام
+              </button>
+            </div>
+          )}
+          {tab === 'auth' && (
+            <AuthCard
+              onSuccess={(s) => {
+                saveSession(s);
+                syncSession(s);
+                setTab('dashboard');
+                void loadMe(s.phone);
+              }}
+            />
+          )}
+
+          {session && tab === 'dashboard' && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <StatCard label="زیرمجموعه" value={toPersianDigits(user?.points ?? session.points ?? 0)} icon={Users} />
+                <StatCard
+                  label="تخفیف مادام‌العمر"
+                  value={`${toPersianDigits(disc)}٪`}
+                  icon={Percent}
+                />
+                <StatCard label="وضعیت" value={statusLabel} icon={User} className="col-span-2 sm:col-span-1" />
+              </div>
+
+              <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
+                <div className="flex justify-between text-[11px] text-[var(--color-ink-muted)] mb-1.5">
+                  <span>پیشرفت تا سقف {toPersianDigits(maxPct)}٪</span>
+                  <span>{toPersianDigits(Math.round(progress))}٪</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-[var(--color-line)] overflow-hidden">
+                  <div className="h-full bg-[var(--color-berry)] rounded-full" style={{ width: `${progress}%` }} />
+                </div>
+                {(user?.pendingDiscountPercent || 0) > 0 && (
+                  <p className="mt-3 text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+                    {toPersianDigits(user!.pendingDiscountPercent!)}٪ در انتظار تأیید فروشگاه
+                  </p>
+                )}
+                <p className="mt-3 text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                  پس از فعال شدن حساب، درصد تخفیف باشگاه روی متن سفارش واتساپ به‌صورت خودکار درج می‌شود.
+                </p>
+              </div>
+            </>
+          )}
+
+          {session && tab === 'share' && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 space-y-3">
+              <h2 className="text-sm font-bold">کد معرف و پیام تبلیغاتی</h2>
+              <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{code}</p>
+              <p className="text-[11px] break-all font-mono bg-[var(--color-canvas)] p-2 rounded-lg">{link}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="flex-1 h-10 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center justify-center gap-1"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(promo || link);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {copied ? 'کپی شد' : 'کپی پیام'}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(promo || link)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 h-10 rounded-xl bg-[#25D366] text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  واتساپ
+                </a>
+              </div>
+              <textarea
+                readOnly
+                value={promo}
+                rows={7}
+                className="w-full text-sm border border-[var(--color-line)] rounded-xl p-3 font-mono bg-[var(--color-canvas)]"
+              />
+            </div>
+          )}
+
+          {session && tab === 'team' && (
+            <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4">
+              <h2 className="text-sm font-bold mb-3">اعضای معرفی‌شده</h2>
+              {downline.length === 0 ? (
+                <p className="text-xs text-[var(--color-ink-muted)]">هنوز کسی با کد شما عضو نشده است.</p>
+              ) : (
+                <ul className="divide-y divide-[var(--color-line)]">
+                  {downline.map((d, i) => (
+                    <li key={i} className="py-2.5 text-xs flex justify-between gap-2">
+                      <span className="font-medium">{d.name}</span>
+                      <span className="text-[var(--color-ink-muted)]">
+                        {d.status === 'pending' ? 'در انتظار' : d.status === 'active' ? 'فعال' : d.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+
+          {session && tab === 'orders' && <OrdersList phone={session.phone} />}
+          {session && tab === 'profile' && (
+            <PostalProfile
+              session={session}
+              onSave={(s) => {
+                saveSession(s);
+                syncSession(s);
+              }}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  className = '',
+}: {
+  label: string;
+  value: string;
+  icon: typeof User;
+  className?: string;
+}) {
+  return (
+    <div className={`rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 ${className}`}>
+      <div className="flex items-center gap-1.5 text-[var(--color-ink-muted)] mb-1">
+        <Icon className="w-3.5 h-3.5" />
+        <span className="text-[10px] font-medium">{label}</span>
+      </div>
+      <p className="text-lg font-bold text-[var(--color-ink)] tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function AuthCard({ onSuccess }: { onSuccess: (s: CustomerSession) => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [refCode, setRefCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('barbibash_auth_form_v1');
+      if (raw) {
+        const f = JSON.parse(raw) as { name?: string; phone?: string; refCode?: string };
+        if (f.name) setName(f.name);
+        if (f.phone) setPhone(f.phone);
+        if (f.refCode) setRefCode(f.refCode);
+      }
+    } catch { /* ignore */ }
+    const p = getRefFromUrl() || getPendingReferral();
+    if (p) {
+      setRefCode(p);
+      savePendingReferral(p);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'barbibash_auth_form_v1',
+        JSON.stringify({ name, phone, refCode })
+      );
+    } catch { /* ignore */ }
+  }, [name, phone, refCode]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    setLoading(true);
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setError('شماره موبایل معتبر وارد کنید');
+      setLoading(false);
+      return;
+    }
+    try {
+      // ۱) ورود کاربر قبلی
+      const meRes = await fetch(`/api/referral/me?phone=${encodeURIComponent(phoneDigits)}`);
+      const meData = await meRes.json().catch(() => ({}));
+      if (meData.success && meData.user) {
+        const u = meData.user as ReferralUser;
+        clearPendingReferral();
+        onSuccess({
+          phone: u.phone,
+          referralCode: u.referralCode,
+          name: u.name,
+          points: u.points,
+          discountPercent: u.discountPercent,
+          status: u.status,
+        });
+        return;
+      }
+      if (meData.error && String(meData.error).includes('مسدود')) {
+        setError(meData.error);
+        return;
+      }
+
+      // ۲) اگر /me پیدا نکرد، register با همان شماره — سرور کاربر قبلی را برمی‌گرداند
+      const regRes = await fetch('/api/referral/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim() || 'عضو',
+          phone: phoneDigits,
+          referralCode: refCode.trim() || undefined,
+        }),
+      });
+      const regData = await regRes.json().catch(() => ({}));
+      if (!regData.success || !regData.user) {
+        setError(regData.error || meData.error || 'خطا در ورود / عضویت');
+        return;
+      }
+      const u = regData.user as ReferralUser;
+      clearPendingReferral();
+      setInfo(regData.message || 'ورود موفق');
+      onSuccess({
+        phone: u.phone,
+        referralCode: u.referralCode,
+        name: u.name,
+        points: u.points,
+        discountPercent: u.discountPercent,
+        status: u.status,
+      });
+    } catch {
+      setError('خطا در ارتباط با سرور');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-5 max-w-md space-y-3">
+      <h2 className="text-sm font-bold">ورود / عضویت</h2>
+      <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+        با موبایل وارد شوید. عضو جدید: نام + کد معرف اختیاری (۱٪ تخفیف مادام‌العمر پس از تأیید).
+      </p>
+      <form onSubmit={submit} className="space-y-3">
+        <input
+          required
+          inputMode="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="موبایل *"
+          className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]"
+        />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="نام (عضویت جدید)"
+          className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]"
+        />
+        <input
+          value={refCode}
+          onChange={(e) => setRefCode(e.target.value.toUpperCase())}
+          placeholder="کد معرف (اختیاری)"
+          className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm font-mono bg-[var(--color-canvas)]"
+        />
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        {info && <p className="text-xs text-emerald-600">{info}</p>}
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full h-12 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold disabled:opacity-60"
+        >
+          {loading ? '…' : 'ورود / عضویت'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+
+function PostalProfile({
+  session,
+  onSave,
+}: {
+  session: CustomerSession;
+  onSave: (s: CustomerSession) => void;
+}) {
+  const [name, setName] = useState(session.name || '');
+  const [phone, setPhone] = useState(session.phone || '');
+  const [city, setCity] = useState(session.city || '');
+  const [address, setAddress] = useState(session.address || '');
+  const [postalCode, setPostalCode] = useState(session.postalCode || '');
+  const [email, setEmail] = useState(session.email || '');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    const fb = loadPostalProfileFallback();
+    // اولویت با session به‌روزشده پس از checkout؛ در غیر این صورت fallback
+    setName(session.name || fb?.name || '');
+    setPhone(session.phone || fb?.phone || '');
+    setCity(session.city || fb?.city || '');
+    setAddress(session.address || fb?.address || '');
+    setPostalCode(session.postalCode || fb?.postalCode || '');
+    setEmail(session.email || fb?.email || '');
+  }, [session.phone, session.city, session.address, session.postalCode, session.name, session.email]);
+
+  return (
+    <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 space-y-3 max-w-md">
+      <h2 className="text-sm font-bold">مشخصات پستی</h2>
+      <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+        برای ثبت سفارش سریع در سبد خرید ذخیره می‌شود و در متن واتساپ درج می‌گردد.
+      </p>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="نام گیرنده" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="موبایل" inputMode="tel" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="شهر" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="آدرس کامل پستی" rows={3} className="w-full px-3 py-2 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="کد پستی (اختیاری)" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ایمیل (اختیاری)" type="email" className="w-full h-11 px-3 rounded-xl border border-[var(--color-line)] text-sm bg-[var(--color-canvas)]" />
+      <button
+        type="button"
+        className="w-full h-11 rounded-xl bg-[var(--color-berry)] text-white text-sm font-bold"
+        onClick={() => {
+          onSave({
+            ...session,
+            name: name.trim() || session.name,
+            phone: phone.trim() || session.phone,
+            city: city.trim(),
+            address: address.trim(),
+            postalCode: postalCode.trim(),
+            email: email.trim(),
+          });
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        }}
+      >
+        {saved ? 'ذخیره شد ✓' : 'ذخیره مشخصات پستی'}
+      </button>
+    </div>
+  );
+}
+
+
+
+
+
+
+function OrdersList({ phone }: { phone: string }) {
+  type Row = {
+    id: string;
+    trackingCode: string;
+    status: string;
+    total: number;
+    createdAt: string;
+    timeline?: Array<{ at: string; message: string; internal?: boolean }>;
+    customerName?: string;
+    city?: string;
+    address?: string;
+    postalCode?: string;
+    shippingMethod?: string;
+    notes?: string;
+    paymentReceiptUrl?: string;
+    paymentReceiptUrls?: string[];
+    postalTrackingNumber?: string;
+    customerMessage?: string;
+    cancelReason?: string;
+    items?: Array<{ name: string; quantity: number }>;
+  };
+  const [orders, setOrders] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<{ id: string; slot: number } | null>(null);
+  const [msg, setMsg] = useState('');
+  const [editForm, setEditForm] = useState({
+    customerName: '',
+    city: '',
+    address: '',
+    postalCode: '',
+    shippingMethod: 'post' as 'post' | 'tipax' | 'courier',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const statusFa: Record<string, string> = {
+    pending: 'در انتظار',
+    confirmed: 'منتظر فیش',
+    payment_review: 'بررسی فیش',
+    ready_to_ship: 'آماده‌ارسال',
+    shipped: 'ارسال‌شده',
+    delivered: 'تحویل',
+    cancelled: 'لغو',
+  };
+
+  const load = async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const digits = String(phone || '').replace(/\D/g, '');
+      const res = await fetch(`/api/orders/mine?phone=${encodeURIComponent(digits || phone)}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.orders)) setOrders(data.orders);
+      else setErr(data.error || 'خطا در دریافت سفارش‌ها');
+    } catch {
+      setErr('ارتباط با سرور برقرار نشد');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [phone]);
+
+  const filtered = orders.filter((o) => {
+    if (filter === 'active') return !['delivered', 'cancelled'].includes(o.status);
+    if (filter === 'done') return ['delivered', 'cancelled'].includes(o.status);
+    return true;
+  });
+
+  const receipts = (o: Row) =>
+    (Array.isArray(o.paymentReceiptUrls) && o.paymentReceiptUrls.length
+      ? o.paymentReceiptUrls
+      : o.paymentReceiptUrl
+        ? [o.paymentReceiptUrl]
+        : []
+    ).filter(Boolean).slice(0, 3);
+
+  const onFile = async (orderId: string, slot: number, file: File | null) => {
+    if (!file) return;
+    setUploading({ id: orderId, slot });
+    setMsg('');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('خواندن فایل ناموفق'));
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: String(phone || '').replace(/\D/g, ''),
+          receiptDataUrl: dataUrl,
+          slot,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'بارگذاری فیش ناموفق');
+      setMsg('فیش ذخیره شد');
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'خطا');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const removeOrder = async (orderId: string) => {
+    if (!confirm('حذف این درخواست؟')) return;
+    try {
+      const res = await fetch('/api/orders/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: String(phone || '').replace(/\D/g, ''), orderId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'حذف ناموفق');
+      setMsg('حذف شد');
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'خطا');
+    }
+  };
+
+  const startEdit = (o: Row) => {
+    setEditForm({
+      customerName: o.customerName || '',
+      city: o.city || '',
+      address: o.address || '',
+      postalCode: o.postalCode || '',
+      shippingMethod: (o.shippingMethod as 'post' | 'tipax' | 'courier') || 'post',
+    });
+  };
+
+  const saveEdit = async (orderId: string) => {
+    setSavingEdit(true);
+    setMsg('');
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/customer-edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: String(phone || '').replace(/\D/g, ''), ...editForm }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'ذخیره ناموفق');
+      setMsg('به‌روز شد');
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'خطا');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-bold text-[var(--color-ink)] ml-1">سفارش‌های من</h2>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--color-berry)] text-[var(--color-berry)] bg-white dark:bg-[var(--color-surface)] hover:bg-[var(--color-berry)] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+          title="بازخوانی لیست سفارش‌ها"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'در حال بارگذاری…' : 'بازخوانی'}
+        </button>
+        <div className="flex flex-wrap gap-1.5 w-full sm:w-auto sm:mr-auto">
+          {(
+            [
+              ['all', 'همه'],
+              ['active', 'جاری'],
+              ['done', 'بایگانی'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                filter === id
+                  ? 'bg-[var(--color-berry)] text-white border-[var(--color-berry)]'
+                  : 'border-[var(--color-line)] text-[var(--color-ink-muted)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {msg && <p className="text-[11px] text-[var(--color-berry)]">{msg}</p>}
+      {err && <p className="text-[11px] text-red-600">{err}</p>}
+      {loading ? (
+        <p className="text-xs text-center text-[var(--color-ink-muted)] py-6">…</p>
+      ) : filtered.length === 0 ? (
+        <p className="text-xs text-center text-[var(--color-ink-muted)] py-6">سفارشی نیست</p>
+      ) : (
+        <ul className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] divide-y divide-[var(--color-line)] overflow-hidden">
+          {filtered.map((o) => {
+            const isOpen = openId === o.id;
+            const canReceipt = canCustomerUploadReceipt(o as never);
+            const canEdit = canCustomerEdit(o as never);
+            const recs = receipts(o);
+            const alert = o.customerMessage || o.cancelReason;
+            return (
+              <li key={o.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenId(isOpen ? null : o.id);
+                    if (!isOpen) startEdit(o);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-right hover:bg-[var(--color-surface-muted)]/60 cursor-pointer"
+                >
+                  <span className="font-mono font-bold text-[var(--color-berry)] shrink-0">
+                    {o.trackingCode}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
+                    {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || o.status}
+                  </span>
+                  {(() => {
+                    const left = receiptDaysLeft(o as never);
+                    if (left === null || o.status === 'payment_review') return null;
+                    return (
+                      <span className={`shrink-0 text-[10px] font-bold ${left <= 2 ? 'text-amber-700' : 'text-[var(--color-ink-muted)]'}`}>
+                        {left > 0 ? `${left} روز` : 'مهلت تمام'}
+                      </span>
+                    );
+                  })()}
+                  <span className="truncate text-[10px] text-[var(--color-ink-muted)] min-w-0 flex-1 text-right">
+                    {customerNextAction(o as never)}
+                  </span>
+                  <span className="font-bold tabular-nums shrink-0">
+                    {(o.total || 0).toLocaleString('fa-IR')}
+                  </span>
+                  <span className="text-[var(--color-ink-muted)] text-[10px] shrink-0">
+                    {isOpen ? '▲' : '▼'}
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div className="px-3 pb-3 space-y-2 border-t border-[var(--color-line)]/60 bg-[var(--color-surface-muted)]/30">
+                    <p className="text-[11px] leading-relaxed pt-2 text-[var(--color-ink)]">
+                      <span className="font-bold text-[var(--color-berry)]">اقدام شما: </span>
+                      {customerNextAction(o as never)}
+                    </p>
+                    {o.status !== 'cancelled' && (
+                      <div className="flex items-center gap-1 pt-1 overflow-x-auto">
+                        {ORDER_PIPELINE.map((st, i) => {
+                          const cur = pipelineIndex(o.status as never);
+                          const done = cur >= i;
+                          const active = cur === i;
+                          return (
+                            <div key={st} className="flex items-center gap-1 shrink-0">
+                              {i > 0 && <span className={`w-3 h-px ${done ? 'bg-[var(--color-berry)]' : 'bg-[var(--color-line)]'}`} />}
+                              <span
+                                className={`text-[9px] px-1.5 py-0.5 rounded-full border ${
+                                  active
+                                    ? 'border-[var(--color-berry)] text-[var(--color-berry)] font-bold bg-[var(--color-berry)]/10'
+                                    : done
+                                      ? 'border-emerald-300 text-emerald-700'
+                                      : 'border-[var(--color-line)] text-[var(--color-ink-muted)]'
+                                }`}
+                              >
+                                {STATUS_LABEL[st]}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {alert && o.status === 'cancelled' && (
+                      <p className="text-[11px] leading-relaxed text-red-800 dark:text-red-200">
+                        <span className="font-bold">علت: </span>
+                        {alert}
+                      </p>
+                    )}
+                    {(o.timeline || []).filter((e) => !e.internal).slice(-4).length > 0 && (
+                        <ul className="text-[10px] text-[var(--color-ink-muted)] space-y-0.5 border-r-2 border-[var(--color-line)] pr-2">
+                          {(o.timeline || [])
+                            .filter((e) => !e.internal)
+                            .slice(-4)
+                            .map((e, i) => (
+                              <li key={i}>
+                                {new Date(e.at).toLocaleDateString('fa-IR')} — {e.message}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    {o.items && o.items.length > 0 && (
+                      <p className="text-[11px] text-[var(--color-ink-muted)] pt-1">
+                        {o.items.map((it) => `${it.name}×${it.quantity}`).join(' · ')}
+                      </p>
+                    )}
+                    {canEdit && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                        <input
+                          value={editForm.customerName}
+                          onChange={(e) => setEditForm((f) => ({ ...f, customerName: e.target.value }))}
+                          placeholder="نام"
+                          className="h-9 px-2 rounded-lg border border-[var(--color-line)] text-xs"
+                        />
+                        <input
+                          value={editForm.city}
+                          onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
+                          placeholder="شهر"
+                          className="h-9 px-2 rounded-lg border border-[var(--color-line)] text-xs"
+                        />
+                        <input
+                          value={editForm.address}
+                          onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
+                          placeholder="آدرس"
+                          className="h-9 px-2 rounded-lg border border-[var(--color-line)] text-xs sm:col-span-2"
+                        />
+                        <input
+                          value={editForm.postalCode}
+                          onChange={(e) => setEditForm((f) => ({ ...f, postalCode: e.target.value }))}
+                          placeholder="کد پستی"
+                          className="h-9 px-2 rounded-lg border border-[var(--color-line)] text-xs"
+                        />
+                        <div className="flex gap-1.5 sm:col-span-2">
+                          <button
+                            type="button"
+                            disabled={savingEdit}
+                            onClick={() => void saveEdit(o.id)}
+                            className="h-9 px-3 rounded-lg bg-[var(--color-berry)] text-white text-[11px] font-bold"
+                          >
+                            ذخیره
+                          </button>
+                          {o.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => void removeOrder(o.id)}
+                              className="h-9 px-3 rounded-lg border border-red-200 text-red-600 text-[11px] font-semibold"
+                            >
+                              حذف
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {canReceipt && (
+                      <div className="flex gap-1.5 pt-1">
+                        {[0, 1, 2].map((slot) => {
+                          const url = recs[slot];
+                          const busy = uploading?.id === o.id && uploading.slot === slot;
+                          return (
+                            <label
+                              key={slot}
+                              className="relative w-14 h-14 rounded-lg border border-dashed border-[var(--color-line)] overflow-hidden cursor-pointer bg-white dark:bg-[var(--color-surface)]"
+                            >
+                              {url ? (
+                                <img src={url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <span className="absolute inset-0 flex items-center justify-center text-[9px] text-[var(--color-ink-muted)]">
+                                  +
+                                </span>
+                              )}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                disabled={!!uploading}
+                                onChange={(e) => void onFile(o.id, slot, e.target.files?.[0] || null)}
+                              />
+                              {busy && (
+                                <span className="absolute inset-0 bg-black/40 text-white text-[9px] flex items-center justify-center">
+                                  …
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                        <span className="text-[10px] text-[var(--color-ink-muted)] self-center">فیش (تا ۳)</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+
+export default AccountPage;

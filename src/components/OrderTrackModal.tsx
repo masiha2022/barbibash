@@ -12,6 +12,8 @@ interface OrderTrackModalProps {
 const STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'در انتظار تایید و هماهنگی',
   confirmed: 'تایید شده و در حال آماده‌سازی',
+  payment_review: 'بررسی فیش',
+  ready_to_ship: 'بسته‌بندی',
   shipped: 'تحویل پست / ارسال شده',
   delivered: 'تحویل داده شده',
   cancelled: 'لغو شده',
@@ -20,6 +22,8 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 const STATUS_STYLE: Record<OrderStatus, string> = {
   pending: 'text-[var(--color-warning)]',
   confirmed: 'text-[var(--color-berry)]',
+  payment_review: 'text-amber-700',
+  ready_to_ship: 'text-blue-700',
   shipped: 'text-[var(--color-berry)]',
   delivered: 'text-[var(--color-berry)]',
   cancelled: 'text-[var(--color-danger)]',

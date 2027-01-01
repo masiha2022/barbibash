@@ -561,6 +561,7 @@ function OrdersList({ phone }: { phone: string }) {
     status: string;
     total: number;
     createdAt: string;
+    timeline?: Array<{ at: string; message: string; internal?: boolean }>;
     customerName?: string;
     city?: string;
     address?: string;
@@ -837,13 +838,9 @@ function OrdersList({ phone }: { phone: string }) {
                         {alert}
                       </p>
                     )}
-                    {Array.isArray((o as { timeline?: unknown }).timeline) &&
-                      ((o as { timeline: Array<{ at: string; message: string; internal?: boolean }> }).timeline || [])
-                        .filter((e) => !e.internal)
-                        .slice(-4)
-                        .length > 0 && (
+                    {(o.timeline || []).filter((e) => !e.internal).slice(-4).length > 0 && (
                         <ul className="text-[10px] text-[var(--color-ink-muted)] space-y-0.5 border-r-2 border-[var(--color-line)] pr-2">
-                          {((o as { timeline: Array<{ at: string; message: string; internal?: boolean }> }).timeline || [])
+                          {(o.timeline || [])
                             .filter((e) => !e.internal)
                             .slice(-4)
                             .map((e, i) => (

@@ -637,7 +637,7 @@ export async function handleReferralRequest(
       }
 
       let userId = body.id || ('u_' + phone);
-      let existing = users[userId];
+      let existing: ReferralUser | undefined = users[userId];
       if (!existing) {
         existing = Object.values(users).find((u) => normalizePhone(u.phone) === phone);
         if (existing) userId = existing.id;
@@ -692,7 +692,7 @@ export async function handleReferralRequest(
       users[userId] = user;
       codes[newCode] = userId;
       users = recalculateAllUsers(users, codes, settings);
-      user = users[userId];
+      user = users[userId] ?? user;
       await saveUsers(kv, users);
       await saveCodes(kv, codes);
       return jsonResponse({ success: true, user });
