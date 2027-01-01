@@ -318,6 +318,14 @@ interface StoreSettings {
   autoConfirmReturningCustomers?: boolean;
 }
 
+interface InboxReply {
+  id: string;
+  text: string;
+  createdAt: string;
+  fromPhone: string;
+  fromName?: string;
+}
+
 interface InboxMessage {
   id: string;
   title: string;
@@ -327,6 +335,9 @@ interface InboxMessage {
   /** phone digits -> read flag; missing key = unread */
   readBy?: Record<string, boolean>;
   orderId?: string;
+  replies?: InboxReply[];
+  hasCustomerReply?: boolean;
+  lastReplyAt?: string;
 }
 
 interface AdminAuthRecord {
@@ -1346,7 +1357,7 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         orderId: m.orderId,
         read: Boolean(m.readBy && m.readBy[phone.slice(-10)]),
         replies: Array.isArray(m.replies)
-          ? m.replies.filter((r: { fromPhone?: string }) => {
+          ? m.replies.filter((r) => {
               const fp = String(r.fromPhone || '').replace(/\D/g, '');
               return fp && (fp.endsWith(phone.slice(-7)) || phone.endsWith(fp.slice(-7)));
             })
@@ -1403,7 +1414,8 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     };
     // نام مشتری از سفارش یا رفرال
     try {
-      const refUser = (store.referralUsers || []).find((u: { phone?: string }) => {
+      const storeAny = store as WorkerStore & { referralUsers?: Array<{ phone?: string; name?: string }> };
+      const refUser = (storeAny.referralUsers || []).find((u) => {
         const up = String(u.phone || '').replace(/\D/g, '');
         return up && (up.endsWith(phone.slice(-7)) || phone.endsWith(up.slice(-7)));
       });
