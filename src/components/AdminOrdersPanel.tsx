@@ -15,7 +15,7 @@ import {
   receiptUrls,
   RECEIPT_WINDOW_DAYS,
   STATUS_LABEL,
-} from '../utils/orderFlow';  #noop
+} from '../utils/orderFlow';
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 import { openWhatsApp } from '../utils/whatsapp';
 

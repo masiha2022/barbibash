@@ -21,10 +21,11 @@ import {
   getPendingReferral,
   getRefFromUrl,
   getSession,
+  loadPostalProfileFallback,
   savePendingReferral,
   saveSession,
   type CustomerSession,
-, loadPostalProfileFallback } from '../utils/referral';
+} from '../utils/referral';
 import type { ReferralUser } from '../types-referral';
 import { toPersianDigits } from '../utils/format';
 import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls } from '../utils/orderFlow';
