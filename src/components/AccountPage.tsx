@@ -374,20 +374,17 @@ export function AccountPage({ onBack, onSessionChange }: Props) {
           )}
 
 
-          {session && 
           {tab === 'inbox' && session && (
             <CustomerInbox
               phone={session.phone}
               onUnreadChange={(n) => {
                 setInboxUnread(n);
-                try {
-                  const prev = Number(localStorage.getItem('barbibash_order_badge_v1') || '0') || 0;
-                  // badge refreshed by active order effect with inboxUnread dep
-                } catch { /* */ }
               }}
             />
           )}
-tab === 'orders' && <OrdersList phone={session.phone} supportWhatsApp={supportWa} />}
+          {session && tab === 'orders' && (
+            <OrdersList phone={session.phone} supportWhatsApp={supportWa} />
+          )}
           {session && tab === 'profile' && (
             <PostalProfile
               session={session}
