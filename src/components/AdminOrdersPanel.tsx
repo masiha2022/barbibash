@@ -1,34 +1,27 @@
 /**
- * پنل سفارشات حرفه‌ای — جایگزین بلوک tab === 'orders' در AdminPanel
+ * پنل سفارشات مرحله‌ای (Pipeline)
+ * هر سفارش = یک سطر · در هر وضعیت فقط اطلاعات لازم همان مرحله
  *
- * هدف UX:
- * - کارت KPI بالای لیست
- * - فیلتر وضعیت با رنگ و شمارنده
- * - جستجوی کد / نام / موبایل
- * - ردیف‌های خوانا + جزئیات بازشونده
- * - نشان وضعیت رنگی (pill)
- * - موبایل: کارت به‌جای جدول فشرده
- *
- * ادغام: داخل AdminPanel وقتی tab === 'orders' فقط این را رندر کنید.
+ * pending/confirmed  → اقلام + چک موجودی برای تأیید سفارش
+ * payment_review     → مبلغ + اقلام + تصویر فیش
+ * ready_to_ship/shipped → نام، موبایل، آدرس + اقلام برای بسته‌بندی
  */
-import { useMemo, useState, useCallback, Fragment } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import {
-  Download,
-  Printer,
-  Search,
-  Package,
-  Phone,
-  MapPin,
-  ChevronDown,
-  ChevronUp,
-  Receipt,
-  Truck,
-  Copy,
-  X,
+  Download, Printer, Search, Package, Phone, MapPin, Receipt, Truck, Copy, X, Check, Ban, ChevronLeft, User, AlertTriangle,
 } from 'lucide-react';
 import { api } from '../api';
 import type { Order, OrderStatus } from '../types';
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
+
+type Stage = 'confirm_order' | 'review_receipt' | 'pack_ship' | 'done';
+
+function stageOf(status: OrderStatus): Stage {
+  if (status === 'pending' || status === 'confirmed') return 'confirm_order';
+  if (status === 'payment_review') return 'review_receipt';
+  if (status === 'ready_to_ship' || status === 'shipped') return 'pack_ship';
+  return 'done';
+}
 
 export const ORDER_STATUS_OPTIONS: Array<{ id: OrderStatus; label: string; tone: string }> = [
   { id: 'pending', label: 'در انتظار تایید', tone: 'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800' },
@@ -40,10 +33,13 @@ export const ORDER_STATUS_OPTIONS: Array<{ id: OrderStatus; label: string; tone:
   { id: 'cancelled', label: 'لغو شده', tone: 'bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700' },
 ];
 
-const FILTERS = [
-  { id: 'all', label: 'همه' },
-  ...ORDER_STATUS_OPTIONS.map((s) => ({ id: s.id, label: s.label.split('—')[0].trim().slice(0, 12) })),
-] as const;
+const PIPELINE_TABS: Array<{ id: string; label: string; statuses: OrderStatus[] | 'all' }> = [
+  { id: 'all', label: 'همه', statuses: 'all' },
+  { id: 'confirm_order', label: 'تأیید سفارش', statuses: ['pending', 'confirmed'] },
+  { id: 'review_receipt', label: 'تأیید فیش', statuses: ['payment_review'] },
+  { id: 'pack_ship', label: 'بسته‌بندی / ارسال', statuses: ['ready_to_ship', 'shipped'] },
+  { id: 'done', label: 'تحویل / لغو', statuses: ['delivered', 'cancelled'] },
+];
 
 function shipLabel(m?: string) {
   if (m === 'tipax') return 'تیپاکس';
@@ -55,11 +51,48 @@ function shipLabel(m?: string) {
 function StatusPill({ status }: { status: OrderStatus }) {
   const opt = ORDER_STATUS_OPTIONS.find((x) => x.id === status);
   return (
-    <span
-      className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${opt?.tone || 'bg-zinc-100'}`}
-    >
+    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${opt?.tone || ''}`}>
       {opt?.label || status}
     </span>
+  );
+}
+
+function ItemsBlock({ ord, showStockHint }: { ord: Order; showStockHint?: boolean }) {
+  const items = ord.items || [];
+  if (!items.length) return <p className="text-xs text-[var(--color-ink-subtle)]">اقلامی ثبت نشده</p>;
+  return (
+    <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)]/50 overflow-hidden">
+      <table className="w-full text-right text-xs">
+        <thead>
+          <tr className="bg-[var(--color-surface-muted)] text-[10px] text-[var(--color-ink-muted)] border-b border-[var(--color-line)]">
+            <th className="py-2 px-2.5 font-semibold">محصول</th>
+            <th className="py-2 px-2.5 font-semibold w-16">تعداد</th>
+            <th className="py-2 px-2.5 font-semibold w-28">مبلغ جزء</th>
+            {showStockHint ? <th className="py-2 px-2.5 font-semibold w-24">موجودی</th> : null}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--color-line)]">
+          {items.map((it, idx) => (
+            <tr key={idx}>
+              <td className="py-2 px-2.5">
+                <span className="font-semibold text-[var(--color-ink)]">{it.name}</span>
+                {it.variantLabel ? <span className="block text-[10px] text-[var(--color-ink-muted)]">{it.variantLabel}</span> : null}
+              </td>
+              <td className="py-2 px-2.5 font-extrabold tabular-nums text-[var(--color-berry)]">{toPersianDigits(it.quantity)}</td>
+              <td className="py-2 px-2.5 tabular-nums font-medium">{formatToman(it.unitPrice * it.quantity)}</td>
+              {showStockHint ? (
+                <td className="py-2 px-2.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800 rounded-md px-1.5 py-0.5">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    چک انبار
+                  </span>
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -73,22 +106,33 @@ interface AdminOrdersPanelProps {
 }
 
 export function AdminOrdersPanel({
-  orders,
-  setOrders,
-  onNotify,
-  downloadAuthedFile,
-  orderStatusFilter,
-  setOrderStatusFilter,
+  orders, setOrders, onNotify, downloadAuthedFile, orderStatusFilter, setOrderStatusFilter,
 }: AdminOrdersPanelProps) {
   const [query, setQuery] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [activeRow, setActiveRow] = useState<string | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<{ url: string; code: string; id: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const pipelineTab = useMemo(() => {
+    if (orderStatusFilter === 'all') return 'all';
+    if (orderStatusFilter === 'pending' || orderStatusFilter === 'confirmed') return 'confirm_order';
+    if (orderStatusFilter === 'payment_review') return 'review_receipt';
+    if (orderStatusFilter === 'ready_to_ship' || orderStatusFilter === 'shipped') return 'pack_ship';
+    if (orderStatusFilter === 'delivered' || orderStatusFilter === 'cancelled') return 'done';
+    if (PIPELINE_TABS.some((t) => t.id === orderStatusFilter)) return orderStatusFilter;
+    return 'all';
+  }, [orderStatusFilter]);
+
+  const setPipelineTab = (id: string) => {
+    setOrderStatusFilter(id);
+    setActiveRow(null);
+  };
+
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: orders.length };
-    for (const s of ORDER_STATUS_OPTIONS) {
-      c[s.id] = orders.filter((o) => o.status === s.id).length;
+    for (const tab of PIPELINE_TABS) {
+      if (tab.statuses === 'all') continue;
+      c[tab.id] = orders.filter((o) => (tab.statuses as OrderStatus[]).includes(o.status)).length;
     }
     return c;
   }, [orders]);
@@ -99,9 +143,10 @@ export function AdminOrdersPanel({
   );
 
   const filtered = useMemo(() => {
+    const tab = PIPELINE_TABS.find((t) => t.id === pipelineTab) || PIPELINE_TABS[0];
     const q = query.trim().toLowerCase();
     return orders
-      .filter((o) => orderStatusFilter === 'all' || o.status === orderStatusFilter)
+      .filter((o) => (tab.statuses === 'all' ? true : (tab.statuses as OrderStatus[]).includes(o.status)))
       .filter((o) => {
         if (!q) return true;
         return (
@@ -112,7 +157,7 @@ export function AdminOrdersPanel({
         );
       })
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  }, [orders, orderStatusFilter, query]);
+  }, [orders, pipelineTab, query]);
 
   const updateOrder = useCallback(
     async (id: string, patch: Partial<Order> & { status?: OrderStatus; shippingMethod?: string }) => {
@@ -130,10 +175,7 @@ export function AdminOrdersPanel({
 
   const copyPackingList = async () => {
     const list = orders.filter((o) => o.status === 'ready_to_ship');
-    if (list.length === 0) {
-      onNotify('سفارش آماده ارسالی نیست');
-      return;
-    }
+    if (!list.length) { onNotify('سفارش آماده ارسالی نیست'); return; }
     const lines = list.map((o, idx) => {
       const items = (o.items || []).map((i) => `${i.name}×${i.quantity}`).join('، ') || '—';
       const qty = (o.items || []).reduce((s, i) => s + i.quantity, 0);
@@ -159,321 +201,153 @@ export function AdminOrdersPanel({
 
   return (
     <div className="space-y-4">
-      {/* KPI strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 no-print">
         {[
-          { label: 'کل سفارش‌ها', value: toPersianDigits(orders.length), accent: 'text-[var(--color-ink)]' },
-          { label: 'در انتظار', value: toPersianDigits(counts.pending || 0), accent: 'text-amber-700 dark:text-amber-300' },
-          { label: 'آماده ارسال', value: toPersianDigits(counts.ready_to_ship || 0), accent: 'text-indigo-700 dark:text-indigo-300' },
-          { label: 'فروش ثبت‌شده', value: formatToman(revenue), accent: 'text-emerald-700 dark:text-emerald-300' },
+          { label: 'کل سفارش‌ها', value: toPersianDigits(orders.length) },
+          { label: 'نیاز به تأیید سفارش', value: toPersianDigits(counts.confirm_order || 0) },
+          { label: 'نیاز به تأیید فیش', value: toPersianDigits(counts.review_receipt || 0) },
+          { label: 'فروش ثبت‌شده', value: formatToman(revenue) },
         ].map((k) => (
-          <div
-            key={k.label}
-            className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 py-3 shadow-sm"
-          >
+          <div key={k.label} className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 py-3 shadow-sm">
             <p className="text-[10px] font-medium text-[var(--color-ink-muted)]">{k.label}</p>
-            <p className={`text-sm sm:text-base font-extrabold tabular-nums mt-0.5 ${k.accent}`}>{k.value}</p>
+            <p className="text-sm sm:text-base font-extrabold tabular-nums mt-0.5 text-[var(--color-ink)]">{k.value}</p>
           </div>
         ))}
       </div>
 
-      {/* Toolbar */}
       <div className="flex flex-col gap-3 no-print">
-        <div className="relative">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-muted)]" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجو: کد پیگیری، نام، موبایل، شهر…"
-            className="w-full pr-10 pl-3 py-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-sm focus:outline-none focus:border-[var(--color-berry)] focus:ring-2 focus:ring-[var(--color-berry)]/20"
-          />
+        <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-muted)]/40">
+          {PIPELINE_TABS.map((tab) => {
+            const active = pipelineTab === tab.id;
+            const n = tab.id === 'all' ? orders.length : counts[tab.id] || 0;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPipelineTab(tab.id)}
+                className={`px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[var(--color-berry)] text-white shadow-md shadow-[var(--color-berry)]/25'
+                    : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface)]'
+                }`}
+              >
+                {tab.label}
+                <span className={`mr-1.5 tabular-nums ${active ? 'opacity-90' : 'opacity-60'}`}>{toPersianDigits(n)}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {FILTERS.map((f) => {
-              const active = orderStatusFilter === f.id;
-              const n = f.id === 'all' ? orders.length : counts[f.id] || 0;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setOrderStatusFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[var(--color-berry)] text-white border-[var(--color-berry)] shadow-sm shadow-[var(--color-berry)]/25'
-                      : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:border-[var(--color-berry)]/40'
-                  }`}
-                >
-                  {f.label}
-                  <span className={`mr-1 tabular-nums ${active ? 'opacity-90' : 'opacity-70'}`}>
-                    {toPersianDigits(n)}
-                  </span>
-                </button>
-              );
-            })}
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-ink-muted)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="جستجو: کد، نام، موبایل…"
+              className="w-full pr-10 pl-3 py-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-sm focus:outline-none focus:border-[var(--color-berry)] focus:ring-2 focus:ring-[var(--color-berry)]/20"
+            />
           </div>
-
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-3 py-2 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center gap-1.5 bg-[var(--color-surface)] cursor-pointer hover:bg-[var(--color-surface-muted)]"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              چاپ
+            <button type="button" onClick={() => window.print()} className="px-3 py-2 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center gap-1.5 bg-[var(--color-surface)] cursor-pointer">
+              <Printer className="w-3.5 h-3.5" /> چاپ
             </button>
-            <button
-              type="button"
-              onClick={() => void downloadAuthedFile('/api/admin/export/orders.csv', 'barbibash-orders.csv')}
-              className="px-3 py-2 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center gap-1.5 bg-[var(--color-surface)] cursor-pointer hover:bg-[var(--color-surface-muted)]"
-            >
-              <Download className="w-3.5 h-3.5" />
-              CSV
+            <button type="button" onClick={() => void downloadAuthedFile('/api/admin/export/orders.csv', 'barbibash-orders.csv')} className="px-3 py-2 rounded-xl border border-[var(--color-line)] text-xs font-semibold inline-flex items-center gap-1.5 bg-[var(--color-surface)] cursor-pointer">
+              <Download className="w-3.5 h-3.5" /> CSV
             </button>
-            <button
-              type="button"
-              onClick={() => void copyPackingList()}
-              className="px-3 py-2 rounded-xl bg-[var(--color-berry)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95 shadow-sm"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              پیام واحد ارسال
+            <button type="button" onClick={() => void copyPackingList()} className="px-3 py-2 rounded-xl bg-[var(--color-berry)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <Copy className="w-3.5 h-3.5" /> لیست بسته‌بندی
             </button>
           </div>
         </div>
       </div>
 
-      {/* Empty */}
+      <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 py-2.5 text-[11px] text-[var(--color-ink-muted)] leading-relaxed no-print">
+        {pipelineTab === 'confirm_order' && (
+          <span><strong className="text-[var(--color-ink)]">مرحله تأیید سفارش:</strong> جزئیات اقلام را ببینید، موجودی انبار را چک کنید، سپس سفارش را برای واریز تأیید یا لغو کنید.</span>
+        )}
+        {pipelineTab === 'review_receipt' && (
+          <span><strong className="text-[var(--color-ink)]">مرحله تأیید فیش:</strong> مبلغ سفارش، خلاصه اقلام و تصویر فیش را مطابقت دهید؛ سپس تأیید یا رد کنید.</span>
+        )}
+        {pipelineTab === 'pack_ship' && (
+          <span><strong className="text-[var(--color-ink)]">مرحله بسته‌بندی / ارسال:</strong> نام، موبایل و آدرس گیرنده + اقلام را برای بسته‌بندی ببینید؛ نحوه ارسال و کد مرسوله را ثبت کنید.</span>
+        )}
+        {(pipelineTab === 'all' || pipelineTab === 'done') && (
+          <span>روی هر سطر کلیک کنید تا فقط اطلاعات لازم همان مرحله باز شود.</span>
+        )}
+      </div>
+
       {filtered.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-[var(--color-line)] bg-[var(--color-surface-muted)]/50 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-[var(--color-line)] py-14 text-center">
           <Package className="w-10 h-10 mx-auto text-[var(--color-ink-muted)] opacity-40 mb-3" />
-          <p className="text-sm font-semibold text-[var(--color-ink)]">سفارشی با این فیلتر یافت نشد</p>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-1">فیلتر یا عبارت جستجو را تغییر دهید</p>
+          <p className="text-sm font-semibold">سفارشی در این مرحله نیست</p>
         </div>
       )}
 
-      {/* Mobile cards */}
-      <div className="space-y-3 md:hidden">
+      <div className="space-y-2">
         {filtered.map((ord) => {
-          const open = expandedId === ord.id;
+          const open = activeRow === ord.id;
+          const stage = stageOf(ord.status);
+          const qty = (ord.items || []).reduce((s, i) => s + i.quantity, 0);
           return (
-            <article
+            <div
               key={ord.id}
-              className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] shadow-sm overflow-hidden"
+              className={`rounded-2xl border bg-[var(--color-surface)] overflow-hidden transition-shadow ${
+                open ? 'border-[var(--color-berry)]/40 shadow-md shadow-[var(--color-berry)]/10' : 'border-[var(--color-line)] shadow-sm hover:border-[var(--color-berry)]/25'
+              }`}
             >
               <button
                 type="button"
-                className="w-full text-right p-3.5 flex items-start gap-3 cursor-pointer"
-                onClick={() => setExpandedId(open ? null : ord.id)}
+                onClick={() => setActiveRow(open ? null : ord.id)}
+                className="w-full text-right px-3.5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 cursor-pointer"
               >
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-extrabold text-sm text-[var(--color-ink)]">
-                      {ord.trackingCode}
-                    </span>
-                    <StatusPill status={ord.status} />
-                  </div>
-                  <p className="text-sm font-bold">{ord.customerName}</p>
-                  <p className="text-xs text-[var(--color-ink-muted)] flex items-center gap-1">
-                    <Phone className="w-3 h-3" />
-                    <span dir="ltr">{ord.phone}</span>
-                  </p>
-                  <p className="text-sm font-extrabold text-[var(--color-berry)] tabular-nums">
-                    {formatToman(ord.total)}
-                  </p>
+                <div className="flex items-center gap-2 min-w-[140px]">
+                  <span className="font-mono font-extrabold text-sm">{ord.trackingCode}</span>
+                  <StatusPill status={ord.status} />
                 </div>
-                {open ? <ChevronUp className="w-4 h-4 shrink-0 mt-1" /> : <ChevronDown className="w-4 h-4 shrink-0 mt-1" />}
+                <div className="flex items-center gap-1.5 text-sm font-bold min-w-[120px]">
+                  <User className="w-3.5 h-3.5 text-[var(--color-ink-muted)] shrink-0" />
+                  <span className="truncate max-w-[140px]">{ord.customerName}</span>
+                </div>
+                <span className="text-xs text-[var(--color-ink-muted)] tabular-nums hidden sm:inline">{formatDateFa(ord.createdAt)}</span>
+                <span className="text-xs font-semibold tabular-nums inline-flex items-center gap-1">
+                  <Package className="w-3.5 h-3.5 text-[var(--color-ink-muted)]" />
+                  {toPersianDigits(qty)} قلم
+                </span>
+                <span className="text-sm font-extrabold text-[var(--color-berry)] tabular-nums mr-auto">{formatToman(ord.total)}</span>
+                <ChevronLeft className={`w-4 h-4 text-[var(--color-ink-muted)] transition-transform ${open ? '-rotate-90' : ''}`} />
               </button>
+
               {open && (
-                <div className="border-t border-[var(--color-line)] px-3.5 pb-3.5 pt-2 space-y-3 bg-[var(--color-surface-muted)]/30">
-                  <OrderDetailsBody
-                    ord={ord}
-                    busy={busyId === ord.id}
-                    onUpdate={updateOrder}
-                    onNotify={onNotify}
-                    onReceipt={(p) => setReceiptPreview(p)}
-                  />
+                <div className={`border-t border-[var(--color-line)] px-3.5 py-4 space-y-4 ${busyId === ord.id ? 'opacity-60 pointer-events-none' : ''}`}>
+                  {stage === 'confirm_order' && <StageConfirmOrder ord={ord} onUpdate={updateOrder} onNotify={onNotify} />}
+                  {stage === 'review_receipt' && (
+                    <StageReviewReceipt ord={ord} onUpdate={updateOrder} onNotify={onNotify} onOpenReceipt={(p) => setReceiptPreview(p)} />
+                  )}
+                  {stage === 'pack_ship' && <StagePackShip ord={ord} onUpdate={updateOrder} onNotify={onNotify} />}
+                  {stage === 'done' && <StageDone ord={ord} />}
                 </div>
               )}
-            </article>
+            </div>
           );
         })}
       </div>
 
-      {/* Desktop table */}
-      <div className="hidden md:block rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse min-w-[960px]">
-            <thead>
-              <tr className="bg-[var(--color-surface-muted)] dark:bg-[var(--color-surface-elevated)] text-[11px] font-bold text-[var(--color-ink-muted)] border-b border-[var(--color-line)]">
-                <th className="py-3 px-4 font-bold">کد / تاریخ</th>
-                <th className="py-3 px-4 font-bold">مشتری</th>
-                <th className="py-3 px-4 font-bold">اقلام</th>
-                <th className="py-3 px-4 font-bold">مبلغ</th>
-                <th className="py-3 px-4 font-bold">ارسال</th>
-                <th className="py-3 px-4 font-bold">فیش</th>
-                <th className="py-3 px-4 font-bold">وضعیت</th>
-                <th className="py-3 px-3 font-bold w-10" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-line)]">
-              {filtered.map((ord) => {
-                const open = expandedId === ord.id;
-                const itemCount = (ord.items || []).reduce((s, i) => s + i.quantity, 0);
-                return (
-                  <Fragment key={ord.id}>
-                    <tr
-                      className={`align-middle transition-colors ${open ? 'bg-[var(--color-berry)]/[0.04]' : 'hover:bg-[var(--color-surface-muted)]/60'}`}
-                    >
-                      <td className="py-3.5 px-4">
-                        <p className="font-mono font-extrabold text-sm">{ord.trackingCode}</p>
-                        <p className="text-[10px] text-[var(--color-ink-subtle)] mt-0.5">
-                          {formatDateFa(ord.createdAt)}
-                        </p>
-                      </td>
-                      <td className="py-3.5 px-4 max-w-[200px]">
-                        <p className="font-bold text-sm truncate">{ord.customerName}</p>
-                        <p dir="ltr" className="font-mono text-[11px] text-right text-[var(--color-ink-muted)]">
-                          {ord.phone}
-                        </p>
-                        <p className="text-[10px] text-[var(--color-ink-subtle)] mt-0.5 flex items-center gap-1 truncate">
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          {ord.city}
-                        </p>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums">
-                          <Package className="w-3.5 h-3.5 text-[var(--color-ink-muted)]" />
-                          {toPersianDigits(itemCount)} قلم
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <p className="font-extrabold text-sm text-[var(--color-berry)] tabular-nums">
-                          {formatToman(ord.total)}
-                        </p>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="text-xs font-medium inline-flex items-center gap-1">
-                          <Truck className="w-3.5 h-3.5 text-[var(--color-ink-muted)]" />
-                          {shipLabel(ord.shippingMethod)}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {ord.paymentReceiptUrl ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setReceiptPreview({
-                                url: ord.paymentReceiptUrl!,
-                                code: ord.trackingCode,
-                                id: ord.id,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-berry)] cursor-pointer hover:underline"
-                          >
-                            <Receipt className="w-3.5 h-3.5" />
-                            مشاهده
-                          </button>
-                        ) : (
-                          <span className="text-[var(--color-ink-subtle)] text-xs">—</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <StatusPill status={ord.status} />
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <button
-                          type="button"
-                          aria-label="جزئیات"
-                          onClick={() => setExpandedId(open ? null : ord.id)}
-                          className="w-9 h-9 rounded-lg border border-[var(--color-line)] flex items-center justify-center cursor-pointer hover:bg-[var(--color-surface-muted)]"
-                        >
-                          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
-                      </td>
-                    </tr>
-                    {open && (
-                      <tr className="bg-[var(--color-surface-muted)]/40">
-                        <td colSpan={8} className="px-4 py-4">
-                          <OrderDetailsBody
-                            ord={ord}
-                            busy={busyId === ord.id}
-                            onUpdate={updateOrder}
-                            onNotify={onNotify}
-                            onReceipt={(p) => setReceiptPreview(p)}
-                          />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="px-4 py-2.5 border-t border-[var(--color-line)] text-[11px] text-[var(--color-ink-muted)]">
-          نمایش {toPersianDigits(filtered.length)} از {toPersianDigits(orders.length)} سفارش
-        </div>
-      </div>
+      <p className="text-[11px] text-[var(--color-ink-muted)] no-print">
+        نمایش {toPersianDigits(filtered.length)} از {toPersianDigits(orders.length)} سفارش
+      </p>
 
-      {/* Receipt modal */}
       {receiptPreview && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
-          onClick={() => setReceiptPreview(null)}
-        >
-          <div
-            className="bg-[var(--color-surface)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-auto p-5 space-y-4 shadow-2xl border border-[var(--color-line)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]" onClick={() => setReceiptPreview(null)}>
+          <div className="bg-[var(--color-surface)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-auto p-5 space-y-4 shadow-2xl border border-[var(--color-line)]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold">فیش {receiptPreview.code}</h3>
-              <button
-                type="button"
-                onClick={() => setReceiptPreview(null)}
-                className="w-8 h-8 rounded-lg border border-[var(--color-line)] flex items-center justify-center cursor-pointer"
-              >
+              <button type="button" onClick={() => setReceiptPreview(null)} className="w-8 h-8 rounded-lg border border-[var(--color-line)] flex items-center justify-center cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <img
-              src={receiptPreview.url}
-              alt="فیش واریزی"
-              className="w-full rounded-xl border border-[var(--color-line)]"
-            />
-            <div className="flex flex-wrap gap-2 justify-end">
-              <button
-                type="button"
-                className="px-4 py-2 rounded-xl text-xs font-bold border border-[var(--color-line)] cursor-pointer"
-                onClick={async () => {
-                  try {
-                    await updateOrder(receiptPreview.id, { status: 'confirmed' });
-                    onNotify(`فیش ${receiptPreview.code} رد شد`);
-                    setReceiptPreview(null);
-                  } catch (err) {
-                    onNotify(err instanceof Error ? err.message : 'خطا');
-                  }
-                }}
-              >
-                رد فیش
-              </button>
-              <button
-                type="button"
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer"
-                onClick={async () => {
-                  try {
-                    await updateOrder(receiptPreview.id, { status: 'ready_to_ship' });
-                    onNotify(`فیش ${receiptPreview.code} تأیید شد — آماده ارسال`);
-                    setReceiptPreview(null);
-                  } catch (err) {
-                    onNotify(err instanceof Error ? err.message : 'خطا');
-                  }
-                }}
-              >
-                تأیید فیش
-              </button>
-            </div>
+            <img src={receiptPreview.url} alt="فیش" className="w-full rounded-xl border border-[var(--color-line)]" />
           </div>
         </div>
       )}
@@ -481,138 +355,190 @@ export function AdminOrdersPanel({
   );
 }
 
-function OrderDetailsBody({
-  ord,
-  busy,
-  onUpdate,
-  onNotify,
-  onReceipt,
+function StageConfirmOrder({
+  ord, onUpdate, onNotify,
 }: {
   ord: Order;
-  busy: boolean;
-  onUpdate: (id: string, patch: Partial<Order> & { status?: OrderStatus; shippingMethod?: string }) => Promise<unknown>;
+  onUpdate: (id: string, patch: Partial<Order> & { status?: OrderStatus }) => Promise<unknown>;
   onNotify: (msg: string) => void;
-  onReceipt: (p: { url: string; code: string; id: string }) => void;
 }) {
   return (
-    <div className={`grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
-      <div className="space-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-        <p className="font-bold text-[var(--color-ink)] text-[11px]">آدرس کامل</p>
-        <p className="leading-relaxed text-[var(--color-ink-muted)]">
-          {ord.city} — {ord.address}
-          {ord.postalCode ? ` · کدپستی ${ord.postalCode}` : ''}
-        </p>
-        {ord.notes && (
-          <p className="text-[var(--color-ink-subtle)] border-t border-[var(--color-line)] pt-2">
-            یادداشت مشتری: {ord.notes}
-          </p>
-        )}
-        <ul className="space-y-1 border-t border-[var(--color-line)] pt-2">
-          {(ord.items || []).map((it, idx) => (
-            <li key={idx} className="flex justify-between gap-2">
-              <span>
-                {it.name}
-                {it.variantLabel ? ` (${it.variantLabel})` : ''} × {toPersianDigits(it.quantity)}
-              </span>
-              <span className="tabular-nums font-semibold">{formatToman(it.unitPrice * it.quantity)}</span>
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-3">
+      <div className="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800 px-3 py-2.5 text-[11px] text-amber-950 dark:text-amber-100">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+        <p>قبل از تأیید، <strong>موجودی هر قلم</strong> را در انبار چک کنید. با تأیید، مشتری برای واریز/ارسال فیش هدایت می‌شود.</p>
       </div>
+      <ItemsBlock ord={ord} showStockHint />
+      <div className="text-xs text-[var(--color-ink-muted)]">
+        جمع جزء: <strong className="text-[var(--color-ink)] tabular-nums">{formatToman(ord.subtotal)}</strong>
+        {ord.shippingFee ? <> · ارسال: <strong className="tabular-nums">{formatToman(ord.shippingFee)}</strong></> : null}
+        {' · '}نهایی: <strong className="text-[var(--color-berry)] tabular-nums text-sm">{formatToman(ord.total)}</strong>
+      </div>
+      <div className="flex flex-wrap gap-2 pt-1">
+        <button type="button" className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-emerald-700"
+          onClick={async () => { try { await onUpdate(ord.id, { status: 'confirmed' }); onNotify(`${ord.trackingCode}: تأیید شد — منتظر فیش`); } catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); } }}>
+          <Check className="w-4 h-4" /> تأیید سفارش (موجودی OK)
+        </button>
+        {ord.status === 'confirmed' && (
+          <button type="button" className="px-4 py-2.5 rounded-xl bg-violet-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={async () => { try { await onUpdate(ord.id, { status: 'payment_review' }); onNotify(`${ord.trackingCode}: به بررسی فیش منتقل شد`); } catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); } }}>
+            <Receipt className="w-4 h-4" /> فیش دریافت شد → بررسی
+          </button>
+        )}
+        <button type="button" className="px-4 py-2.5 rounded-xl border border-red-200 text-red-700 dark:text-red-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          onClick={async () => { if (!confirm('لغو این سفارش؟')) return; try { await onUpdate(ord.id, { status: 'cancelled' }); onNotify(`${ord.trackingCode}: لغو شد`); } catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); } }}>
+          <Ban className="w-4 h-4" /> لغو سفارش
+        </button>
+      </div>
+    </div>
+  );
+}
 
-      <div className="space-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-        <p className="font-bold text-[11px]">ارسال و مرسوله</p>
+function StageReviewReceipt({
+  ord, onUpdate, onNotify, onOpenReceipt,
+}: {
+  ord: Order;
+  onUpdate: (id: string, patch: Partial<Order> & { status?: OrderStatus }) => Promise<unknown>;
+  onNotify: (msg: string) => void;
+  onOpenReceipt: (p: { url: string; code: string; id: string }) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start gap-2 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200/80 dark:border-violet-800 px-3 py-2.5 text-[11px] text-violet-950 dark:text-violet-100">
+        <Receipt className="w-4 h-4 shrink-0 mt-0.5" />
+        <p>مبلغ فیش باید با <strong>مبلغ نهایی سفارش</strong> مطابقت داشته باشد. تصویر فیش را بزرگ ببینید و سپس تأیید یا رد کنید.</p>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="space-y-3">
+          <div className="rounded-xl border-2 border-[var(--color-berry)]/30 bg-[var(--color-berry)]/5 px-4 py-3 text-center">
+            <p className="text-[10px] font-medium text-[var(--color-ink-muted)]">مبلغ قابل تطبیق با فیش</p>
+            <p className="text-xl font-black text-[var(--color-berry)] tabular-nums mt-1">{formatToman(ord.total)}</p>
+            {ord.discountAmount ? (
+              <p className="text-[10px] text-[var(--color-ink-muted)] mt-1">تخفیف: {formatToman(ord.discountAmount)}{ord.couponCode ? ` (${ord.couponCode})` : ''}</p>
+            ) : null}
+          </div>
+          <ItemsBlock ord={ord} />
+        </div>
+        <div className="space-y-2">
+          {ord.paymentReceiptUrl ? (
+            <button type="button" onClick={() => onOpenReceipt({ url: ord.paymentReceiptUrl!, code: ord.trackingCode, id: ord.id })}
+              className="block w-full rounded-xl border border-[var(--color-line)] overflow-hidden cursor-pointer group">
+              <img src={ord.paymentReceiptUrl} alt="فیش واریزی" className="w-full max-h-56 object-contain bg-[var(--color-surface-muted)] group-hover:opacity-95" />
+              <span className="block text-center text-[11px] font-bold text-[var(--color-berry)] py-2 border-t border-[var(--color-line)]">بزرگ‌نمایی فیش</span>
+            </button>
+          ) : (
+            <div className="rounded-xl border border-dashed border-[var(--color-line)] py-10 text-center text-xs text-[var(--color-ink-muted)]">تصویر فیش هنوز آپلود نشده</div>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 pt-1">
+        <button type="button" className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          onClick={async () => { try { await onUpdate(ord.id, { status: 'ready_to_ship' }); onNotify(`${ord.trackingCode}: فیش تأیید شد — آماده ارسال`); } catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); } }}>
+          <Check className="w-4 h-4" /> تأیید فیش → آماده ارسال
+        </button>
+        <button type="button" className="px-4 py-2.5 rounded-xl border border-amber-300 text-amber-900 dark:text-amber-200 text-xs font-bold cursor-pointer"
+          onClick={async () => { try { await onUpdate(ord.id, { status: 'confirmed' }); onNotify(`${ord.trackingCode}: فیش رد شد — بازگشت به منتظر فیش`); } catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); } }}>
+          رد فیش
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StagePackShip({
+  ord, onUpdate, onNotify,
+}: {
+  ord: Order;
+  onUpdate: (id: string, patch: Partial<Order> & { status?: OrderStatus; shippingMethod?: string }) => Promise<unknown>;
+  onNotify: (msg: string) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start gap-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800 px-3 py-2.5 text-[11px] text-indigo-950 dark:text-indigo-100">
+        <Truck className="w-4 h-4 shrink-0 mt-0.5" />
+        <p>برای بسته‌بندی به <strong>نام، موبایل و آدرس کامل</strong> و <strong>لیست اقلام</strong> نیاز دارید.</p>
+      </div>
+      <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-muted)]/40 p-3.5 space-y-2">
+        <p className="text-[11px] font-bold text-[var(--color-ink)] flex items-center gap-1.5"><User className="w-3.5 h-3.5" /> گیرنده</p>
+        <p className="text-sm font-extrabold">{ord.customerName}</p>
+        <p className="text-xs font-mono flex items-center gap-1.5" dir="ltr"><Phone className="w-3.5 h-3.5 text-[var(--color-ink-muted)]" />{ord.phone}</p>
+        <p className="text-xs leading-relaxed flex items-start gap-1.5 text-[var(--color-ink-muted)]">
+          <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{ord.city} — {ord.address}{ord.postalCode ? ` · کدپستی ${ord.postalCode}` : ''}</span>
+        </p>
+        {ord.notes ? <p className="text-[11px] border-t border-[var(--color-line)] pt-2 text-[var(--color-ink-subtle)]">یادداشت: {ord.notes}</p> : null}
+      </div>
+      <div>
+        <p className="text-[11px] font-bold mb-1.5 flex items-center gap-1.5"><Package className="w-3.5 h-3.5" /> محتویات بسته</p>
+        <ItemsBlock ord={ord} />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="block space-y-1">
-          <span className="text-[10px] text-[var(--color-ink-muted)]">نحوه ارسال</span>
+          <span className="text-[10px] font-semibold text-[var(--color-ink-muted)]">نحوه ارسال</span>
           <select
             value={ord.shippingMethod || ''}
             onChange={async (e) => {
               const v = e.target.value as 'post' | 'tipax' | 'courier' | '';
               if (!v) return;
-              try {
-                await onUpdate(ord.id, { shippingMethod: v });
-                onNotify('نحوه ارسال ذخیره شد');
-              } catch (err) {
-                onNotify(err instanceof Error ? err.message : 'خطا');
-              }
+              try { await onUpdate(ord.id, { shippingMethod: v }); onNotify('نحوه ارسال ذخیره شد'); }
+              catch (err) { onNotify(err instanceof Error ? err.message : 'خطا'); }
             }}
-            className="w-full px-2.5 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-xs"
+            className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-xs font-semibold"
           >
-            <option value="">انتخاب…</option>
+            <option value="">انتخاب کنید…</option>
             <option value="post">پست</option>
             <option value="tipax">تیپاکس</option>
             <option value="courier">پیک</option>
           </select>
         </label>
         <label className="block space-y-1">
-          <span className="text-[10px] text-[var(--color-ink-muted)]">کد مرسوله</span>
+          <span className="text-[10px] font-semibold text-[var(--color-ink-muted)]">کد مرسوله</span>
           <input
             dir="ltr"
             defaultValue={ord.postalTrackingNumber || ''}
             onBlur={async (e) => {
               const val = e.target.value.trim();
               if (val === (ord.postalTrackingNumber || '')) return;
-              try {
-                await onUpdate(ord.id, { postalTrackingNumber: val });
-                onNotify('کد مرسوله ذخیره شد');
-              } catch (err) {
-                onNotify(err instanceof Error ? err.message : 'خطا');
-              }
+              try { await onUpdate(ord.id, { postalTrackingNumber: val }); onNotify('کد مرسوله ذخیره شد'); }
+              catch (err) { onNotify(err instanceof Error ? err.message : 'خطا'); }
             }}
-            className="w-full px-2.5 py-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-xs font-mono"
-            placeholder="کد رهگیری پست/تیپاکس"
+            className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-xs font-mono"
+            placeholder="کد رهگیری"
           />
         </label>
-        {ord.paymentReceiptUrl && (
-          <button
-            type="button"
-            onClick={() =>
-              onReceipt({ url: ord.paymentReceiptUrl!, code: ord.trackingCode, id: ord.id })
-            }
-            className="w-full mt-1 px-3 py-2 rounded-lg border border-[var(--color-berry)]/30 text-[var(--color-berry)] text-xs font-bold cursor-pointer"
-          >
-            مشاهده فیش واریزی
+      </div>
+      <div className="flex flex-wrap gap-2 pt-1">
+        {ord.status === 'ready_to_ship' && (
+          <button type="button" className="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={async () => {
+              if (!ord.shippingMethod) { onNotify('ابتدا نحوه ارسال را مشخص کنید'); return; }
+              try { await onUpdate(ord.id, { status: 'shipped' }); onNotify(`${ord.trackingCode}: ارسال شد`); }
+              catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); }
+            }}>
+            <Truck className="w-4 h-4" /> علامت‌گذاری ارسال‌شده
+          </button>
+        )}
+        {ord.status === 'shipped' && (
+          <button type="button" className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={async () => { try { await onUpdate(ord.id, { status: 'delivered' }); onNotify(`${ord.trackingCode}: تحویل شد`); } catch (e) { onNotify(e instanceof Error ? e.message : 'خطا'); } }}>
+            <Check className="w-4 h-4" /> تحویل به مشتری
           </button>
         )}
       </div>
+    </div>
+  );
+}
 
-      <div className="space-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-        <p className="font-bold text-[11px]">تغییر وضعیت</p>
-        <select
-          value={ord.status}
-          onChange={async (e) => {
-            try {
-              const next = e.target.value as OrderStatus;
-              if ((next === 'ready_to_ship' || next === 'shipped') && !ord.shippingMethod) {
-                onNotify('ابتدا نحوه ارسال (پست / تیپاکس / پیک) را مشخص کنید');
-                return;
-              }
-              await onUpdate(ord.id, { status: next });
-              const label = ORDER_STATUS_OPTIONS.find((x) => x.id === next)?.label || next;
-              onNotify(`${ord.trackingCode}: ${label}`);
-              try {
-                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                  new Notification('باربی باش — سفارش', { body: `${ord.trackingCode}: ${label}` });
-                }
-              } catch {
-                /* ignore */
-              }
-            } catch (err) {
-              onNotify(err instanceof Error ? err.message : 'تغییر وضعیت ناموفق');
-            }
-          }}
-          className="w-full px-2.5 py-2.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] text-xs font-semibold"
-        >
-          {ORDER_STATUS_OPTIONS.map((opt) => (
-            <option key={opt.id} value={opt.id}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <p className="text-[10px] text-[var(--color-ink-subtle)] leading-relaxed">
-          برای «آماده ارسال» و «ارسال شده» حتماً نحوه ارسال ثبت شود.
-        </p>
+function StageDone({ ord }: { ord: Order }) {
+  return (
+    <div className="space-y-2 text-xs text-[var(--color-ink-muted)]">
+      <div className="flex flex-wrap gap-3 items-center">
+        <StatusPill status={ord.status} />
+        <span className="font-mono">{ord.trackingCode}</span>
+        <span className="tabular-nums font-bold text-[var(--color-ink)]">{formatToman(ord.total)}</span>
       </div>
+      <p>{ord.customerName} · <span dir="ltr">{ord.phone}</span> · {ord.city}</p>
+      <ItemsBlock ord={ord} />
     </div>
   );
 }
