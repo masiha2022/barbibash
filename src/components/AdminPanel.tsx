@@ -156,7 +156,7 @@ export function AdminPanel({
     | 'articles'
     | 'settings'
     | 'referral'
-  >('dashboard');
+  >('orders');
   const [toolsOpen, setToolsOpen] = useState(false);
   const [competitorStep, setCompetitorStep] = useState<1 | 2 | 3>(1);
 
@@ -1232,17 +1232,30 @@ export function AdminPanel({
       <div className="flex flex-col lg:flex-row gap-5 lg:gap-6">
         {/* Sidebar */}
         <aside className="lg:w-52 shrink-0 no-print">
-          <nav className="lg:sticky lg:top-4 space-y-4">
+          <nav className="lg:sticky lg:top-4 space-y-4" aria-label="منوی پنل مدیریت">
+            {/* گروه ۱ — سفارش‌ها و مشتریان */}
             <div>
-              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 uppercase tracking-wide">روزمره</p>
+              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 tracking-wide">
+                سفارش‌ها و مشتریان
+              </p>
               <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
                 {(
                   [
-                    { id: 'dashboard' as const, label: 'داشبورد', badge: undefined as string | undefined },
-                    { id: 'products' as const, label: 'محصولات', badge: toPersianDigits(products.length) },
-                    { id: 'orders' as const, label: 'سفارش‌ها', badge: pendingOrders ? toPersianDigits(pendingOrders) : undefined },
-                    { id: 'engagement' as const, label: 'تعامل', badge: pendingReviews ? toPersianDigits(pendingReviews) : undefined },
-                    { id: 'referral' as const, label: 'باشگاه مشتریان', badge: undefined as string | undefined },
+                    {
+                      id: 'orders' as const,
+                      label: 'سفارش‌ها',
+                      badge: pendingOrders ? toPersianDigits(pendingOrders) : undefined,
+                    },
+                    {
+                      id: 'engagement' as const,
+                      label: 'تعامل',
+                      badge: pendingReviews ? toPersianDigits(pendingReviews) : undefined,
+                    },
+                    {
+                      id: 'referral' as const,
+                      label: 'باشگاه مشتریان',
+                      badge: undefined as string | undefined,
+                    },
                   ] as const
                 ).map((item) => (
                   <button
@@ -1259,7 +1272,9 @@ export function AdminPanel({
                     {item.badge != null && (
                       <span
                         className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
-                          tab === item.id ? 'bg-white/20' : 'bg-[var(--color-line)] dark:bg-[var(--color-line)] text-[var(--color-ink-muted)]'
+                          tab === item.id
+                            ? 'bg-white/20'
+                            : 'bg-[var(--color-line)] text-[var(--color-ink-muted)]'
                         }`}
                       >
                         {item.badge}
@@ -1269,24 +1284,47 @@ export function AdminPanel({
                 ))}
               </div>
             </div>
+
+            {/* گروه ۲ — محصولات، محتوا و بازار */}
             <div>
-              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 uppercase tracking-wide">استودیو</p>
+              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 tracking-wide">
+                محصولات، محتوا و بازار
+              </p>
               <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
                 {(
                   [
-                    { id: 'competitors' as const, label: 'رصد رقبا', badge: pendingSources.length ? toPersianDigits(pendingSources.length) : undefined },
-                    { id: 'analytics' as const, label: 'بازار و آمار', badge: undefined as string | undefined },
-                    { id: 'articles' as const, label: 'مجله و سئو', badge: undefined as string | undefined },
+                    {
+                      id: 'products' as const,
+                      label: 'محصولات',
+                      badge: toPersianDigits(products.length),
+                    },
+                    {
+                      id: 'articles' as const,
+                      label: 'استودیو / مجله و سئو',
+                      badge: undefined as string | undefined,
+                    },
+                    {
+                      id: 'analytics' as const,
+                      label: 'بازار و آمار',
+                      badge: undefined as string | undefined,
+                    },
+                    {
+                      id: 'competitors' as const,
+                      label: 'رصد رقبا',
+                      badge: pendingSources.length
+                        ? toPersianDigits(pendingSources.length)
+                        : undefined,
+                    },
                   ] as const
                 ).map((item) => (
                   <button
-                    key={item.id}
+                    key={item.label}
                     type="button"
                     onClick={() => setTab(item.id)}
                     className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                       tab === item.id
                         ? 'bg-[var(--color-ink)] dark:bg-[var(--color-surface-muted)] text-white dark:text-[var(--color-ink)] shadow-sm'
-                        : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)]'
+                        : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -1299,19 +1337,36 @@ export function AdminPanel({
                 ))}
               </div>
             </div>
+
+            {/* گروه ۳ — تنظیمات و سیستم */}
             <div>
-              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 uppercase tracking-wide">سیستم</p>
-              <button
-                type="button"
-                onClick={() => setTab('settings')}
-                className={`w-full text-right px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                  tab === 'settings'
-                    ? 'bg-[var(--color-ink)] dark:bg-[var(--color-surface-muted)] text-white dark:text-[var(--color-ink)]'
-                    : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] dark:hover:bg-[var(--color-surface-muted)]'
-                }`}
-              >
-                تنظیمات و بکاپ
-              </button>
+              <p className="text-[10px] font-semibold text-[var(--color-ink-subtle)] px-2 mb-1.5 tracking-wide">
+                تنظیمات و سیستم
+              </p>
+              <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+                <button
+                  type="button"
+                  onClick={() => setTab('settings')}
+                  className={`w-full text-right px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                    tab === 'settings'
+                      ? 'bg-[var(--color-ink)] dark:bg-[var(--color-surface-muted)] text-white dark:text-[var(--color-ink)]'
+                      : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)]'
+                  }`}
+                >
+                  تنظیمات و بکاپ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('dashboard')}
+                  className={`w-full text-right px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                    tab === 'dashboard'
+                      ? 'bg-[var(--color-ink)] dark:bg-[var(--color-surface-muted)] text-white dark:text-[var(--color-ink)]'
+                      : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)]'
+                  }`}
+                >
+                  سیستم
+                </button>
+              </div>
             </div>
           </nav>
         </aside>

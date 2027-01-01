@@ -191,7 +191,9 @@ export function canCustomerEdit(o: Order): boolean {
 }
 
 export function canCustomerUploadReceipt(o: Order): boolean {
-  if (o.status === 'payment_review') return true;
+  // در وضعیت بررسی فیش، نوبت ادمین است — مشتری نباید دوباره آپلود کند
+  if (o.status === 'payment_review') return false;
+  // confirmed / awaiting_payment (و در صورت برگشت از رد فیش به awaiting_payment)
   if (isAwaitingPayment(o.status)) return isReceiptWindowOpen(o);
   return false;
 }

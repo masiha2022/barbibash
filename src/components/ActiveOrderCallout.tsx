@@ -54,6 +54,15 @@ export function ActiveOrderCallout({
   const [done, setDone] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
+
+  const existingReceipts = (() => {
+    const urls = (order as { paymentReceiptUrls?: string[]; paymentReceiptUrl?: string }).paymentReceiptUrls;
+    if (Array.isArray(urls) && urls.length) return urls.filter(Boolean).slice(0, 3);
+    const one = (order as { paymentReceiptUrl?: string }).paymentReceiptUrl;
+    return one ? [one] : [];
+  })();
+  const isPaymentReview = order.status === 'payment_review';
+
   const itemsPreview =
     (order.items || [])
       .slice(0, 2)
@@ -186,6 +195,30 @@ export function ActiveOrderCallout({
               </p>
               {paymentCardHolder && (
                 <p className="text-[11px] text-[var(--color-ink-muted)]">{paymentCardHolder}</p>
+              )}
+            </div>
+          )}
+
+          {isPaymentReview && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/30 dark:border-emerald-800 p-3.5 space-y-3">
+              <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200 leading-relaxed text-center">
+                فیش واریزی شما ثبت شده و در حال بررسی توسط پشتیبانی است.
+              </p>
+              {existingReceipts.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {existingReceipts.map((url, i) => (
+                    <a
+                      key={i}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-16 h-16 rounded-lg border border-[var(--color-line)] overflow-hidden bg-white"
+                      title="مشاهده فیش"
+                    >
+                      <img src={url} alt={`فیش ${i + 1}`} className="w-full h-full object-cover" />
+                    </a>
+                  ))}
+                </div>
               )}
             </div>
           )}

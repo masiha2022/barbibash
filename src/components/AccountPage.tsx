@@ -1003,76 +1003,28 @@ function OrdersList({ phone, supportWhatsApp }: { phone: string; supportWhatsApp
                     setOpenId(isOpen ? null : o.id);
                     if (!isOpen) startEdit(o);
                   }}
-                  className="w-full px-3 py-3 text-xs text-right hover:bg-[var(--color-surface-muted)]/60 cursor-pointer space-y-1.5"
+                  className="w-full flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2.5 text-xs text-right hover:bg-[var(--color-surface-muted)]/60 cursor-pointer min-w-0"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[var(--color-berry)] shrink-0">
-                      {o.trackingCode}
+                  <span className="font-mono font-bold text-[var(--color-berry)] shrink-0 text-[11px] sm:text-xs">
+                    {o.trackingCode}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold text-[var(--color-ink-muted)] whitespace-nowrap">
+                    {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || statusFa[o.status] || o.status}
+                  </span>
+                  {o.createdAt ? (
+                    <span className="shrink-0 text-[9px] sm:text-[10px] text-[var(--color-ink-muted)] tabular-nums whitespace-nowrap hidden xs:inline min-[360px]:inline">
+                      {formatDateFa(o.createdAt)}
                     </span>
-                    <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
-                      {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || statusFa[o.status] || o.status}
-                    </span>
-                    {(() => {
-                      const left = receiptDaysLeft(o as never);
-                      if (left === null || o.status === 'payment_review') return null;
-                      return (
-                        <span className={`shrink-0 text-[10px] font-bold ${left <= 2 ? 'text-amber-700' : 'text-[var(--color-ink-muted)]'}`}>
-                          {left > 0 ? `${toPersianDigits(left)} روز` : 'مهلت تمام'}
-                        </span>
-                      );
-                    })()}
-                    <span className="font-bold tabular-nums shrink-0 mr-auto">
-                      {formatToman(o.total || 0)}
-                    </span>
-                    <span className="text-[var(--color-ink-muted)] text-[10px] shrink-0" aria-hidden>
-                      {isOpen ? '▲' : '▼'}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--color-ink-muted)]">
-                    {o.createdAt ? (
-                      <span className="tabular-nums">
-                        {formatDateFa(o.createdAt)}
-                      </span>
-                    ) : null}
-                    {summarizeOrderItems(o.items) ? (
-                      <>
-                        <span aria-hidden>·</span>
-                        <span className="truncate min-w-0 max-w-full text-[var(--color-ink)] font-medium">
-                          {summarizeOrderItems(o.items)}
-                        </span>
-                      </>
-                    ) : null}
-                  </div>
-                  {o.postalTrackingNumber ? (
-                    <div
-                      className="flex items-center gap-1.5 text-[10px]"
-                      onClick={(e) => e.stopPropagation()}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    >
-                      <span className="text-[var(--color-ink-muted)]">کد رهگیری پستی:</span>
-                      <span className="font-mono font-bold text-[var(--color-ink)] tabular-nums" dir="ltr">
-                        {o.postalTrackingNumber}
-                      </span>
-                      <button
-                        type="button"
-                        className="px-1.5 py-0.5 rounded border border-[var(--color-line)] text-[9px] font-bold text-[var(--color-berry)] cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void navigator.clipboard?.writeText(String(o.postalTrackingNumber || '')).then(
-                            () => setMsg('کد رهگیری پستی کپی شد'),
-                            () => setMsg('کپی ناموفق بود')
-                          );
-                        }}
-                      >
-                        کپی
-                      </button>
-                    </div>
                   ) : null}
-                  {actionMeta.actionLabel ? (
-                    <p className="text-[10px] text-[var(--color-berry)] font-semibold truncate">
-                      {actionMeta.actionLabel}
-                    </p>
-                  ) : null}
+                  <span className="truncate min-w-0 flex-1 text-[10px] sm:text-[11px] text-[var(--color-ink)] font-medium text-right">
+                    {summarizeOrderItems(o.items) || actionMeta.actionLabel || '—'}
+                  </span>
+                  <span className="font-bold tabular-nums shrink-0 text-[11px] sm:text-xs text-[var(--color-ink)] whitespace-nowrap">
+                    {formatToman(o.total || 0)}
+                  </span>
+                  <span className="text-[var(--color-ink-muted)] text-[10px] shrink-0 w-3 text-center" aria-hidden>
+                    {isOpen ? '▲' : '▼'}
+                  </span>
                 </button>
 
                 {isOpen && (
