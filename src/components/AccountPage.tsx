@@ -809,7 +809,7 @@ function OrdersList({ phone }: { phone: string }) {
                     </p>
                     {o.status !== 'cancelled' && (
                       <div className="flex items-center gap-1 pt-1 overflow-x-auto">
-                        {ORDER_PIPELINE.map((st, i) => {
+                        {ORDER_PIPELINE.map((st: (typeof ORDER_PIPELINE)[number], i: number) => {
                           const cur = pipelineIndex(o.status as never);
                           const done = cur >= i;
                           const active = cur === i;
