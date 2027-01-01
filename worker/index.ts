@@ -36,7 +36,7 @@ export interface Env {
 }
 
 type CategoryId = 'slim' | 'fatburn' | 'detox' | 'beauty' | 'body' | 'metabolism';
-type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+type OrderStatus = 'pending' | 'confirmed' | 'payment_review' | 'ready_to_ship' | 'shipped' | 'delivered' | 'cancelled';
 
 interface ProductVariant {
   id: string;
@@ -110,6 +110,10 @@ interface Order {
   total: number;
   status: OrderStatus;
   createdAt: string;
+  paymentReceiptUrl?: string;
+  paymentReceiptAt?: string;
+  paymentConfirmedAt?: string;
+  shippingMethod?: 'post' | 'tipax' | 'courier';
 }
 
 interface Review {
