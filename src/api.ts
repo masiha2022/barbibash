@@ -303,7 +303,19 @@ export const api = {
 
   updateOrder: (
     id: string,
-    payload: { status?: OrderStatus; postalTrackingNumber?: string; internalNote?: string }
+    payload: {
+      status?: OrderStatus;
+      postalTrackingNumber?: string;
+      internalNote?: string;
+      customerMessage?: string;
+      cancelReason?: string;
+      city?: string;
+      address?: string;
+      customerName?: string;
+      phone?: string;
+      shippingMethod?: 'post' | 'tipax' | 'courier';
+      shippingNote?: string;
+    }
   ) =>
     request<Order>(
       `/api/orders/${encodeURIComponent(id)}`,

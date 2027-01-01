@@ -127,10 +127,10 @@ export function AdminOrdersPanel({
   }, [orders, customerPhone]);
 
   const patch = useCallback(
-    async (id: string, body: Partial<Order> & { status?: OrderStatus; internalNote?: string }) => {
+    async (id: string, body: Partial<Order> & { status?: OrderStatus; internalNote?: string; customerMessage?: string; cancelReason?: string }) => {
       setBusyId(id);
       try {
-        const updated = await api.updateOrder(id, body as { status?: OrderStatus; internalNote?: string });
+        const updated = await api.updateOrder(id, body as { status?: OrderStatus; internalNote?: string; customerMessage?: string; cancelReason?: string });
         setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...updated, ...body } : o)));
         return updated;
       } finally {
@@ -164,12 +164,25 @@ export function AdminOrdersPanel({
     try {
       if (queueId === 'pending') {
         if (!confirm(`رد ${o.trackingCode} (عدم موجودی)؟`)) return;
-        await patch(o.id, { status: 'cancelled', internalNote: 'عدم موجودی' });
+        const stockMsg =
+          'متأسفانه به‌دلیل عدم موجودی کالا، امکان تأمین این سفارش وجود ندارد و سفارش لغو شد. در صورت تمایل می‌توانید سفارش جدید ثبت کنید.';
+        await patch(o.id, {
+          status: 'cancelled',
+          internalNote: 'عدم موجودی',
+          cancelReason: 'عدم موجودی',
+          customerMessage: stockMsg,
+        } as never);
         openWhatsApp(o.phone, stockRejectMessage(o));
-        onNotify('رد شد — پیام عدم موجودی باز شد');
+        onNotify('رد شد — علت در کارتابل مشتری ثبت شد');
       } else if (queueId === 'confirmed') {
         if (!confirm(`رد/انقضای ${o.trackingCode}؟`)) return;
-        await patch(o.id, { status: 'cancelled', internalNote: `انقضا یا رد منتظر فیش` });
+        await patch(o.id, {
+          status: 'cancelled',
+          internalNote: 'انقضا یا رد منتظر فیش',
+          cancelReason: 'انقضای مهلت / عدم ارسال فیش',
+          customerMessage:
+            'سفارش به‌دلیل عدم بارگذاری فیش در مهلت مقرر یا رد توسط فروشگاه لغو شد. برای خرید مجدد می‌توانید سفارش جدید ثبت کنید.',
+        } as never);
         openWhatsApp(
           o.phone,
           `سلام ${o.customerName}\nسفارش ${o.trackingCode} به‌دلیل عدم واریز لغو شد.\nباربی‌باش`
@@ -191,7 +204,11 @@ export function AdminOrdersPanel({
       return;
     }
     try {
-      await patch(o.id, { status: 'confirmed', internalNote: `رد فیش: ${reason}` });
+      await patch(o.id, {
+        status: 'confirmed',
+        internalNote: `رد فیش: ${reason}`,
+        customerMessage: `فیش واریزی رد شد: ${reason}. لطفاً فیش صحیح را دوباره بارگذاری کنید.`,
+      } as never);
       openWhatsApp(o.phone, receiptRejectMessage(o, reason));
       onNotify('فیش رد شد — پیام علت باز شد');
       setRejectReasonId(null);

@@ -110,7 +110,11 @@ interface Order {
   total: number;
   status: OrderStatus;
   createdAt: string;
+  updatedAt?: string;
+  customerMessage?: string;
+  cancelReason?: string;
   paymentReceiptUrl?: string;
+  paymentReceiptUrls?: string[];
   paymentReceiptAt?: string;
   paymentConfirmedAt?: string;
   shippingMethod?: 'post' | 'tipax' | 'courier';
@@ -1109,15 +1113,18 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     return json({ success: true, orders: mine });
   }
 
-  // بارگذاری فیش توسط مشتری
+  // بارگذاری / تعویض فیش توسط مشتری (تا ۳ تصویر)
   if (pathname.startsWith('/api/orders/') && pathname.endsWith('/receipt') && method === 'POST') {
     const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/receipt'.length));
-    const body = await readJsonBody<{ phone?: string; receiptDataUrl?: string }>(request);
+    const body = await readJsonBody<{
+      phone?: string;
+      receiptDataUrl?: string;
+      /** 0..2 — جایگزینی یک اسلات؛ بدون slot به انتهای لیست اضافه می‌شود */
+      slot?: number;
+      /** جایگزینی کامل لیست (حداکثر ۳) */
+      receiptDataUrls?: string[];
+    }>(request);
     const phone = String(body.phone || '').replace(/\D/g, '');
-    const receipt = String(body.receiptDataUrl || '');
-    if (!receipt.startsWith('data:image/') || receipt.length > 2_500_000) {
-      return json({ error: 'تصویر فیش معتبر نیست (حداکثر حدود ۲ مگابایت)' }, 400);
-    }
     const store = await readStore(env);
     const order = store.orders.find((o) => o.id === id);
     if (!order) return json({ error: 'سفارش یافت نشد' }, 404);
@@ -1128,15 +1135,97 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (order.status !== 'confirmed' && order.status !== 'payment_review') {
       return json({ error: 'فقط پس از تأیید سفارش می‌توانید فیش بارگذاری کنید' }, 400);
     }
-    order.paymentReceiptUrl = receipt;
+
+    const validateOne = (receipt: string) => {
+      if (!receipt.startsWith('data:image/') || receipt.length > 2_500_000) {
+        throw new Error('تصویر فیش معتبر نیست (حداکثر حدود ۲ مگابایت)');
+      }
+    };
+
+    let urls = Array.isArray(order.paymentReceiptUrls)
+      ? [...order.paymentReceiptUrls]
+      : order.paymentReceiptUrl
+        ? [order.paymentReceiptUrl]
+        : [];
+
+    try {
+      if (Array.isArray(body.receiptDataUrls) && body.receiptDataUrls.length > 0) {
+        const next = body.receiptDataUrls.map((u) => String(u || '').trim()).filter(Boolean).slice(0, 3);
+        for (const r of next) validateOne(r);
+        urls = next;
+      } else {
+        const receipt = String(body.receiptDataUrl || '');
+        validateOne(receipt);
+        const slotRaw = body.slot;
+        if (typeof slotRaw === 'number' && slotRaw >= 0 && slotRaw <= 2) {
+          const padded = [urls[0] || '', urls[1] || '', urls[2] || ''];
+          padded[slotRaw] = receipt;
+          urls = padded.filter((u) => Boolean(u));
+        } else if (urls.length >= 3) {
+          urls[2] = receipt;
+        } else {
+          urls.push(receipt);
+        }
+      }
+    } catch (e) {
+      return json({ error: e instanceof Error ? e.message : 'فیش نامعتبر' }, 400);
+    }
+
+    urls = urls.filter(Boolean).slice(0, 3);
+    order.paymentReceiptUrls = urls;
+    order.paymentReceiptUrl = urls[0];
     order.paymentReceiptAt = new Date().toISOString();
     order.status = 'payment_review';
+    order.updatedAt = new Date().toISOString();
     await writeStore(env, store);
     return json({ success: true, order });
   }
 
 
-  // لغو/حذف سفارش توسط مشتری (فقط pending)
+  
+  // ویرایش سفارش توسط مشتری (فقط pending یا confirmed قبل از ارسال)
+  if (pathname.startsWith('/api/orders/') && pathname.endsWith('/customer-edit') && method === 'POST') {
+    const id = decodeURIComponent(pathname.slice('/api/orders/'.length, -'/customer-edit'.length));
+    const body = await readJsonBody<{
+      phone?: string;
+      customerName?: string;
+      city?: string;
+      address?: string;
+      postalCode?: string;
+      shippingMethod?: 'post' | 'tipax' | 'courier';
+      shippingNote?: string;
+      notes?: string;
+    }>(request);
+    const phone = String(body.phone || '').replace(/\D/g, '');
+    const store = await readStore(env);
+    const order = store.orders.find((o) => o.id === id);
+    if (!order) return json({ error: 'سفارش یافت نشد' }, 404);
+    const op = order.phone.replace(/\D/g, '');
+    if (phone.length >= 10 && !op.endsWith(phone.slice(-10)) && !phone.endsWith(op.slice(-10))) {
+      return json({ error: 'شماره با سفارش مطابقت ندارد' }, 403);
+    }
+    if (order.status !== 'pending' && order.status !== 'confirmed') {
+      return json({ error: 'در این وضعیت امکان ویرایش مشخصات وجود ندارد' }, 400);
+    }
+    if (typeof body.customerName === 'string' && body.customerName.trim().length >= 2) {
+      order.customerName = body.customerName.trim();
+    }
+    if (typeof body.city === 'string' && body.city.trim()) order.city = body.city.trim();
+    if (typeof body.address === 'string' && body.address.trim().length >= 5) {
+      order.address = body.address.trim();
+    }
+    if (typeof body.postalCode === 'string') order.postalCode = body.postalCode.trim() || undefined;
+    if (body.shippingMethod === 'post' || body.shippingMethod === 'tipax' || body.shippingMethod === 'courier') {
+      order.shippingMethod = body.shippingMethod;
+    }
+    if (typeof body.shippingNote === 'string') order.shippingNote = body.shippingNote.trim() || undefined;
+    if (typeof body.notes === 'string') order.notes = body.notes.trim() || undefined;
+    order.updatedAt = new Date().toISOString();
+    await writeStore(env, store);
+    return json({ success: true, order });
+  }
+
+// لغو/حذف سفارش توسط مشتری (فقط pending)
   if (pathname === '/api/orders/cancel' && method === 'POST') {
     const body = await readJsonBody<{ phone?: string; orderId?: string }>(request);
     const phone = String(body.phone || '').replace(/\D/g, '');
@@ -1588,6 +1677,20 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     }
     if (typeof b.postalTrackingNumber === 'string') order.postalTrackingNumber = b.postalTrackingNumber.trim();
     if (typeof b.internalNote === 'string') order.internalNote = b.internalNote.trim();
+    if (typeof (b as { customerMessage?: string }).customerMessage === 'string') {
+      order.customerMessage = String((b as { customerMessage?: string }).customerMessage).trim() || undefined;
+    }
+    if (typeof (b as { cancelReason?: string }).cancelReason === 'string') {
+      order.cancelReason = String((b as { cancelReason?: string }).cancelReason).trim() || undefined;
+    }
+    if (Array.isArray((b as { paymentReceiptUrls?: string[] }).paymentReceiptUrls)) {
+      order.paymentReceiptUrls = ((b as { paymentReceiptUrls?: string[] }).paymentReceiptUrls || [])
+        .map((u) => String(u || '').trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      order.paymentReceiptUrl = order.paymentReceiptUrls[0];
+    }
+    order.updatedAt = new Date().toISOString();
     if (b.shippingMethod === 'post' || b.shippingMethod === 'tipax' || b.shippingMethod === 'courier') {
       order.shippingMethod = b.shippingMethod;
     }

@@ -91,6 +91,12 @@ export interface Order {
   paymentMethod: 'cod' | 'card' | 'consult';
   notes?: string;
   internalNote?: string;
+  /**
+   * پیام قابل‌نمایش برای مشتری در کارتابل (مثلاً علت رد به‌دلیل عدم موجودی)
+   */
+  customerMessage?: string;
+  /** علت لغو/رد برای نمایش در حساب مشتری */
+  cancelReason?: string;
   couponCode?: string;
   discountAmount?: number;
   items: OrderItem[];
@@ -99,8 +105,11 @@ export interface Order {
   total: number;
   status: OrderStatus;
   createdAt: string;
-  /** فیش واریزی (data URL یا لینک) */
+  updatedAt?: string;
+  /** فیش واریزی اصلی (سازگاری با قبل) */
   paymentReceiptUrl?: string;
+  /** تا ۳ تصویر فیش واریزی */
+  paymentReceiptUrls?: string[];
   paymentReceiptAt?: string;
   paymentConfirmedAt?: string;
 }
