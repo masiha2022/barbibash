@@ -303,7 +303,7 @@ export function CartDrawer({
               </div>
               <h3 className="text-base font-bold">درخواست شما ثبت شد</h3>
               <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed px-4">
-                وضعیت: در انتظار تأیید فروشگاه. پس از تأیید می‌توانید از «حساب من → سفارش‌ها» فیش واریزی را بارگذاری کنید.
+                درخواست ثبت شد و در صف تأیید فروشگاه است. پس از تأیید، شماره کارت از واتساپ ارسال می‌شود و تا ۷ روز می‌توانید فیش را از «حساب من → سفارش‌ها» بارگذاری کنید.
               </p>
               <p className="font-mono text-lg font-bold text-[var(--color-berry)]">{orderResult.trackingCode}</p>
             </div>

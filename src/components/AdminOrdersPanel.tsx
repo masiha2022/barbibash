@@ -7,7 +7,15 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { Order, OrderStatus } from '../types';
-import { adminNextAction, receiptUrls, STATUS_LABEL } from '../utils/orderFlow';
+import {
+  adminNextAction,
+  canTransition,
+  packagingSummary,
+  receiptDaysLeft,
+  receiptUrls,
+  RECEIPT_WINDOW_DAYS,
+  STATUS_LABEL,
+} from '../utils/orderFlow';  #noop
 import { formatDateFa, formatToman, toPersianDigits } from '../utils/format';
 import { openWhatsApp } from '../utils/whatsapp';
 
@@ -22,7 +30,7 @@ const QUEUES: Array<{ id: QueueId; title: string; statuses: OrderStatus[] }> = [
   { id: 'archive', title: 'بایگانی', statuses: ['delivered', 'cancelled'] },
 ];
 
-const EXPIRE_DAYS = 7;
+const EXPIRE_DAYS = RECEIPT_WINDOW_DAYS;
 const MS_DAY = 86400000;
 
 function daysSince(iso: string) {
@@ -374,6 +382,21 @@ export function AdminOrdersPanel({
                   {expired && (
                     <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-200 rounded px-1">منقضی</span>
                   )}
+                  {!expired && (ord.status === 'confirmed' || ord.status === 'payment_review') && (() => {
+                    const left = receiptDaysLeft(ord);
+                    if (left === null) return null;
+                    return (
+                      <span
+                        className={`text-[10px] font-bold rounded px-1 border ${
+                          left <= 2
+                            ? 'text-amber-900 bg-amber-50 border-amber-200'
+                            : 'text-[var(--color-ink-muted)] bg-[var(--color-surface-muted)] border-[var(--color-line)]'
+                        }`}
+                      >
+                        {left}ر فیش
+                      </span>
+                    );
+                  })()}
                   <button
                     type="button"
                     className="font-semibold truncate max-w-[110px] hover:underline hover:text-[var(--color-berry)] cursor-pointer shrink-0"
@@ -451,9 +474,22 @@ export function AdminOrdersPanel({
                       </>
                     )}
                     {queueId === 'ready_to_ship' && (
-                      <button type="button" onClick={() => void approve(ord)} className="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
-                        <Truck className="w-3.5 h-3.5" /> تأیید
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const text = packagingSummary(ord);
+                            void navigator.clipboard?.writeText(text);
+                            onNotify('خلاصه بسته‌بندی کپی شد');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg border border-[var(--color-line)] text-[11px] font-bold cursor-pointer"
+                        >
+                          کپی مشخصات
+                        </button>
+                        <button type="button" onClick={() => void approve(ord)} className="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                          <Truck className="w-3.5 h-3.5" /> ارسال شد
+                        </button>
+                      </>
                     )}
                     {queueId === 'shipped' && (
                       <button type="button" onClick={() => void approve(ord)} className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">

@@ -131,6 +131,31 @@ interface Order {
   shippingMethod?: 'post' | 'tipax' | 'courier';
 }
 
+
+const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['payment_review', 'cancelled'],
+  payment_review: ['ready_to_ship', 'confirmed', 'cancelled'],
+  ready_to_ship: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+
+function canTransition(from: OrderStatus, to: OrderStatus): boolean {
+  if (from === to) return true;
+  return (ALLOWED_TRANSITIONS[from] || []).includes(to);
+}
+
+function restoreStockForOrder(store: { products: Product[] }, order: Order) {
+  for (const item of order.items || []) {
+    const prod = store.products.find((p) => p.id === item.productId);
+    if (!prod) continue;
+    prod.stock = Math.max(0, (prod.stock || 0) + (item.quantity || 0));
+    prod.inStock = prod.stock > 0;
+  }
+}
+
 function pushOrderEvent(
   order: Order,
   by: 'customer' | 'admin' | 'system',
@@ -1188,6 +1213,19 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (order.status !== 'confirmed' && order.status !== 'payment_review') {
       return json({ error: 'فقط پس از تأیید سفارش می‌توانید فیش بارگذاری کنید' }, 400);
     }
+    if (order.status === 'confirmed') {
+      const start = order.confirmedAt || order.createdAt;
+      const days = Math.floor((Date.now() - new Date(start).getTime()) / 86_400_000);
+      if (days >= 7) {
+        return json(
+          {
+            error:
+              'مهلت ۷روزه بارگذاری فیش به پایان رسیده است. لطفاً با پشتیبانی هماهنگ کنید.',
+          },
+          400
+        );
+      }
+    }
 
     const validateOne = (receipt: string) => {
       if (!receipt.startsWith('data:image/') || receipt.length > 2_500_000) {
@@ -1735,6 +1773,15 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
     if (!order) return json({ error: 'سفارش یافت نشد.' }, 404);
     const prevStatus = order.status;
     if (b.status && ['pending', 'confirmed', 'payment_review', 'ready_to_ship', 'shipped', 'delivered', 'cancelled'].includes(b.status)) {
+      if (!canTransition(prevStatus, b.status)) {
+        return json(
+          {
+            error: `انتقال وضعیت از «${prevStatus}» به «${b.status}» مجاز نیست.`,
+            allowed: ALLOWED_TRANSITIONS[prevStatus] || [],
+          },
+          400
+        );
+      }
       order.status = b.status;
     }
     if (order.status === 'confirmed' && !order.confirmedAt) {
@@ -1765,6 +1812,13 @@ async function handleApiRequest(request: Request, url: URL, env: Env): Promise<R
         autoMsg,
         false
       );
+      if (
+        order.status === 'cancelled' &&
+        (prevStatus === 'pending' || prevStatus === 'confirmed' || prevStatus === 'payment_review')
+      ) {
+        restoreStockForOrder(store, order);
+        pushOrderEvent(order, 'system', 'stock_restored', 'موجودی اقلام به انبار برگشت.', true);
+      }
       if (order.status === 'ready_to_ship' || order.status === 'payment_review') {
         order.paymentConfirmedAt = order.paymentConfirmedAt || new Date().toISOString();
       }

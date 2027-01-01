@@ -27,7 +27,7 @@ import {
 , loadPostalProfileFallback } from '../utils/referral';
 import type { ReferralUser } from '../types-referral';
 import { toPersianDigits } from '../utils/format';
-import { canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, publicTimeline, receiptUrls, STATUS_LABEL } from '../utils/orderFlow';
+import { ORDER_PIPELINE, STATUS_LABEL, canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, pipelineIndex, receiptDaysLeft, receiptUrls } from '../utils/orderFlow';
 
 interface Props {
   onBack: () => void;
@@ -756,6 +756,15 @@ function OrdersList({ phone }: { phone: string }) {
                   <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
                     {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL] || o.status}
                   </span>
+                  {(() => {
+                    const left = receiptDaysLeft(o as never);
+                    if (left === null || o.status === 'payment_review') return null;
+                    return (
+                      <span className={`shrink-0 text-[10px] font-bold ${left <= 2 ? 'text-amber-700' : 'text-[var(--color-ink-muted)]'}`}>
+                        {left > 0 ? `${left} روز` : 'مهلت تمام'}
+                      </span>
+                    );
+                  })()}
                   <span className="truncate text-[10px] text-[var(--color-ink-muted)] min-w-0 flex-1 text-right">
                     {customerNextAction(o as never)}
                   </span>
@@ -773,6 +782,31 @@ function OrdersList({ phone }: { phone: string }) {
                       <span className="font-bold text-[var(--color-berry)]">اقدام شما: </span>
                       {customerNextAction(o as never)}
                     </p>
+                    {o.status !== 'cancelled' && (
+                      <div className="flex items-center gap-1 pt-1 overflow-x-auto">
+                        {ORDER_PIPELINE.map((st, i) => {
+                          const cur = pipelineIndex(o.status as never);
+                          const done = cur >= i;
+                          const active = cur === i;
+                          return (
+                            <div key={st} className="flex items-center gap-1 shrink-0">
+                              {i > 0 && <span className={`w-3 h-px ${done ? 'bg-[var(--color-berry)]' : 'bg-[var(--color-line)]'}`} />}
+                              <span
+                                className={`text-[9px] px-1.5 py-0.5 rounded-full border ${
+                                  active
+                                    ? 'border-[var(--color-berry)] text-[var(--color-berry)] font-bold bg-[var(--color-berry)]/10'
+                                    : done
+                                      ? 'border-emerald-300 text-emerald-700'
+                                      : 'border-[var(--color-line)] text-[var(--color-ink-muted)]'
+                                }`}
+                              >
+                                {STATUS_LABEL[st]}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {alert && o.status === 'cancelled' && (
                       <p className="text-[11px] leading-relaxed text-red-800 dark:text-red-200">
                         <span className="font-bold">علت: </span>
