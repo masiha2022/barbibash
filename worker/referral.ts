@@ -162,69 +162,98 @@ function activateUser(user: ReferralUser, settings: ReferralSettings): ReferralU
   };
 }
 
-/** پس از فعال شدن عضو: اگر کد معرف در بانک باشد، ۱٪ مادام‌العمر برای عضو و معرف */
+
+/**
+ * بازمحاسبه هوشمند امتیاز و تخفیف مادام‌العمر یک عضو:
+ * - ۱٪ برای خودش اگر با کد معتبر عضو شده و active است
+ * - +۱٪ به ازای هر زیرمجموعه active (جمع‌شونده تا سقف)
+ */
+function recalculateUserStats(
+  user: ReferralUser,
+  users: Record<string, ReferralUser>,
+  codes: Record<string, string>,
+  settings: ReferralSettings
+): ReferralUser {
+  const bonusRef = settings.percentPerReferral || 1;
+  const bonusNew = settings.percentForReferee || 1;
+
+  const downline = Object.values(users).filter((u) => {
+    if (u.status !== 'active') return false;
+    if (u.id === user.id) return false;
+    if (u.referredByUserId && u.referredByUserId === user.id) return true;
+    if (u.referredBy && u.referredBy === user.referralCode) return true;
+    return false;
+  });
+
+  const points = downline.length;
+  let discount = points * bonusRef;
+
+  // تخفیف عضویت با کد معرف (یک‌بار)
+  if (user.status === 'active' && (user.referredBy || user.referredByUserId)) {
+    let referrerOk = false;
+    if (user.referredByUserId && users[user.referredByUserId]) {
+      referrerOk = users[user.referredByUserId].status !== 'blocked';
+    } else if (user.referredBy && codes[user.referredBy]) {
+      const r = users[codes[user.referredBy]];
+      referrerOk = Boolean(r && r.status !== 'blocked');
+    } else if (user.referredBy) {
+      const r = Object.values(users).find((x) => x.referralCode === user.referredBy);
+      referrerOk = Boolean(r && r.status !== 'blocked');
+    }
+    if (referrerOk) discount += bonusNew;
+  }
+
+  discount = capDiscount(settings, discount);
+
+  return {
+    ...user,
+    points,
+    discountPercent: discount,
+    pendingPoints: 0,
+    pendingDiscountPercent: user.status === 'pending' ? user.pendingDiscountPercent || 0 : 0,
+    lastActivityAt: new Date().toISOString(),
+  };
+}
+
+/** بازمحاسبه همه اعضا (پس از تأیید/مسدود/تعمیر) */
+function recalculateAllUsers(
+  users: Record<string, ReferralUser>,
+  codes: Record<string, string>,
+  settings: ReferralSettings
+): Record<string, ReferralUser> {
+  const next: Record<string, ReferralUser> = { ...users };
+  for (const id of Object.keys(next)) {
+    next[id] = recalculateUserStats(next[id], next, codes, settings);
+  }
+  // دومین پاس: چون امتیاز معرف به وضعیت active زیرمجموعه وابسته است، یک پاس کافی است
+  // اگر لازم باشد پاس دوم:
+  for (const id of Object.keys(next)) {
+    next[id] = recalculateUserStats(next[id], next, codes, settings);
+  }
+  return next;
+}
+
+/** سازگاری با نام قبلی — فقط فعال‌سازی + بازمحاسبه */
 function grantReferralDiscountsOnActivation(
   activated: ReferralUser,
   users: Record<string, ReferralUser>,
   codes: Record<string, string>,
   settings: ReferralSettings
 ): { user: ReferralUser; referrer?: ReferralUser; granted: boolean } {
-  const bonusRef = settings.percentPerReferral || 1;
-  const bonusNew = settings.percentForReferee || 1;
-
+  users[activated.id] = activated;
+  const all = recalculateAllUsers(users, codes, settings);
+  const user = all[activated.id];
   let referrer: ReferralUser | undefined;
-  if (activated.referredByUserId && users[activated.referredByUserId]) {
-    referrer = users[activated.referredByUserId];
-  } else if (activated.referredBy && codes[activated.referredBy]) {
-    referrer = users[codes[activated.referredBy]];
-  } else if (activated.referredBy) {
-    // جستجو با normalize کد
-    const codeKey = activated.referredBy.trim().toUpperCase();
-    if (codes[codeKey]) referrer = users[codes[codeKey]];
-  }
-
-  if (!referrer || referrer.status === 'blocked' || referrer.id === activated.id) {
-    return { user: activated, granted: false };
-  }
-
-  // عضو جدید: حداقل bonusNew اگر هنوز از این معرف بهره‌ای نبرده (تخفیف 0 یا فقط pending مصرف‌شده بدون افزایش)
-  let user = { ...activated };
-  // اگر تخفیف قطعی کمتر از bonusNew است و کد معرف دارد، به اندازه لازم برسان / اضافه کن یک‌بار
-  // جلوگیری از دوباره‌کاری: فقط وقتی هنوز 0 است یا صریحاً pending داشته
-  const needsRefereeBonus = (user.discountPercent || 0) < bonusNew;
-  if (needsRefereeBonus) {
-    user.discountPercent = capDiscount(settings, Math.max(user.discountPercent || 0, bonusNew));
-  }
-
-  // معرف: +1 امتیاز و +bonusRef٪ (اگر این معرفی هنوز در points لحاظ نشده باشد سخت است؛ حداقل تخفیف را اضافه کن)
-  // برای جلوگیری از دوباره‌کاری روی همان referredUser، فقط اگر referrer هنوز از این رابطه بهره نبرده:
-  // ساده: اگر امتیاز معرف 0 و عضو referredBy دارد، یا همیشه هنگام approve اول‌بار
-  referrer = { ...referrer };
-  referrer.points = Math.max(referrer.points || 0, 1); // حداقل یک معرفی موفق
-  // افزایش تخفیف معرف: اگر 0 است، bonusRef بده
-  if ((referrer.discountPercent || 0) < bonusRef) {
-    referrer.discountPercent = capDiscount(settings, Math.max(referrer.discountPercent || 0, bonusRef));
-  } else {
-    // اگر قبلاً تخفیف داشته، فقط وقتی pending داشتیم اضافه می‌کنیم — برای تعمیر دستی از endpoint جدا
-  }
-  if ((referrer.pendingPoints || 0) > 0) {
-    referrer.pendingPoints = Math.max(0, (referrer.pendingPoints || 0) - 1);
-  }
-  if ((referrer.pendingDiscountPercent || 0) >= bonusRef) {
-    referrer.pendingDiscountPercent = Math.max(0, (referrer.pendingDiscountPercent || 0) - bonusRef);
-  }
-  // اگر معرف هنوز 0٪ است (داده خراب مثل الان)، حتماً بده
-  if ((referrer.discountPercent || 0) === 0) {
-    referrer.discountPercent = capDiscount(settings, bonusRef);
-  }
-  if ((user.discountPercent || 0) === 0 && (user.referredBy || user.referredByUserId)) {
-    user.discountPercent = capDiscount(settings, bonusNew);
-  }
-
-  referrer.lastActivityAt = new Date().toISOString();
-  return { user, referrer, granted: true };
+  if (user.referredByUserId && all[user.referredByUserId]) referrer = all[user.referredByUserId];
+  else if (user.referredBy && codes[user.referredBy]) referrer = all[codes[user.referredBy]];
+  // کپی نتایج به users ورودی
+  for (const id of Object.keys(all)) users[id] = all[id];
+  return {
+    user,
+    referrer,
+    granted: Boolean(referrer && referrer.status !== 'blocked'),
+  };
 }
-
 
 
 export async function handleReferralRequest(
@@ -384,14 +413,18 @@ export async function handleReferralRequest(
 
       users[userId] = newUser;
       codes[newCode] = userId;
+      if (!needApproval) {
+        users = recalculateAllUsers(users, codes, settings);
+      }
       await saveUsers(kv, users);
       await saveCodes(kv, codes);
+      const savedUser = users[userId];
 
-      const promoPost = renderPromo(settings.promoPostTemplate, newCode, url.origin);
+      const promoPost = renderPromo(settings.promoPostTemplate, savedUser.referralCode, url.origin);
 
       return jsonResponse({
         success: true,
-        user: newUser,
+        user: users[userId],
         promoPost,
         message: needApproval
           ? codeValid
@@ -407,11 +440,11 @@ export async function handleReferralRequest(
     }
   }
 
-  // تأیید عضو توسط ادمین → فعال + ۱٪ برای دو طرف در صورت کد معرف معتبر
+  // تأیید عضو → active + بازمحاسبه جمع‌شونده امتیاز/تخفیف همه
   if (pathname === '/api/referral/admin/approve' && method === 'POST') {
     try {
       const body = (await request.json()) as { userId?: string; phone?: string };
-      const users = await getUsers(kv);
+      let users = await getUsers(kv);
       const codes = await getCodes(kv);
       const settings = await getSettings(kv);
       let user: ReferralUser | undefined;
@@ -425,55 +458,40 @@ export async function handleReferralRequest(
         return jsonResponse({ success: false, error: 'عضو مسدود است' }, 400);
       }
 
-      let activated = activateUser(user, settings);
-      const result = grantReferralDiscountsOnActivation(activated, users, codes, settings);
-      activated = result.user;
-      users[activated.id] = activated;
-      if (result.referrer) {
-        users[result.referrer.id] = result.referrer;
-        await appendLog(kv, {
-          id: `log_${Date.now()}`,
-          userId: result.referrer.id,
-          referredUserId: activated.id,
-          amount: 1,
-          createdAt: new Date().toISOString(),
-          note: 'تایید ادمین — 1 درصد برای معرف و عضو',
-        });
-      }
+      users[user.id] = activateUser(user, settings);
+      users = recalculateAllUsers(users, codes, settings);
       await saveUsers(kv, users);
+      const activated = users[user.id];
       return jsonResponse({
         success: true,
         user: activated,
-        referrerCredited: result.granted,
-        message: result.granted
-          ? 'عضو فعال شد؛ 1 درصد تخفیف برای عضو و معرف ثبت شد.'
-          : 'عضو فعال شد.',
+        message: `عضو فعال شد. تخفیف: ${activated.discountPercent}٪ — امتیاز: ${activated.points}`,
       });
     } catch {
       return jsonResponse({ success: false, error: 'خطا' }, 500);
     }
   }
 
-
-  // تعمیر: اعمال تخفیف معرف برای اعضای فعال که هنوز 0٪ هستند
+  // بازمحاسبه کامل امتیاز و تخفیف همه اعضا
   if (pathname === '/api/referral/admin/repair-discounts' && method === 'POST') {
     try {
-      const users = await getUsers(kv);
+      let users = await getUsers(kv);
       const codes = await getCodes(kv);
       const settings = await getSettings(kv);
-      let fixed = 0;
-      for (const u of Object.values(users)) {
-        if (u.status !== 'active') continue;
-        if (!u.referredBy && !u.referredByUserId) continue;
-        const result = grantReferralDiscountsOnActivation(u, users, codes, settings);
-        if (result.granted) {
-          users[result.user.id] = result.user;
-          if (result.referrer) users[result.referrer.id] = result.referrer;
-          fixed += 1;
-        }
-      }
+      users = recalculateAllUsers(users, codes, settings);
       await saveUsers(kv, users);
-      return jsonResponse({ success: true, fixed, message: `${fixed} مورد به‌روز شد` });
+      const summary = Object.values(users).map((u) => ({
+        name: u.name,
+        points: u.points,
+        discountPercent: u.discountPercent,
+        status: u.status,
+      }));
+      return jsonResponse({
+        success: true,
+        fixed: summary.length,
+        summary,
+        message: `بازمحاسبه برای ${summary.length} عضو انجام شد`,
+      });
     } catch {
       return jsonResponse({ success: false, error: 'خطا' }, 500);
     }
@@ -489,8 +507,11 @@ export async function handleReferralRequest(
       user.pendingDiscountPercent = 0;
       user.pendingPoints = 0;
       users[user.id] = user;
+      const codes = await getCodes(kv);
+      const settings = await getSettings(kv);
+      users = recalculateAllUsers(users, codes, settings);
       await saveUsers(kv, users);
-      return jsonResponse({ success: true, user });
+      return jsonResponse({ success: true, user: users[user.id] });
     } catch {
       return jsonResponse({ success: false, error: 'خطا' }, 500);
     }
@@ -627,12 +648,8 @@ export async function handleReferralRequest(
 
       users[userId] = user;
       codes[newCode] = userId;
-      if (user.status === 'active' && (user.referredBy || user.referredByUserId)) {
-        const result = grantReferralDiscountsOnActivation(user, users, codes, settings);
-        users[result.user.id] = result.user;
-        user = result.user;
-        if (result.referrer) users[result.referrer.id] = result.referrer;
-      }
+      users = recalculateAllUsers(users, codes, settings);
+      user = users[userId];
       await saveUsers(kv, users);
       await saveCodes(kv, codes);
       return jsonResponse({ success: true, user });

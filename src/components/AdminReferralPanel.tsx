@@ -270,7 +270,7 @@ export function AdminReferralPanel() {
               }}
               className="text-xs px-2 py-1 rounded-lg border border-[var(--color-line)]"
             >
-              اعمال تخفیف‌های معوق
+              بازمحاسبه امتیاز و تخفیف‌ها
             </button>
           </div>
         </div>
@@ -317,7 +317,7 @@ export function AdminReferralPanel() {
                       )}
                       {u.status === 'active' && (u.referredBy || u.referredByUserId) && (u.discountPercent || 0) === 0 && (
                         <button type="button" onClick={() => void approve(u.id)} className="text-emerald-700">
-                          اعمال تخفیف
+                          بازمحاسبه
                         </button>
                       )}
                       {u.status !== 'blocked' && (
