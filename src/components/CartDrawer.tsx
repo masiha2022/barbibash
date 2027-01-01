@@ -5,7 +5,7 @@ import type { CartItem, Order, Product, StoreSettings } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 import { StudioVessel } from './StudioVessel';
 import { FreeShippingProgress } from './FreeShippingProgress';
-import { getActiveClubDiscountPercent, getSession, saveSession } from '../utils/referral';
+import { getActiveClubDiscountPercent, getSession, loadPostalProfileFallback, upsertPostalFromCheckout } from '../utils/referral';
 
 interface CartDrawerProps {
   open: boolean;
@@ -46,14 +46,14 @@ export function CartDrawer({
   const [orderResult, setOrderResult] = useState<{ trackingCode: string; id: string } | null>(null);
 
   useEffect(() => {
+    if (!open) return;
     const s = getSession();
-    if (s) {
-      setCustomerName((n) => n || s.name || '');
-      setPhone((p) => p || s.phone || '');
-      setCity((x) => x || s.city || '');
-      setAddress((x) => x || s.address || '');
-      setPostalCode((x) => x || s.postalCode || '');
-    }
+    const fb = loadPostalProfileFallback();
+    setCustomerName((n) => n || s?.name || fb?.name || '');
+    setPhone((p) => p || s?.phone || fb?.phone || '');
+    setCity((x) => x || s?.city || fb?.city || '');
+    setAddress((x) => x || s?.address || fb?.address || '');
+    setPostalCode((x) => x || s?.postalCode || fb?.postalCode || '');
   }, [open]);
 
   const resolvedItems = useMemo(
@@ -147,20 +147,13 @@ export function CartDrawer({
           quantity: i.quantity,
         })),
       });
-      const s = getSession();
-      if (s) {
-        // فقط فیلدهای خالی پروفایل از سبد پر می‌شوند
-        saveSession({
-          ...s,
-          name: (s.name || '').trim() ? s.name : customerName.trim() || s.name,
-          phone: (s.phone || '').trim() ? s.phone : phone.trim() || s.phone,
-          city: (s.city || '').trim() ? s.city : city.trim(),
-          address: (s.address || '').trim() ? s.address : address.trim(),
-          postalCode: (s.postalCode || '').trim() ? s.postalCode : postalCode.trim(),
-        });
-      } else if (phone.trim().length >= 10) {
-        // اگر هنوز session نیست ولی مشخصات کامل شد، حداقل برای سفارش کافی است
-      }
+      upsertPostalFromCheckout({
+        name: customerName.trim(),
+        phone: phone.trim(),
+        city: city.trim(),
+        address: address.trim(),
+        postalCode: postalCode.trim() || undefined,
+      });
       setOrderResult({ trackingCode: order.trackingCode, id: order.id });
       onOrderCreated?.(order);
       setStep('done');

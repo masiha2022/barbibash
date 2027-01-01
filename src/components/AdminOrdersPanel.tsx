@@ -389,12 +389,7 @@ export function AdminOrdersPanel({
                   {(() => {
                     const recs = orderReceipts(ord);
                     if (!recs.length) return null;
-                    if (
-                      queueId !== 'payment_review' &&
-                      queueId !== 'confirmed' &&
-                      queueId !== 'ready_to_ship' &&
-                      queueId !== 'archive'
-                    )
+                    if (queueId !== 'payment_review' && queueId !== 'confirmed' && queueId !== 'archive')
                       return null;
                     return (
                       <button
@@ -408,8 +403,8 @@ export function AdminOrdersPanel({
                     );
                   })()}
                   {queueId === 'ready_to_ship' && (
-                    <span className="text-[var(--color-ink-muted)] truncate max-w-[200px] hidden md:inline" title={`${ord.city} ${ord.address}`}>
-                      <MapPin className="w-3 h-3 inline" /> {ord.city} — {ord.address}
+                    <span className="text-[var(--color-ink-muted)] truncate max-w-[160px] hidden lg:inline">
+                      {ord.shippingMethod === 'tipax' ? 'تیپاکس' : ord.shippingMethod === 'courier' ? 'پیک' : 'پست'} · {ord.city}
                     </span>
                   )}
 
@@ -419,7 +414,9 @@ export function AdminOrdersPanel({
                   >
                     {adminNextAction(ord)}
                   </span>
-                  <span className="font-extrabold text-[var(--color-berry)] tabular-nums shrink-0">{formatToman(ord.total)}</span>
+                  {queueId !== 'ready_to_ship' && (
+                    <span className="font-extrabold text-[var(--color-berry)] tabular-nums shrink-0">{formatToman(ord.total)}</span>
+                  )}
 
                   {/* دکمه‌های مستقیم — بدون «اقدام» */}
                   <div className="flex items-center gap-1.5 mr-auto shrink-0">
@@ -466,12 +463,28 @@ export function AdminOrdersPanel({
                   </div>
                 </div>
 
-                {/* فقط برای بسته‌بندی: آدرس کامل زیر سطر اگر موبایل است */}
+                {/* بسته‌بندی: فقط مشخصات گیرنده، اقلام، نحوه ارسال */}
                 {queueId === 'ready_to_ship' && (
-                  <div className="px-3 pb-2 text-[11px] text-[var(--color-ink-muted)] md:hidden space-y-0.5">
-                    <p dir="ltr" className="font-mono"><Phone className="w-3 h-3 inline" /> {ord.phone}</p>
-                    <p>{ord.city} — {ord.address}</p>
-                    <p>{itemsSummary(ord.items)}</p>
+                  <div className="px-3 pb-3 text-[11px] space-y-1.5 bg-[var(--color-surface-muted)]/40 border-t border-[var(--color-line)]">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2">
+                      <span className="font-bold text-[var(--color-ink)]">{ord.customerName}</span>
+                      <span dir="ltr" className="font-mono"><Phone className="w-3 h-3 inline" /> {ord.phone}</span>
+                      <span>
+                        ارسال:{' '}
+                        {ord.shippingMethod === 'tipax'
+                          ? 'تیپاکس'
+                          : ord.shippingMethod === 'courier'
+                            ? 'پیک'
+                            : 'پست'}
+                        {ord.shippingNote ? ` · ${ord.shippingNote}` : ''}
+                      </span>
+                    </div>
+                    <p>
+                      <MapPin className="w-3 h-3 inline" /> {ord.city}
+                      {ord.postalCode ? ` · ${ord.postalCode}` : ''} — {ord.address}
+                    </p>
+                    <p className="text-[var(--color-ink)] font-medium">{itemsSummary(ord.items)}</p>
+                    {ord.notes && <p className="text-[var(--color-ink-muted)]">یادداشت مشتری: {ord.notes}</p>}
                   </div>
                 )}
 

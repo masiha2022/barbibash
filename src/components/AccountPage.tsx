@@ -24,7 +24,7 @@ import {
   savePendingReferral,
   saveSession,
   type CustomerSession,
-} from '../utils/referral';
+, loadPostalProfileFallback } from '../utils/referral';
 import type { ReferralUser } from '../types-referral';
 import { toPersianDigits } from '../utils/format';
 import { canCustomerDelete, canCustomerEdit, canCustomerUploadReceipt, customerNextAction, publicTimeline, receiptUrls, STATUS_LABEL } from '../utils/orderFlow';
@@ -485,6 +485,16 @@ function PostalProfile({
   const [email, setEmail] = useState(session.email || '');
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    const fb = loadPostalProfileFallback();
+    setName((v) => v || session.name || fb?.name || '');
+    setPhone((v) => v || session.phone || fb?.phone || '');
+    setCity((v) => v || session.city || fb?.city || '');
+    setAddress((v) => v || session.address || fb?.address || '');
+    setPostalCode((v) => v || session.postalCode || fb?.postalCode || '');
+    setEmail((v) => v || session.email || fb?.email || '');
+  }, [session.phone, session.city, session.address, session.postalCode, session.name, session.email]);
+
   return (
     <div className="rounded-xl border border-[var(--color-line)] bg-white dark:bg-[var(--color-surface)] p-4 space-y-3 max-w-md">
       <h2 className="text-sm font-bold">مشخصات پستی</h2>
@@ -686,7 +696,7 @@ function OrdersList({ phone }: { phone: string }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
             ['all', 'همه'],
@@ -707,6 +717,14 @@ function OrdersList({ phone }: { phone: string }) {
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          className="mr-auto px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-[var(--color-line)] text-[var(--color-ink-muted)] hover:text-[var(--color-berry)] hover:border-[var(--color-berry)] disabled:opacity-50"
+        >
+          {loading ? '…' : 'بازخوانی'}
+        </button>
       </div>
       {msg && <p className="text-[11px] text-[var(--color-berry)]">{msg}</p>}
       {err && <p className="text-[11px] text-red-600">{err}</p>}
@@ -877,4 +895,3 @@ function OrdersList({ phone }: { phone: string }) {
 
 
 export default AccountPage;
-

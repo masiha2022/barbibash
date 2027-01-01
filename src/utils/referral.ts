@@ -86,6 +86,57 @@ export function saveSession(session: CustomerSession) {
   }
 }
 
+
+/** ذخیره/تکمیل مشخصات پستی از سبد خرید — فیلدهای خالی پر می‌شوند؛ در صورت نبود session ساخته می‌شود */
+export function upsertPostalFromCheckout(data: {
+  name: string;
+  phone: string;
+  city: string;
+  address: string;
+  postalCode?: string;
+}): CustomerSession | null {
+  const phone = String(data.phone || '').trim();
+  if (phone.replace(/\D/g, '').length < 10) return null;
+  const existing = getSession();
+  const next: CustomerSession = {
+    phone: (existing?.phone || '').trim() || phone,
+    referralCode: existing?.referralCode || '',
+    name: (existing?.name || '').trim() || data.name.trim() || 'مشتری',
+    points: existing?.points,
+    discountPercent: existing?.discountPercent,
+    status: existing?.status,
+    email: existing?.email,
+    city: (existing?.city || '').trim() || data.city.trim(),
+    address: (existing?.address || '').trim() || data.address.trim(),
+    postalCode: (existing?.postalCode || '').trim() || data.postalCode?.trim() || undefined,
+  };
+  saveSession(next);
+  try {
+    localStorage.setItem(
+      'barbibash_postal_profile_v1',
+      JSON.stringify({
+        name: next.name,
+        phone: next.phone,
+        city: next.city || '',
+        address: next.address || '',
+        postalCode: next.postalCode || '',
+        updatedAt: new Date().toISOString(),
+      })
+    );
+  } catch { /* ignore */ }
+  return next;
+}
+
+export function loadPostalProfileFallback(): Partial<CustomerSession> | null {
+  try {
+    const raw = localStorage.getItem('barbibash_postal_profile_v1');
+    if (!raw) return null;
+    return JSON.parse(raw) as Partial<CustomerSession>;
+  } catch {
+    return null;
+  }
+}
+
 export function getSession(): CustomerSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
